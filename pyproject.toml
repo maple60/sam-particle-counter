@@ -1,15 +1,52 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "male-flower-count"
+name = "sam-particle-counter"
 version = "0.1.0"
 description = "Desktop workflow for counting particles from image data with SAM2-assisted segmentation and Napari visualization"
 readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 requires-python = ">=3.11.6"
+classifiers = [
+    "Framework :: napari",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+]
 dependencies = [
-    "glasbey>=0.3.0",
     "joblib>=1.5.3",
     "matplotlib>=3.10.8",
     "napari[all]>=0.7.0",
     "opencv-python>=4.13.0.92",
     "openpyxl>=3.1.5",
     "torch>=2.10.0",
+]
+
+[project.scripts]
+sam-particle-counter = "sam_particle_counter.__main__:main"
+
+[project.entry-points."napari.manifest"]
+sam-particle-counter = "sam_particle_counter:napari.yaml"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+sam_particle_counter = ["napari.yaml"]
+
+[tool.pytest.ini_options]
+addopts = ["-p", "no:napari"]
+testpaths = ["tests"]
+pythonpath = ["src"]
+filterwarnings = [
+    # From napari's dependencies (pydantic v1-style APIs), not from this package.
+    "ignore::pydantic.warnings.PydanticDeprecatedSince20",
 ]
