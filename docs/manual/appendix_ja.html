@@ -220,6 +220,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <p>SAM2 の自動セグメンテーションでは、同じ粒子に対して複数のマスクが出力されることがあります。 これは、異なるプロンプト点やクロップ領域から同じ対象が検出される場合に起こります。 そのまま別々の粒として数えると、最終的な粒子数が実際より多くなります。</p>
 <p><strong>重なったマスクを除く</strong>（<code>deduplicate_masks</code>）がオンの場合、このアプリは SAM2 が出力したマスク同士を比較し、編集可能なラベルレイヤーを作成する前に重複している可能性が高いマスクを削除します。</p>
+<p>その前に、切り抜いた画像のうち <strong>マスクの大きさの上限（範囲に対する割合）</strong>（<code>max_area_fraction</code>、初期値 0.30）より広いマスクを除きます。 SAM2 は、背景の紙をそうした大きなマスクとして返すことがほとんどです。 そのマスクの評価が高いと、下の比較で残る側になり、その中にある粒が除かれてしまいます。</p>
 <section id="重なりの評価指標" class="level2">
 <h2 class="anchored" data-anchor-id="重なりの評価指標">重なりの評価指標</h2>
 <p>2つのマスク A と B について、まず共通部分のピクセル数、それぞれの面積、和集合の面積を計算します。 そのうえで、次の2つの指標を使います。</p>
@@ -809,65 +810,69 @@ iou &gt;= iou_thresh</code></pre>
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>**重なったマスクを除く**（<span class="in">`deduplicate_masks`</span>）がオンの場合、このアプリは SAM2 が出力したマスク同士を比較し、編集可能なラベルレイヤーを作成する前に重複している可能性が高いマスクを削除します。</span>
 <span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="fu">## 重なりの評価指標</span></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>2つのマスク A と B について、まず共通部分のピクセル数、それぞれの面積、和集合の面積を計算します。</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>そのうえで、次の2つの指標を使います。</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>**Containment** は、小さい方のマスクがもう一方のマスクにどの程度含まれているかを表します。</span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="in">contain = intersection(A, B) / min(area(A), area(B))</span></span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>その前に、切り抜いた画像のうち **マスクの大きさの上限（範囲に対する割合）**（<span class="in">`max_area_fraction`</span>、初期値 0.30）より広いマスクを除きます。</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>SAM2 は、背景の紙をそうした大きなマスクとして返すことがほとんどです。</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>そのマスクの評価が高いと、下の比較で残る側になり、その中にある粒が除かれてしまいます。</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="fu">## 重なりの評価指標</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>2つのマスク A と B について、まず共通部分のピクセル数、それぞれの面積、和集合の面積を計算します。</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>そのうえで、次の2つの指標を使います。</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>**Containment** は、小さい方のマスクがもう一方のマスクにどの程度含まれているかを表します。</span>
 <span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>これは、片方のマスクがもう片方のマスクの内側にほぼ入っている場合に有効です。</span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>たとえば、SAM2 が粒子全体のマスクと、その中心部だけを覆う小さめのマスクを同時に出力した場合、IoU がそれほど高くなくても containment は高くなります。</span>
-<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>**IoU (Intersection over Union)** は、2つのマスクが領域全体としてどの程度似ているかを表します。</span>
-<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
-<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="in">iou = intersection(A, B) / union(A, B)</span></span>
-<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="in">contain = intersection(A, B) / min(area(A), area(B))</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>これは、片方のマスクがもう片方のマスクの内側にほぼ入っている場合に有効です。</span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>たとえば、SAM2 が粒子全体のマスクと、その中心部だけを覆う小さめのマスクを同時に出力した場合、IoU がそれほど高くなくても containment は高くなります。</span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>**IoU (Intersection over Union)** は、2つのマスクが領域全体としてどの程度似ているかを表します。</span>
 <span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>これは、2つのマスクの大きさや形が近い場合の重複判定に有効です。</span>
-<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="fu">## 重複とみなす条件</span></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a><span class="in">iou = intersection(A, B) / union(A, B)</span></span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>2つのマスクは、次のどちらかを満たす場合に重複候補とみなされます。</span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>これは、2つのマスクの大きさや形が近い場合の重複判定に有効です。</span>
 <span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
-<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a><span class="in">contain &gt;= contain_thresh</span></span>
-<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a><span class="in">iou &gt;= iou_thresh</span></span>
-<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a>デフォルト値は次のとおりです。</span>
-<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**包含のしきい値**（`contain_thresh`）: **0.90**</span>
-<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**重なり（IoU）のしきい値**（`iou_thresh`）: **0.70**</span>
-<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a>2つの指標を併用することで、次のような代表的な重複パターンを扱いやすくしています。</span>
-<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>片方のマスクがもう片方のマスクにほぼ含まれている</span>
-<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>2つのマスクがほぼ同じ領域を覆っている</span>
-<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a><span class="fu">## どちらのマスクを残すか</span></span>
-<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a>重複と判定された場合、2 つのマスクの <span class="in">`predicted_iou`</span> を比較します。</span>
-<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a>これは SAM2 が予測したマスク品質スコアです（記録では <span class="in">`score_key`</span>）。</span>
-<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a>スコアが高い方のマスクを残し、低い方のマスクを削除します。</span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="fu">## 重複とみなす条件</span></span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a>2つのマスクは、次のどちらかを満たす場合に重複候補とみなされます。</span>
+<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
+<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a><span class="in">contain &gt;= contain_thresh</span></span>
+<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a><span class="in">iou &gt;= iou_thresh</span></span>
+<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a>デフォルト値は次のとおりです。</span>
+<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**包含のしきい値**（`contain_thresh`）: **0.90**</span>
+<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**重なり（IoU）のしきい値**（`iou_thresh`）: **0.70**</span>
+<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a>2つの指標を併用することで、次のような代表的な重複パターンを扱いやすくしています。</span>
+<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>片方のマスクがもう片方のマスクにほぼ含まれている</span>
+<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>2つのマスクがほぼ同じ領域を覆っている</span>
+<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a><span class="fu">## どちらのマスクを残すか</span></span>
 <span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a>スコアが同じ場合は、並び順が先のマスクを残します。</span>
-<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a>マスクは重複削除の前に重心位置で並べ替えているため、ラベル ID はおおむね左上から右下へ並びやすくなります。</span>
-<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a><span class="fu">## パラメータ調整の目安</span></span>
-<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a>必要なマスクまで削除されてしまう場合は、包含のしきい値または重なり（IoU）のしきい値を上げてください。</span>
-<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a>重複削除がより控えめになります。</span>
-<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a>明らかな重複マスクが残る場合は、包含のしきい値または重なり（IoU）のしきい値を下げてください。</span>
-<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a>重複削除がより強く働きます。</span>
-<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a>粒子カウントでは、まずデフォルト値で実行し、オーバーレイを確認してから、重複検出や削除されすぎが見える場合だけ調整するのがおすすめです。</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a>重複と判定された場合、2 つのマスクの <span class="in">`predicted_iou`</span> を比較します。</span>
+<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a>これは SAM2 が予測したマスク品質スコアです（記録では <span class="in">`score_key`</span>）。</span>
+<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a>スコアが高い方のマスクを残し、低い方のマスクを削除します。</span>
+<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a>スコアが同じ場合は、並び順が先のマスクを残します。</span>
+<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a>マスクは重複削除の前に重心位置で並べ替えているため、ラベル ID はおおむね左上から右下へ並びやすくなります。</span>
+<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a><span class="fu">## パラメータ調整の目安</span></span>
+<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a>必要なマスクまで削除されてしまう場合は、包含のしきい値または重なり（IoU）のしきい値を上げてください。</span>
+<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a>重複削除がより控えめになります。</span>
+<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-70"><a href="#cb4-70" aria-hidden="true" tabindex="-1"></a>明らかな重複マスクが残る場合は、包含のしきい値または重なり（IoU）のしきい値を下げてください。</span>
+<span id="cb4-71"><a href="#cb4-71" aria-hidden="true" tabindex="-1"></a>重複削除がより強く働きます。</span>
+<span id="cb4-72"><a href="#cb4-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-73"><a href="#cb4-73" aria-hidden="true" tabindex="-1"></a>粒子カウントでは、まずデフォルト値で実行し、オーバーレイを確認してから、重複検出や削除されすぎが見える場合だけ調整するのがおすすめです。</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 
