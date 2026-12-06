@@ -520,8 +520,10 @@ def test_new_particle_takes_an_unused_number_and_paints(fixing):
     assert labels.mode == "paint"
 
     controls.tool_buttons["polygon"].click()
+    fixing.viewer.layers.selection.active = fixing.viewer.layers["sample"]  # looking at the image
     controls.new_particle_button.click()
     assert labels.mode == "polygon"  # a painting tool is kept
+    assert fixing.viewer.layers.selection.active is labels  # and the clicks reach the labels
 
 
 def test_edits_update_the_count_and_the_numbers_and_can_be_undone(fixing):

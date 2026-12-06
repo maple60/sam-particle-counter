@@ -107,8 +107,9 @@ class FixTools:
             return None
         label = int(layer.data.max()) + 1
         layer.selected_label = label
-        if str(layer.mode) not in PAINTING_MODES:
-            self.set_tool("paint")
+        # Through set_tool even when the mode stays: another layer may be selected.
+        mode = str(layer.mode)
+        self.set_tool(mode if mode in PAINTING_MODES else "paint")
         return label
 
     def set_brush_size(self, size: int) -> None:
