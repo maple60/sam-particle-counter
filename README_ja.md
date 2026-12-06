@@ -96,6 +96,8 @@ setup\setup_sam2.bat
 uv run main.py
 ```
 
+`uv run sam-particle-counter` でも同じように起動します。どちらも、右側に SAM Particle Counter のパネルを付けた napari を開きます。すでに開いている napari では、`Plugins > SAM Particle Counter` からパネルを開けます。
+
 ## クイックスタート手順
 
 [napari](https://napari.org/stable/) 上で粒子カウントを行うための標準的な操作フローです。記載は `main.py` の UI ボタン名に合わせてあるため、README の手順をそのまま UI に対応付けできます。
@@ -110,6 +112,18 @@ uv run main.py
    `<image_name>_cropped` 画像レイヤーを選択し、右側ドックの **`Run SAM2 auto segmentation`** を実行します。必要に応じて `Output mode` などのパラメータを調整してください。
 5. **粒子数を確認してエクスポート**  
    セグメンテーション結果を確認後、右側ドックの **`Export segmentation artifacts`** を実行します。完了メッセージ内の `sam2=...` および `final=...` が粒子数を示します。
+
+## 開発
+
+コードは `src/sam_particle_counter/` にあります。画像とマスクの処理（`masks.py`、`export.py`、`roi.py`、`sam2_model.py`）は napari を読み込みません。napari の画面部分は `controller.py` と `_widget.py` です。
+
+テストは次のコマンドで実行します。
+
+```powershell
+uv run pytest
+```
+
+テストに SAM2 やチェックポイントは要りません。GitHub Actions が、プルリクエストのたびに Windows と macOS でテストを実行します。
 
 ## 謝辞
 

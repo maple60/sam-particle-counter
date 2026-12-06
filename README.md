@@ -97,6 +97,8 @@ setup\setup_sam2.bat
 uv run main.py
 ```
 
+`uv run sam-particle-counter` does the same. Both open napari with the SAM Particle Counter panel on the right. In a napari window you already have open, use `Plugins > SAM Particle Counter` instead.
+
 ## Quick Start Workflow
 
 This is the typical operation flow for particle counting in [napari](https://napari.org/stable/). The wording matches the `main.py` UI button names so users can map README steps directly to the UI.
@@ -111,6 +113,18 @@ This is the typical operation flow for particle counting in [napari](https://nap
    Select the `<image_name>_cropped` image layer, then execute **`Run SAM2 auto segmentation`** in the right dock. Adjust parameters such as `Output mode` as needed.
 5. **Check particle counts and export**  
    After reviewing segmentation results, execute **`Export segmentation artifacts`** in the right dock. In the completion message, `sam2=...` and `final=...` indicate particle counts.
+
+## Development
+
+The code is in `src/sam_particle_counter/`. The image and mask processing (`masks.py`, `export.py`, `roi.py`, `sam2_model.py`) does not import napari; the napari widgets are in `controller.py` and `_widget.py`.
+
+Run the tests with:
+
+```powershell
+uv run pytest
+```
+
+The tests need neither SAM2 nor its checkpoints. GitHub Actions runs them on Windows and macOS for every pull request.
 
 ## How to cite
 
