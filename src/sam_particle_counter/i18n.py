@@ -1,9 +1,11 @@
 """Text of the panel and its messages, in English and Japanese.
 
 Everything the panel shows is in :data:`TEXTS` and is looked up with
-``tr("key")``. The language follows the computer's language (Japanese on a
-Japanese system, English otherwise; see :func:`system_language`) and is
-chosen once, before the panel is built, with :func:`set_language`.
+``tr("key")``. The language is ``display.language`` of the settings file;
+its default, ``auto``, follows the computer's language (Japanese on a
+Japanese system, English otherwise; see :func:`choose_language`). It is
+chosen once, before the panel is built, with :func:`set_language`, so a
+change takes effect when the panel is opened again.
 
 When adding a text, write it in every language; tests/test_i18n.py checks
 this, that ``{placeholders}`` match between languages, and that the text can
@@ -19,6 +21,8 @@ from string import Formatter
 
 LANGUAGES = {"en": "English", "ja": "日本語"}
 DEFAULT_LANGUAGE = "en"
+# The settings file's display.language for "follow the computer's language".
+LANGUAGE_AUTO = "auto"
 LANGUAGE_ENV = "SAM_PARTICLE_COUNTER_LANGUAGE"
 
 TEXTS: dict[str, dict[str, str]] = {
@@ -29,6 +33,12 @@ TEXTS: dict[str, dict[str, str]] = {
     "section.parameters": {"en": "SAM2 parameters", "ja": "SAM2 のパラメータ"},
     "section.fix": {"en": "4. Fix by hand", "ja": "4. 手で直す"},
     "section.export": {"en": "5. Export", "ja": "5. 出力"},
+    "section.settings": {"en": "6. Settings", "ja": "6. 設定"},
+    "show_guide": {"en": "Show guide", "ja": "案内を表示"},
+    "show_guide.tip": {
+        "en": "Show a box over the image that explains the next step.",
+        "ja": "次に何をするかを、画像の上の小さな枠で案内します。",
+    },
     # --- 1. Image ----------------------------------------------------------
     "open_image": {"en": "Open Image...", "ja": "画像を開く..."},
     "reopen": {"en": "Reopen Analysis...", "ja": "解析を開き直す..."},
@@ -83,6 +93,10 @@ TEXTS: dict[str, dict[str, str]] = {
     "progress.cancelled": {"en": "Canceled.", "ja": "中止しました。"},
     "progress.failed": {"en": "SAM2 stopped with an error.", "ja": "SAM2 がエラーで止まりました。"},
     "param.reset": {"en": "Reset to Defaults", "ja": "初期値に戻す"},
+    "param.reset.tip": {
+        "en": "Go back to the values in the settings file (see 6. Settings).",
+        "ja": "設定ファイルの値に戻します（「6. 設定」を参照）。",
+    },
     "param.points_per_side": {"en": "Points per side", "ja": "1 辺の点の数"},
     "param.points_per_side.tip": {
         "en": "SAM2 tries a grid of points this many per side. More points find smaller "
@@ -229,6 +243,111 @@ TEXTS: dict[str, dict[str, str]] = {
         "(COCO format and label images).",
         "ja": "出力先にある確認済みの結果を ml_dataset にまとめます（COCO 形式とラベル画像）。",
     },
+    # --- 6. Settings -------------------------------------------------------
+    "settings.file": {"en": "Settings file: {path}", "ja": "設定ファイル: {path}"},
+    "settings.builtin": {
+        "en": "Recommended values ({path} is created when you save)",
+        "ja": "推奨値（保存すると {path} を作ります）",
+    },
+    "settings.save": {"en": "Save Current Values as Defaults", "ja": "今の値を初期値として保存"},
+    "settings.save.tip": {
+        "en": "Write the SAM2 parameters, the brush size, the output folder and Show guide "
+        "to the settings file. The panel starts with them from then on.",
+        "ja": "SAM2 のパラメータ、ブラシの太さ、出力先、「案内を表示」を設定ファイルに書きます。"
+        "次からパネルはこの値で始まります。",
+    },
+    "settings.open": {"en": "Open Settings File", "ja": "設定ファイルを開く"},
+    "settings.open.tip": {
+        "en": "Open the file in a text editor (it is created with the recommended values "
+        "if it does not exist yet). Press Reload after saving it.",
+        "ja": "テキストエディタで開きます（まだなければ推奨値で作ります）。"
+        "保存したら「読み込み直す」を押します。",
+    },
+    "settings.reload": {"en": "Reload", "ja": "読み込み直す"},
+    "settings.reload.tip": {
+        "en": "Read the settings file again and use its values in the panel.",
+        "ja": "設定ファイルを読み直して、その値をパネルに入れます。",
+    },
+    "settings.reset": {"en": "Reset to Recommended Values", "ja": "推奨値に戻す"},
+    "settings.reset.tip": {
+        "en": "Write the recommended values to the settings file and use them. "
+        "The previous file is kept with .bak added to its name.",
+        "ja": "推奨値を設定ファイルに書き、パネルにも入れます。"
+        "前のファイルは、名前の後ろに .bak を付けて残します。",
+    },
+    "settings.language": {"en": "Language", "ja": "言語"},
+    "settings.language.tip": {
+        "en": "Saved to the settings file. Takes effect when the panel is opened again.",
+        "ja": "設定ファイルに保存します。パネルを開き直すと切り替わります。",
+    },
+    "settings.language.auto": {
+        "en": "Automatic (the computer's language)",
+        "ja": "自動（パソコンの言語）",
+    },
+    # --- Guide -------------------------------------------------------------
+    "guide.title": {"en": "Next step", "ja": "次の操作"},
+    "guide.drag": {"en": "Drag to move", "ja": "ドラッグで動かせます"},
+    "guide.hide": {
+        "en": "Hide the guide (Show guide at the top of the panel brings it back)",
+        "ja": "案内を隠す（パネルの上の「案内を表示」でまた出せます）",
+    },
+    "guide.open_image": {
+        "en": "Open an image with Open Image..., or drop the file on the window.\n"
+        "To check or fix an exported analysis again, press Reopen Analysis...",
+        "ja": "「画像を開く...」で画像を開くか、ファイルをウィンドウにドロップします。\n"
+        "出力した解析を確かめ直すときは、「解析を開き直す...」を押します。",
+    },
+    "guide.draw_roi": {
+        "en": "Drag on the image to draw a rectangle around the area to count. "
+        "It goes on the {layer} layer.\n"
+        "If dragging moves the image instead, select {layer} in the layer list and press R.",
+        "ja": "画像の上をドラッグして、数える範囲を長方形で囲みます。長方形は {layer} レイヤーに入ります。\n"
+        "ドラッグで画像が動いてしまうときは、レイヤーの一覧で {layer} を選んでから R キーを押します。",
+    },
+    "guide.crop": {
+        "en": "If the rectangle is not right, draw another; the last one drawn is used.\n"
+        "Then press Crop to ROI.",
+        "ja": "範囲がずれていたら、長方形を描き直します。最後に描いたものを使います。\n"
+        "よければ「ROI で切り抜く」を押します。",
+    },
+    "guide.run": {
+        "en": "Press Run SAM2 to find the particles. It can take a minute or more; "
+        "the bar shows how far it has got.\n"
+        "If it misses small particles or picks up other things, change the SAM2 parameters "
+        "(hover over a name for its explanation).",
+        "ja": "「SAM2 を実行」を押して粒を探します。1 分以上かかることもあり、進み具合はバーに出ます。\n"
+        "小さい粒を見落としたり、粒でないものを拾ったりするときは、「SAM2 のパラメータ」を変えます"
+        "（名前にマウスを置くと説明が出ます）。",
+    },
+    "guide.running": {
+        "en": "SAM2 is finding the particles. Cancel stops it and keeps what was there.",
+        "ja": "SAM2 が粒を探しています。「中止」を押すと止まり、前の状態のまま残ります。",
+    },
+    "guide.fix": {
+        "en": "Compare the colored particles with the image and fix the mistakes in "
+        "4. Fix by hand. Fill with label 0 removes a particle; New Particle, then Paint, "
+        "adds one.\n"
+        "When it looks right, press Export. Tick Reviewed first to use it for the ML dataset.",
+        "ja": "色の付いた粒を画像と見比べて、違う所を「4. 手で直す」で直します。"
+        "番号 0 で「塗りつぶし」を使うと粒が消え、「新しい粒」を押してから「塗る」と粒を足せます。\n"
+        "よければ「出力する」を押します。機械学習用データセットに使うときは、"
+        "先に「確認済み」にチェックします。",
+    },
+    "guide.exported": {
+        "en": "Exported. Press Close Image to go on to the next image; the parameters "
+        "and the output folder stay as they are.\n"
+        "After several images, Build ML Dataset gathers the reviewed ones.",
+        "ja": "出力しました。「画像を閉じる」を押して次の画像に進みます。"
+        "パラメータと出力先はそのまま使えます。\n"
+        "何枚か終えたら、「機械学習用データセットを作る」で確認済みの画像をまとめられます。",
+    },
+    "guide.settings": {
+        "en": "Save the current SAM2 parameters, brush size and output folder as the defaults, "
+        "or open the settings file to change them by hand. Reset to Recommended Values "
+        "goes back to the built-in values.",
+        "ja": "今の SAM2 のパラメータ、ブラシの太さ、出力先を初期値として保存したり、"
+        "設定ファイルを開いて書き換えたりします。「推奨値に戻す」を押すと、組み込みの値に戻ります。",
+    },
     # --- Messages ----------------------------------------------------------
     "msg.image_added": {"en": "Image: {name}", "ja": "画像: {name}"},
     "msg.one_image": {
@@ -289,6 +408,28 @@ TEXTS: dict[str, dict[str, str]] = {
         "ja": "機械学習用データセットを作れませんでした: {error}",
     },
     "msg.closed": {"en": "Removed {count} layers.", "ja": "{count} 個のレイヤーを消しました。"},
+    "msg.settings_warning": {"en": "Settings file: {message}", "ja": "設定ファイル: {message}"},
+    "msg.settings_saved": {
+        "en": "Saved the defaults to {path}.{note}",
+        "ja": "初期値を {path} に保存しました。{note}",
+    },
+    "msg.settings_previous": {
+        "en": " The previous file is kept as {name}.",
+        "ja": "前のファイルは {name} として残しました。",
+    },
+    "msg.settings_reloaded": {"en": "Reloaded the settings.", "ja": "設定を読み込み直しました。"},
+    "msg.settings_restored": {
+        "en": "Restored the recommended values.{note}",
+        "ja": "推奨値に戻しました。{note}",
+    },
+    "msg.settings_save_failed": {
+        "en": "Could not save the settings: {error}",
+        "ja": "設定を保存できませんでした: {error}",
+    },
+    "msg.language_saved": {
+        "en": "Saved the language. It takes effect when the panel is opened again.",
+        "ja": "言語を保存しました。パネルを開き直すと切り替わります。",
+    },
     # --- Dialogs -----------------------------------------------------------
     "dialog.open_image": {"en": "Open an image", "ja": "画像を開く"},
     "dialog.image_filter": {"en": "Images ({patterns});;All files (*)", "ja": "画像 ({patterns});;すべてのファイル (*)"},
@@ -336,11 +477,26 @@ def language_from_locale(name: str) -> str:
     return code if code in LANGUAGES else DEFAULT_LANGUAGE
 
 
+def choose_language(preference: str = LANGUAGE_AUTO) -> str:
+    """The panel's language for the settings file's ``display.language``.
+
+    ``auto`` (or anything else that is not a language) follows the computer.
+    The environment variable ``SAM_PARTICLE_COUNTER_LANGUAGE`` (``en`` or
+    ``ja``) overrides both.
+    """
+    forced = os.environ.get(LANGUAGE_ENV, "").strip().lower()
+    if forced in LANGUAGES:
+        return forced
+    if preference in LANGUAGES:
+        return preference
+    return system_language()
+
+
 def system_language() -> str:
-    """The language the panel uses on this computer.
+    """The language of this computer, as one of :data:`LANGUAGES`.
 
     The environment variable ``SAM_PARTICLE_COUNTER_LANGUAGE`` (``en`` or
-    ``ja``) overrides the computer's language.
+    ``ja``) overrides it.
     """
     forced = os.environ.get(LANGUAGE_ENV, "").strip().lower()
     if forced in LANGUAGES:

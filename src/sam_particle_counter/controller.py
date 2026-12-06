@@ -136,6 +136,9 @@ class WorkflowController:
         self._zoom_handler: Callable | None = None
         # The particle numbers are moved after edits, once per panel refresh.
         self._ids_stale = False
+        # Goes up whenever the labels change (new labels, an edit, undo), so the
+        # panel can tell whether they changed since they were exported.
+        self.labels_version = 0
         viewer.layers.events.inserted.connect(self._on_layer_inserted)
         viewer.layers.events.removed.connect(self._on_layer_removed)
         # An image opened before the panel (Plugins > SAM Particle Counter).
@@ -246,9 +249,19 @@ class WorkflowController:
                 edge_width=2,
                 metadata=_metadata(ROLE_ROI),
             )
+        # The guide moves on once a rectangle is drawn.
+        roi.events.data.connect(self._on_roi_edited)
         # napari selects a new layer after the insert event; draw after that.
         QTimer.singleShot(0, lambda: self._start_drawing(roi))
         self.on_change()
+
+    def _on_roi_edited(self, _event: Any = None) -> None:
+        self.on_change()
+
+    def has_rectangle(self) -> bool:
+        """Whether a rectangle has been drawn on the ROI layer."""
+        roi = self.roi_layer()
+        return roi is not None and len(roi.data) > 0
 
     def _start_drawing(self, roi: Shapes) -> None:
         if roi in self.viewer.layers and roi is self.roi_layer():
@@ -506,12 +519,14 @@ class WorkflowController:
         events = labels_layer.events
         for event in (events.paint, events.data, events.set_data):
             event.connect(self._on_labels_edited)
+        self.labels_version += 1
         self.viewer.layers.selection.select_only(labels_layer)
         self.on_change()
         return labels_layer
 
     def _on_labels_edited(self, _event: Any = None) -> None:
         self._ids_stale = True
+        self.labels_version += 1
         self.on_change()
 
     def id_layer(self) -> Points | None:
