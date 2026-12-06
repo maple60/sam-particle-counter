@@ -103,9 +103,11 @@ SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.p
 6. **必要ならあとで開き直す**  
    出力したフォルダを選んで **`Reopen exported analysis`** を実行すると、続きから編集できます。もう一度出力すると、同じフォルダが更新されます。
 
+**reviewed** の印を付けて出力した結果は、**`Build ML dataset`** で物体検出やセグメンテーションのモデルを学習させるためのデータセット（COCO 形式とラベル画像）にまとめられます。詳しくは[マニュアル](https://maple60.github.io/sam-particle-counter/manual/index_ja.html#機械学習用のデータセットを作る)を見てください。
+
 ## 開発
 
-コードは `src/sam_particle_counter/` にあります。画像とマスクの処理（`masks.py`、`export.py`、`roi.py`）、解析の記録と開き直し（`provenance.py`、`resume.py`）、SAM2 の読み込み（`sam2_model.py`）、GPU の確認（`environment.py`）は napari を読み込みません。napari の画面部分は `controller.py` と `_widget.py` です。
+コードは `src/sam_particle_counter/` にあります。画像とマスクの処理（`masks.py`、`export.py`、`roi.py`）、解析の記録と開き直し（`provenance.py`、`resume.py`）、機械学習用のデータセット（`dataset.py`）、SAM2 の読み込み（`sam2_model.py`）、GPU の確認（`environment.py`）は napari を読み込みません。napari の画面部分は `controller.py` と `_widget.py` です。
 
 起動用スクリプトを使わずに起動するときは `uv run sam-particle-counter` を実行します。テストは次のコマンドで実行します。
 
