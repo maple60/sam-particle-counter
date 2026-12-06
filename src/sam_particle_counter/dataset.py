@@ -14,14 +14,17 @@ can convert it to YOLO. The masks keep every particle's exact pixels, for
 tools such as Cellpose or StarDist. There is no train/validation split:
 how to split is left to whoever trains a model.
 
-Building again replaces the dataset, so an export that is no longer marked
-reviewed disappears from it. Files that this module did not write are kept.
+Building again first removes the images and masks that the last build
+listed in its annotations.json, so an export that is no longer marked
+reviewed disappears from it. Other files are kept, also those a user put in
+images/ or masks/.
 """
 
 from __future__ import annotations
 
 import json
 import shutil
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -54,28 +57,87 @@ class DatasetResult:
     warnings: list[str] = field(default_factory=list)
 
 
-def label_polygons(mask: np.ndarray, x0: int = 0, y0: int = 0) -> list[list[float]]:
-    """Outer outlines of a boolean mask as COCO polygons ``[x1, y1, x2, y2, ...]``.
+Point = tuple[int, int]
 
-    ``x0`` and ``y0`` are added to every point. A particle in several pieces
-    gets one polygon per piece. Pieces too small for a polygon (fewer than 3
-    points) are left out; if nothing is left, the mask's bounding box is used.
+
+def _outlines(mask: np.ndarray) -> list[list[Point]]:
+    """The outline of each piece of a boolean mask, along the pixel edges.
+
+    Pixel (row r, column c) is the square from (x=c, y=r) to (c + 1, r + 1):
+    the COCO convention, which its bboxes and areas also follow. Tracing the
+    pixel centres instead (OpenCV's contours) would make the polygon half a
+    pixel too small all round, and a 2 x 2 particle would be filled as 1 x 1.
+
+    Pixels that touch only at a corner are one piece, as in OpenCV. The
+    outlines of holes are left out: a COCO polygon cannot have holes.
     """
-    contours, _ = cv2.findContours(
-        mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+    padded = np.pad(mask.astype(bool), 1)
+    inside = padded[1:-1, 1:-1]
+    # Every edge between a mask pixel and a pixel outside it, directed so that
+    # the mask is on its right (clockwise on screen around a piece).
+    following: dict[Point, list[Point]] = defaultdict(list)
+    sides = (
+        (padded[:-2, 1:-1], (0, 0), (1, 0)),  # top, left to right
+        (padded[1:-1, 2:], (1, 0), (1, 1)),  # right, downwards
+        (padded[2:, 1:-1], (1, 1), (0, 1)),  # bottom, right to left
+        (padded[1:-1, :-2], (0, 1), (0, 0)),  # left, upwards
     )
-    polygons = []
-    for contour in contours:
-        points = contour.reshape(-1, 2)
-        if len(points) < 3:
-            continue
-        polygons.append([float(v) for x, y in points for v in (x + x0, y + y0)])
-    if polygons:
-        return polygons
-    ys, xs = np.nonzero(mask)
-    left, top = float(xs.min() + x0), float(ys.min() + y0)
-    right, bottom = float(xs.max() + x0 + 1), float(ys.max() + y0 + 1)
-    return [[left, top, right, top, right, bottom, left, bottom]]
+    for neighbour, (sx, sy), (ex, ey) in sides:
+        rows, cols = np.nonzero(inside & ~neighbour)
+        for r, c in zip(rows.tolist(), cols.tolist()):
+            following[(c + sx, r + sy)].append((c + ex, r + ey))
+
+    used: set[tuple[Point, Point]] = set()
+    outlines = []
+    for start, ends in list(following.items()):
+        for end in ends:
+            edge = (start, end)
+            points = []
+            while edge not in used:
+                used.add(edge)
+                (x, y), (nx, ny) = edge
+                points.append((x, y))
+                options = following[(nx, ny)]
+                after = options[0]
+                if len(options) > 1:
+                    # Two pieces touch at this corner: turn left, around both.
+                    left = (nx + ny - y, ny - nx + x)
+                    after = left if left in options else after
+                edge = ((nx, ny), after)
+            if points and _area2(points) > 0:  # holes go the other way round
+                outlines.append(_corners(points))
+    return outlines
+
+
+def _area2(points: list[Point]) -> int:
+    """Twice the signed area; positive for an outline going clockwise on screen."""
+    total = 0
+    for (x1, y1), (x2, y2) in zip(points, points[1:] + points[:1]):
+        total += x1 * y2 - x2 * y1
+    return total
+
+
+def _corners(points: list[Point]) -> list[Point]:
+    """Leave out the points in the middle of straight runs."""
+    kept = []
+    for i, (x, y) in enumerate(points):
+        (px, py), (nx, ny) = points[i - 1], points[(i + 1) % len(points)]
+        if (x - px, y - py) != (nx - x, ny - y):
+            kept.append((x, y))
+    return kept
+
+
+def label_polygons(mask: np.ndarray, x0: int = 0, y0: int = 0) -> list[list[float]]:
+    """Outlines of a boolean mask as COCO polygons ``[x1, y1, x2, y2, ...]``.
+
+    The polygons run along the pixel edges, so filling them in (as COCO
+    tools do) gives back exactly the mask's pixels, with any holes filled.
+    ``x0`` and ``y0`` are added to every point. A particle in several pieces
+    gets one polygon per piece.
+    """
+    return [
+        [float(v) for x, y in outline for v in (x + x0, y + y0)] for outline in _outlines(mask)
+    ]
 
 
 def label_annotations(
@@ -119,11 +181,25 @@ def reviewed_exports(output_dir: Path) -> Iterator[tuple[Path, dict[str, Any]]]:
             yield folder, record
 
 
+def _previous_build(folder: Path) -> list[Path]:
+    """The images and masks the last build wrote, as its annotations.json lists them."""
+    try:
+        coco = json.loads((folder / ANNOTATIONS_NAME).read_text(encoding="utf-8"))
+        names = [image["file_name"] for image in coco["images"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    files = []
+    for name in names:
+        # Only plain file names: never anything outside the dataset folder.
+        if isinstance(name, str) and name.endswith(".png") and Path(name).name == name:
+            files += [folder / IMAGES_DIR / name, folder / MASKS_DIR / f"{name[:-4]}.tif"]
+    return files
+
+
 def _clear_previous_build(folder: Path) -> None:
-    """Remove what an earlier build wrote, and nothing else."""
-    for name in (IMAGES_DIR, MASKS_DIR):
-        if (folder / name).is_dir():
-            shutil.rmtree(folder / name)
+    """Remove what the last build wrote, and nothing else."""
+    for path in _previous_build(folder):
+        path.unlink(missing_ok=True)
     (folder / ANNOTATIONS_NAME).unlink(missing_ok=True)
 
 
@@ -188,7 +264,7 @@ def build_dataset(output_dir: str | Path) -> DatasetResult:
     folder.mkdir(exist_ok=True)
     _clear_previous_build(folder)
     for subfolder in (IMAGES_DIR, MASKS_DIR):
-        (folder / subfolder).mkdir()
+        (folder / subfolder).mkdir(exist_ok=True)
     for image_path, tiff_path, name in sources:
         shutil.copyfile(image_path, folder / IMAGES_DIR / f"{name}.png")
         shutil.copyfile(tiff_path, folder / MASKS_DIR / f"{name}.tif")
