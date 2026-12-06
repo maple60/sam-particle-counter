@@ -2,7 +2,6 @@
 
 import csv
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -202,7 +201,7 @@ def test_export_writes_fixed_labels(flow, monkeypatch, tmp_path):
         "final_layer": "sample_cropped_sam2_auto_labels",
     }
     assert metadata["sam2_model"]["sam2_auto_params"]["output_mode"] == "labels"
-    assert Path(metadata["sam2_model"]["checkpoint_and_cfg"][0]).name == "sam2.1_hiera_large.pt"
+    assert metadata["sam2_model"]["checkpoint_and_cfg"][0] == "facebook/sam2.1-hiera-large/sam2.1_hiera_large.pt"
 
     assert int(np.load(export_dir / "sam2_labels.npy").max()) == 3
     with (export_dir / "final_blobs.csv").open(encoding="utf-8") as f:
