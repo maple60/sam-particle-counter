@@ -90,26 +90,28 @@ The `sam2_repo` folder is no longer needed. The app still uses the checkpoint in
 
 ## Quick Start Workflow
 
-This is the typical operation flow for particle counting in [napari](https://napari.org/stable/). The wording matches the button names in the panel so users can map README steps directly to the UI.
+Every step is in the SAM Particle Counter panel on the right, in numbered sections. The bold names below are the buttons in the panel.
 
-1. **Load an image**  
-   Open an image in [napari](https://napari.org/stable/) (drag and drop, or `File > Open...`). When the first image is added, the corresponding ROI layer (`<image_name>_ROI`) is created automatically.
-2. **Create/select the ROI layer and draw a rectangle**  
-   Select the `*_ROI` layer, then draw one rectangular ROI with the Shapes tool (if multiple ROIs exist, the most recently drawn ROI is used).
-3. **Run crop**  
-   Execute **`Crop to ROI`** in the right dock to create the `<image_name>_cropped` layer.
-4. **Run SAM2 auto segmentation**  
-   Select the `<image_name>_cropped` image layer, then execute **`Run SAM2 auto segmentation`** in the right dock. Adjust parameters such as `Output mode` as needed.
-5. **Check particle counts and export**  
-   After reviewing segmentation results, execute **`Export segmentation artifacts`** in the right dock. In the completion message, `sam2=...` and `final=...` indicate particle counts. The results go to `outputs/<image name>/`, and `outputs/particle_counts.csv` lists the counts of all images.
+1. **Open an image**  
+   Click **`Open Image...`** (or drag and drop an image onto the window). An ROI layer (`<image_name>_ROI`) is created, ready for drawing.
+2. **Draw a rectangle and crop**  
+   Draw one rectangle around the area to count (if there are several, the last one is used), then click **`Crop to ROI`**.
+3. **Run SAM2**  
+   Click **`Run SAM2`**. A progress bar shows how far SAM2 has got and about how long is left; **`Cancel`** stops it. The parameters are under *SAM2 parameters*.
+4. **Fix by hand**  
+   Edit the `<image_name>_cropped_sam2_auto_labels` layer with napari's label tools. The panel shows the particle count as you edit.
+5. **Export**  
+   Click **`Export`**. The results go to `outputs/<image name>/`, and `outputs/particle_counts.csv` lists the counts of all images.
 6. **Reopen later if needed**  
-   Choose an export folder and execute **`Reopen exported analysis`** to continue editing it; exporting again updates the same folder.
+   Click **`Reopen Analysis...`** and choose an export folder to continue editing it; exporting again updates the same folder.
 
-Exports marked **reviewed** can also be gathered into a dataset for training detection or segmentation models (COCO format plus label images) with **`Build ML dataset`**; see the [manual](https://maple60.github.io/sam-particle-counter/#make-a-machine-learning-dataset).
+Exports marked **Reviewed** can also be gathered into a dataset for training detection or segmentation models (COCO format plus label images) with **`Build ML Dataset`**; see the [manual](https://maple60.github.io/sam-particle-counter/#make-a-machine-learning-dataset).
+
+The panel is in Japanese on a computer set to Japanese and in English otherwise. To choose, set the environment variable `SAM_PARTICLE_COUNTER_LANGUAGE` to `en` or `ja`.
 
 ## Development
 
-The code is in `src/sam_particle_counter/`. The image and mask processing (`masks.py`, `export.py`, `roi.py`), the analysis record and reopening (`provenance.py`, `resume.py`), the ML dataset (`dataset.py`), the SAM2 loading (`sam2_model.py`) and the GPU check (`environment.py`) do not import napari; the napari widgets are in `controller.py` and `_widget.py`.
+The code is in `src/sam_particle_counter/`. The image and mask processing (`masks.py`, `export.py`, `roi.py`), running SAM2 with progress and cancel (`segmentation.py`), the analysis record and reopening (`provenance.py`, `resume.py`), the ML dataset (`dataset.py`), the SAM2 loading (`sam2_model.py`), the GPU check (`environment.py`) and the panel's English and Japanese texts (`i18n.py`) do not import napari. The napari side is `controller.py` (the layers and what each button does), `_widget.py` (the panel and the SAM2 thread) and `widgets/` (the Qt controls).
 
 Without the launcher, `uv run sam-particle-counter` starts the app. Run the tests with:
 

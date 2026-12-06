@@ -16,17 +16,21 @@ SAM Particle Counter is a [napari](https://napari.org/stable/) based desktop too
 
 - Creating a rectangular ROI (region of interest)
 - Automatic segmentation with [SAM2](https://ai.meta.com/research/sam2/)
-- Refinement by point prompts and label editing
-- Exporting overlay images, label images, CSV files, and run metadata
+- Fixing the result by editing the labels
+- Exporting overlay images, label images, CSV files, and a record of the analysis
 
-The typical workflow is as follows:
+Every step is in the **SAM Particle Counter** panel on the right of the window.
+Its numbered sections follow the workflow:
 
-1. Load an image
-2. Draw an ROI
-3. Crop to the ROI
-4. Run SAM2 auto segmentation
-5. Refine the result if needed
-6. Export artifacts
+1. **Image**: open an image
+2. **Area to count (ROI)**: draw a rectangle and crop the image to it
+3. **Find particles with SAM2**: run SAM2 on the cropped image
+4. **Fix by hand**: correct the labels
+5. **Export**: save the results
+
+The section for the next step opens by itself, and buttons that cannot be used yet are grayed out.
+Click a section's title to open or close it.
+The panel is in Japanese on a computer set to Japanese, and in English otherwise.
 
 ## Prerequisites
 
@@ -54,36 +58,36 @@ To stabilize segmentation quality, the following is recommended:
 
 ## Detailed analysis procedure
 
-### Step 1. Load an image
+### Step 1. Open an image
 
-Load an image into napari (drag and drop, or `File > Open...`).
+Click **Open Image...** in **1. Image** and choose an image.
+You can also drag and drop an image onto the window, or use `File > Open...`.
 
-![Select File](manual/assets/open_file_01.webp)
+![Open Image...](manual/assets/open_image.webp)
 
-![Select Open File(s)...](manual/assets/open_file_02.webp)
+When the image opens, the ROI (region of interest) layer `<image_name>_ROI` is created, ready for drawing a rectangle.
 
-When the first image layer is added, the corresponding ROI (region of interest) layer (`<image_name>_ROI`) is created automatically.
-
-![Loaded image](manual/assets/open_file_03.webp)
+The panel works on one image at a time.
+Opening another image with **Open Image...** closes the layers that are open, after you confirm.
 
 ::: {.callout-caution}
 ## Do not rename layers
 
-This app resolves processing targets using layer naming conventions.
-Please do not manually rename layers.
+This app finds its layers by their names.
+Please do not rename layers.
 :::
 
-### Step 2. Draw ROI on the `*_ROI` layer
+### Step 2. Draw the ROI and crop
 
-1. Select the ROI layer (`<image_name>_ROI`) (selected by default)
-2. Draw a rectangle with the Add Rectangles tool ![](manual/assets/icons/rectangle.svg){width="24"} (selected by default)
-3. If multiple ROIs exist, the **last rectangle drawn** is used
-4. Run the **Crop to ROI** button in the right-side widget
-5. An `<image_name>_cropped` layer is created, and the ROI region is cropped from the source image
+1. When the image opens, the ROI layer (`<image_name>_ROI`) is selected and the Add Rectangles tool ![](manual/assets/icons/rectangle.svg){width="24"} is chosen
+2. Draw a rectangle around the area to count. If there are several rectangles, the **last one drawn** is used
+3. Click **Crop to ROI** in **2. Area to count (ROI)**
+4. An `<image_name>_cropped` layer is created over the image, where the rectangle is, and the view zooms to it
 
-![Draw ROI and run Crop to ROI](manual/assets/crop_roi_01.webp)
+![Draw the ROI and click Crop to ROI](manual/assets/crop_roi_01.webp)
 
-![Cropped image](manual/assets/crop_roi_02.webp)
+To change the area, draw a new rectangle and click **Crop to ROI** again.
+If SAM2 has already run, you are asked first, because the SAM2 result and your fixes are removed.
 
 ::: {.callout-tip}
 ## Practical tips
@@ -94,90 +98,100 @@ Please do not manually rename layers.
 - You can pan the view by dragging while holding the space key
 :::
 
-### Step 3. Run **Run SAM2 auto segmentation**
+### Step 3. Find particles with SAM2
 
-1. Select the `<image_name>_cropped` layer (selected by default)
-2. Run the **Run SAM2 auto segmentation** button in the right-side widget (adjust parameters as needed)
-3. SAM2 segmentation results are output as new layers:
-   - `<image_name>_cropped_sam2_auto` (polygons)
-   - `<image_name>_cropped_sam2_auto_labels` (editable labels)
-   - `<image_name>_cropped_sam2_auto_labels_original` (read-only reference copy)
-   - Overlay showing label IDs (do not edit)
+1. Click **Run SAM2** in **3. Find particles with SAM2**
 
-![SAM2 segmentation](manual/assets/sam2_segmentation.webp)
+   ![The cropped image, ready for SAM2](manual/assets/crop_roi_02.webp)
+
+2. While SAM2 runs, the bar shows how far it has got, with the time so far and an estimate of the time left. **Cancel** stops the run and leaves the layers as they were.
+
+   ![SAM2 running](manual/assets/sam2_running.webp)
+
+3. When SAM2 has finished, its result is added as layers:
+   - `<image_name>_cropped_sam2_auto_labels` (the labels you edit)
+   - `<image_name>_cropped_sam2_auto_labels_original` (SAM2's result as it was; hidden and read-only, and the export compares the two)
+   - `<image_name>_cropped_sam2_auto_ids` (particle numbers; do not edit)
+
+![SAM2 result](manual/assets/sam2_segmentation.webp)
+
+The first run also loads the SAM2 model, which takes about 10 seconds more.
+With the default parameters, SAM2 took about 1 minute on the 1360 × 1221 pixel crop above with an NVIDIA GeForce RTX 4060 Ti; on a CPU it takes much longer.
+
+Running SAM2 again replaces the labels.
+If you have fixed them by hand, you are asked first.
 
 #### SAM2 parameters
 
+The parameters are under **SAM2 parameters** in section 3.
+Point at a parameter to see what it does, and click **Reset to Defaults** to go back to the values below.
+The values used are recorded in `metadata.yaml` and `particle_counts.csv` under the names in the second column.
+
 ::: {.list-table}
 - - Parameter
+  - Recorded as
   - Description
-  - Default (recommended)
+  - Default
 
-- - `points_per_side`
-  - Specifies the density of automatic prompt points placed across the image.
-    Increasing this value enables finer exploration and improves detection of small particles, but increases processing time and memory usage.
+- - Points per side
+  - `points_per_side`
+  - SAM2 looks for particles from a grid of points with this many points per side.
+    More points find smaller particles, but the time grows with the square of this value.
   - **56**
 
-- - `pred iou thresh`
-  - Threshold for SAM2’s predicted mask quality score.
+- - Predicted IoU threshold
+  - `pred_iou_thresh`
+  - Threshold for SAM2's own estimate of a mask's quality.
     Higher values keep only more confident masks and tend to reduce false positives, but may increase missed detections.
   - **0.84**
 
-- - `stability score thresh`
-  - Threshold for mask stability score.
-    Higher values keep only masks with more stable boundaries.
-    Particles with unstable contours or very small particles may be filtered out.
+- - Stability threshold
+  - `stability_score_thresh`
+  - Threshold for how stable a mask's outline is.
+    Higher values keep only masks with stable boundaries; particles with unclear outlines or very small particles may be dropped.
   - **0.90**
 
-- - `crop n layers`
-  - Number of iterative crop-and-reprocess passes.
-    Increasing this value can improve local mask detection, but increases processing time.
-  - **2**
-
-- - `crop n points downscale factor`
-  - Scaling factor for prompt point density within crop regions.
-    Higher values reduce point density in crop regions and lighten processing, but may reduce sensitivity for small targets.
+- - Crop layers
+  - `crop_n_layers`
+  - SAM2 also runs on the image cut into 2 × 2 tiles (and 4 × 4 with 2), which helps with small particles.
+    With 0 it runs on the whole image only, about 5 times faster.
   - **1**
 
-- - `deduplicate masks`
-  - Enables removal of duplicate masks.
-    When enabled, duplicate masks generated for the same particle are removed.
-    For details, see the [duplicate mask removal appendix](appendix.qmd).
-  - **True**
+- - Point reduction per layer
+  - `crop_n_points_downscale_factor`
+  - Divides the points per side by this value on each crop layer.
+    Higher values make the tiles faster, but may miss small particles.
+  - **1**
 
-- - `contain thresh`
-  - Defines how much one mask must be contained in another to be treated as a duplicate.
-    Lower values make duplicate detection less strict and can remove more masks.
-    Higher values remove masks only when one is almost fully contained in another.
+- - Remove duplicate masks
+  - `deduplicate_masks`
+  - Removes masks that SAM2 returned more than once for the same particle.
+    Of two duplicates, the one with the higher `predicted_iou` is kept.
+    For details, see the [duplicate mask removal appendix](appendix.qmd).
+  - **On**
+
+- - Containment threshold
+  - `contain_thresh`
+  - How much of a mask must lie inside another for the two to count as duplicates.
+    Lower values remove more masks.
   - **0.90**
 
-- - `iou thresh`
-  - IoU (Intersection over Union) threshold for overlap between two masks.
-    Lower values make partially overlapping masks more likely to be removed as duplicates.
-    Higher values remove only strongly overlapping masks.
+- - Overlap (IoU) threshold
+  - `iou_thresh`
+  - IoU (Intersection over Union) at which two overlapping masks count as duplicates.
+    Lower values remove more partly overlapping masks.
   - **0.70**
-
-- - `score key`
-  - Score used to decide which duplicate mask to keep.
-    Typically use `predicted_iou` to retain the higher-quality mask.
-  - **predicted_iou**
-
-- - `output mode`
-  - Specifies the output format for SAM2 results.
-    - `labels`: Outputs an editable label layer. Usually recommended.
-    - `shapes`: Outputs a polygon layer. Use this if you do not need label painting/editing. Typically not edited.
-    - `both`: Outputs both layers.
-  - **labels**
 :::
 
-### Step 4. Manual refinement (optional)
+### Step 4. Fix by hand (optional)
 
-Refine results as needed to improve final count accuracy.
+Fix the labels as needed to make the count accurate.
 
-#### (A) Manual label editing
+1. The `<image_name>_cropped_sam2_auto_labels` layer is selected when SAM2 finishes
+2. Edit it with napari's label tools in the layer controls at the top left
 
-1. Select the `<image_name>_cropped_sam2_auto_labels` layer (selected by default)
-2. Edit labels using napari label editing tools
+**4. Fix by hand** shows the number of particles now and the number SAM2 found, and is updated as you edit.
+The particle numbers drawn on the image are not updated by edits.
 
 For basic label editing operations, see the [official napari documentation](https://napari.org/stable/howtos/layers/labels.html#creating-deleting-merging-and-splitting-connected-components).
 
@@ -188,12 +202,13 @@ For basic label editing operations, see the [official napari documentation](http
 
 ### When you want to add particles
 
-If particles were missed, increase the label number in the upper-left panel by one, then draw a new particle mask using the paint tool ![](manual/assets/icons/paint.svg){width="24"}.
+After SAM2 runs, the label number in the layer controls is set to the first unused number.
+Draw the missed particle with the paint tool ![](manual/assets/icons/paint.svg){width="24"}, then increase the label number by one before drawing the next one.
 You can adjust brush thickness via brush size.
 
 ### When you want to split particles
 
-If multiple particles are connected, erase one side with the eraser tool ![](manual/assets/icons/erase.svg){width="24"}, then increase the label number and repaint a new particle mask.
+If multiple particles are connected, erase one side with the eraser tool ![](manual/assets/icons/erase.svg){width="24"}, then change the label number to an unused one and repaint a new particle mask.
 
 ### When you want to erase a wide area
 
@@ -211,29 +226,15 @@ Enable show selected to display only the selected label ID mask.
 While this is enabled, changing label lets you inspect masks one by one.
 :::
 
-#### (B) Point-prompt refinement
-
-1. Run **Create prompt points layer**
-2. Select Foreground / Background
-3. Place points on the cropped image
-4. Run **Run SAM2 point prompt**
-
-Candidate polygons are output to the `*_sam2_points` layer and can be used to guide refinement.
-
-::: {.callout-warning}
-## Notes
-
-This feature is currently experimental and may not behave stably in all cases.
-It often does not work well for very small particles, so regular manual editing is usually more reliable.
-Please note that this feature is likely to change in future updates.
-:::
-
 ### Step 5. Export results
 
-1. After manual editing is complete, run **Export segmentation artifacts** to export outputs.
-   The output directory defaults to `./outputs`, but you can choose any location.
-   The output directory is created automatically.
-   Tick **reviewed (use for ML dataset)** when you have checked and fixed the labels; only reviewed images go into the [machine-learning dataset](#make-a-machine-learning-dataset).
+1. After manual editing is complete, click **Export** in **5. Export**.
+   The **Output folder** is `outputs` in the app folder unless you choose another with **Browse...**; it is created if needed.
+   Tick **Reviewed (use for the ML dataset)** when you have checked and fixed the labels; only reviewed images go into the [machine-learning dataset](#make-a-machine-learning-dataset).
+   The mark is cleared when another image is opened.
+
+   ![Export](manual/assets/export.webp)
+
 2. When export completes, the results are in a folder named after the image, such as `outputs/example_01/`.
    Exporting the same image again overwrites that folder.
    The image is recognized by its contents (SHA-256), so this also holds after it has been moved or renamed.
@@ -279,7 +280,7 @@ The folder of each image includes the following files:
   - Per-particle measurements based on the final adopted labels
 
 - - `metadata.yaml`
-  - Record of the analysis: the source image (path and SHA-256), whether it was marked reviewed, the ROI, the SAM2 model, parameters and device, the counts, how many pixels were changed by hand, and the software versions. **Reopen exported analysis** reads it
+  - Record of the analysis: the source image (path and SHA-256), whether it was marked reviewed, the ROI, the SAM2 model, parameters and device, the counts, how many pixels were changed by hand, and the software versions. **Reopen Analysis...** reads it
 :::
 
 #### Particle counts of all images
@@ -356,35 +357,34 @@ Unless the column name contains `global`, coordinates are pixels of the cropped 
   - Centroid and top-left corner of the bounding box in source image pixels (the crop position is added)
 :::
 
-### Step 6. Delete layers
+### Step 6. Go on to the next image
 
-After export is complete, run **Delete all layers for current image** to remove **all layers currently loaded in the viewer** (not only the current image).
-A confirmation dialog appears, but this operation can discard unrelated in-progress work, so use it with care.
+Click **Open Image...** and choose the next image.
+The layers that are open are closed first, after you confirm; changes that were not exported are lost.
+To clear the window without opening another image, click **Close Image** in **1. Image**.
+Both remove **all layers in the viewer**, including ones that do not belong to the image.
 
-Once all layers are deleted, you are ready to load the next image.
-Return to Step 1 and load the next image.
-
-![Delete layers](manual/assets/delete_all_layers.webp)
+![Confirmation before closing](manual/assets/close_image.webp)
 
 ## Reopen an exported analysis
 
 To check or fix an analysis later, reopen its export folder.
 
-1. In **export folder** at the bottom of the panel, choose the image's folder (for example `outputs/example_01`), then run **Reopen exported analysis**.
+1. Click **Reopen Analysis...** in **1. Image** and choose the image's export folder (for example `outputs/example_01`).
 2. The original image opens again with the ROI, the cropped image and the labels as they were exported. The labels layer is selected, so you can continue editing. Layers that are open are closed first, after you confirm.
 3. If the original image has been moved, you are asked where it is. A file is accepted only if its contents (SHA-256) match the record, so a different image cannot be used by mistake.
-4. Export again when you are done. The output directory is set to the one the analysis came from, so the same folder and the same row of `particle_counts.csv` are updated.
+4. Export again when you are done. The output folder is set to the one the analysis came from, so the same folder and the same row of `particle_counts.csv` are updated.
 
 Folders exported by earlier versions (named with a date and time, with `run_metadata.json`) cannot be reopened, because they do not record the original image.
-When reopened, **reviewed** is set as it was at the last export.
+When reopened, **Reviewed** is set as it was at the last export.
 
 ## Make a machine-learning dataset
 
 The reviewed results can be gathered into one dataset for training detection or segmentation models.
 You do not need it to count particles; it is there for anyone who wants to train a model.
 
-1. Export each checked image with **reviewed (use for ML dataset)** ticked.
-2. In **exports dir** at the bottom of the panel, choose the output directory (for example `outputs`), then run **Build ML dataset**.
+1. Export each checked image with **Reviewed (use for the ML dataset)** ticked.
+2. In **5. Export**, check that **Output folder** is the folder the images were exported to (for example `outputs`), then click **Build ML Dataset**.
 
 The dataset is written to `ml_dataset` in that directory:
 
@@ -416,22 +416,22 @@ Before accepting final results, check at least the following:
 
 ## Troubleshooting
 
-### Cropped layer is not created
+### Crop to ROI does not crop
 
-- Confirm the active layer is `*_ROI`
-- Confirm a valid rectangular ROI has been drawn
+- Confirm a rectangle has been drawn on the `*_ROI` layer and that it overlaps the image
+- The message at the bottom right of the window says what is missing
 
-### SAM2 auto segmentation fails
+### SAM2 fails
 
 - Run the launcher with `--check` (for example `setup\run_windows.bat --check`) and confirm the GPU and checkpoint lines
 - Retry with a smaller ROI
-- Retry with a lower `points_per_side`
+- Retry with a lower **Points per side**, or with **Crop layers** set to 0
 
 ### Export fails
 
-- Confirm a `*_cropped` layer exists
-- Confirm a SAM2 label layer exists
-- Confirm write permission for the output directory
+- **Export** is grayed out until SAM2 has run on the cropped image
+- Confirm write permission for the output folder
+- If `particle_counts.csv` is open in another program such as Excel, close it and export again
 
 ## Icon Credits
 
