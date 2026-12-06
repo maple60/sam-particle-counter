@@ -24,7 +24,7 @@
     "href": "index.html#prerequisites",
     "title": "SAM Particle Counter",
     "section": "Prerequisites",
-    "text": "Prerequisites\n\nEnvironment setup\nFor detailed setup instructions, see README.md. At minimum, ensure the following:\n\nDependencies have been installed with uv\nThe SAM2 setup script for your OS has been executed\nThe app can be started with the following command\n\n\n\nTerminal\n\nuv run main.py\n\n\n\n\n\n\n\nNoteRecommended input image conditions\n\n\n\nTo stabilize segmentation quality, the following is recommended:\n\nImages with sufficient contrast between particles and background\nImages with minimal strong blur or compression noise",
+    "text": "Prerequisites\n\nEnvironment setup\nFor detailed setup instructions, see README.md. In short, download the app and start it with the launcher for your OS:\n\n\n\nOS\nHow to start\n\n\n\n\nWindows\nDouble-click setup\\run_windows.bat\n\n\nmacOS\nDouble-click setup/run_macos.command\n\n\nLinux\nRun ./setup/run.sh in a terminal\n\n\n\nThe launcher installs everything the app needs, offers updates, and starts napari with the SAM Particle Counter panel. The first start downloads several GB, including the SAM2 checkpoint. The terminal window then says whether SAM2 runs on the GPU or the CPU.\n\n\n\n\n\n\nNoteRecommended input image conditions\n\n\n\nTo stabilize segmentation quality, the following is recommended:\n\nImages with sufficient contrast between particles and background\nImages with minimal strong blur or compression noise",
     "crumbs": [
       "<span class='chapter-number'>1</span>  <span class='chapter-title'>Home</span>"
     ]
@@ -54,7 +54,7 @@
     "href": "index.html#troubleshooting",
     "title": "SAM Particle Counter",
     "section": "Troubleshooting",
-    "text": "Troubleshooting\n\nCropped layer is not created\n\nConfirm the active layer is *_ROI\nConfirm a valid rectangular ROI has been drawn\n\n\n\nSAM2 auto segmentation fails\n\nRecheck SAM2 setup and model placement\nRetry with a smaller ROI\nRetry with a lower points_per_side\n\n\n\nExport fails\n\nConfirm a *_cropped layer exists\nConfirm a SAM2 label layer exists\nConfirm write permission for the output directory",
+    "text": "Troubleshooting\n\nCropped layer is not created\n\nConfirm the active layer is *_ROI\nConfirm a valid rectangular ROI has been drawn\n\n\n\nSAM2 auto segmentation fails\n\nRun the launcher with --check (for example setup\\run_windows.bat --check) and confirm the GPU and checkpoint lines\nRetry with a smaller ROI\nRetry with a lower points_per_side\n\n\n\nExport fails\n\nConfirm a *_cropped layer exists\nConfirm a SAM2 label layer exists\nConfirm write permission for the output directory",
     "crumbs": [
       "<span class='chapter-number'>1</span>  <span class='chapter-title'>Home</span>"
     ]
@@ -94,7 +94,7 @@
     "href": "manual/index_ja.html#事前準備",
     "title": "SAM Particle Counter マニュアル（日本語版）",
     "section": "事前準備",
-    "text": "事前準備\n\n環境セットアップ\n詳細なセットアップ手順は README.md を参照してください。 最低限、次を満たしてください。\n\nuv で依存関係をインストール済み\nOS に対応した SAM2 セットアップスクリプトを実行済み\n次のコマンドでアプリが起動できる\n\n\n\nTerminal\n\nuv run main.py\n\n\n\n\n\n\n\nNote入力画像の推奨条件\n\n\n\nセグメンテーション精度を安定させるため、以下を推奨します。\n\n粒子と背景のコントラストが十分にある画像\n強いブレや圧縮ノイズが少ない画像",
+    "text": "事前準備\n\n環境セットアップ\n詳細なセットアップ手順は README_ja.md を参照してください。 アプリをダウンロードしたら、OS に合った起動用スクリプトで起動します。\n\n\n\nOS\n起動のしかた\n\n\n\n\nWindows\nsetup\\run_windows.bat をダブルクリック\n\n\nmacOS\nsetup/run_macos.command をダブルクリック\n\n\nLinux\nターミナルで ./setup/run.sh を実行\n\n\n\n起動用スクリプトが必要なものをすべて入れ、更新があれば知らせ、SAM Particle Counter のパネルを付けた napari を開きます。初回は SAM2 のチェックポイントを含めて数 GB をダウンロードします。SAM2 を GPU と CPU のどちらで動かすかは、ターミナルの画面に出ます。\n\n\n\n\n\n\nNote入力画像の推奨条件\n\n\n\nセグメンテーション精度を安定させるため、以下を推奨します。\n\n粒子と背景のコントラストが十分にある画像\n強いブレや圧縮ノイズが少ない画像",
     "crumbs": [
       "<span class='chapter-number'>2</span>  <span class='chapter-title'>日本語版</span>"
     ]
@@ -124,7 +124,7 @@
     "href": "manual/index_ja.html#トラブルシューティング",
     "title": "SAM Particle Counter マニュアル（日本語版）",
     "section": "トラブルシューティング",
-    "text": "トラブルシューティング\n\nクロップレイヤーが作成されない\n\nアクティブレイヤーが *_ROI か確認\n有効な矩形 ROI が描画されているか確認\n\n\n\nSAM2 自動セグメンテーションが失敗する\n\nSAM2 セットアップとモデル配置を再確認\nROI を小さくして再試行\npoints_per_side を下げて再試行\n\n\n\nエクスポートが失敗する\n\n*_cropped レイヤーが存在するか確認\nSAM2 ラベルレイヤーが存在するか確認\n出力先ディレクトリに書き込み権限があるか確認",
+    "text": "トラブルシューティング\n\nクロップレイヤーが作成されない\n\nアクティブレイヤーが *_ROI か確認\n有効な矩形 ROI が描画されているか確認\n\n\n\nSAM2 自動セグメンテーションが失敗する\n\n起動用スクリプトに --check を付けて実行し（例: setup\\run_windows.bat --check）、GPU とチェックポイントの行を確認\nROI を小さくして再試行\npoints_per_side を下げて再試行\n\n\n\nエクスポートが失敗する\n\n*_cropped レイヤーが存在するか確認\nSAM2 ラベルレイヤーが存在するか確認\n出力先ディレクトリに書き込み権限があるか確認",
     "crumbs": [
       "<span class='chapter-number'>2</span>  <span class='chapter-title'>日本語版</span>"
     ]

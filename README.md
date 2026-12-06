@@ -19,89 +19,78 @@ SAM Particle Counter is a desktop application for counting particles from image 
 
 ## Prerequisites
 
-Before setup, confirm the following requirements.
+- **OS**: Windows, macOS or Linux.
+- **GPU (optional)**: SAM2 is much faster on an NVIDIA GPU (Windows, Linux) or an Apple silicon Mac. Without one it runs on the CPU, which works but is slow. For an NVIDIA GPU, keep the [driver](https://www.nvidia.com/Download/index.aspx) up to date; you do not need to install CUDA.
+- **Disk space**: about 7 GB on Windows and Linux (PyTorch with CUDA support is large), less on macOS.
+- **git (recommended)**: used to download the app and to check for updates.
 
-- **Python**: `>=3.11.6` (defined in `pyproject.toml`)
-- **Required tool**: [`uv`](https://docs.astral.sh/uv/) for dependency and virtual environment management
-- **GPU/CUDA**:
-  - GPU is **optional**. The app can run on CPU, but performance may be slower.
-  - For GPU acceleration, use a [CUDA](https://developer.nvidia.com/cuda/toolkit)-compatible NVIDIA GPU and install a CUDA-compatible [PyTorch](https://pytorch.org/) build for your environment.
-  - Verify CUDA and PyTorch compatibility for your OS/driver before running setup.
-- **OS notes**:
-  - **Windows**: Use PowerShell commands shown below and run `.bat` setup scripts.
-  - **macOS**: Use shell commands shown below and run `.sh` setup scripts.
-  - **Linux**: Use shell commands shown below and run `.sh` setup scripts.
+You do not need to install Python or [uv](https://docs.astral.sh/uv/) yourself. The launcher installs uv (after asking), and uv installs Python 3.12 and the packages.
 
 ## Get Started
 
-### Clone the repository
-
-Clone the repository, then set up the virtual environment and install dependencies.
+### Download the app
 
 ```bash
-uv sync
+git clone https://github.com/maple60/sam-particle-counter.git
 ```
 
-By default, `uv sync` resolves `torch` from PyPI. On some platforms (for example Linux x86_64), the PyPI wheel may already include CUDA runtime dependencies, while other platforms/environments may get CPU-only builds. 
+You can also use `Code > Download ZIP` on GitHub. A ZIP copy works the same, but it cannot check for updates.
 
-Always verify your installed build first, then switch to a specific CPU/CUDA index only when needed (see examples below).
+### Start the app
 
-#### Switch PyTorch build (CPU / CUDA)
+| OS | How to start |
+|---|---|
+| Windows | Double-click `setup\run_windows.bat` |
+| macOS | Double-click `setup/run_macos.command` |
+| Linux | Run `./setup/run.sh` in a terminal |
 
-You can keep the same project and swap PyTorch builds to match your PC.
+The launcher then:
 
-- Confirm current build:
+1. installs uv if it is missing (it asks first);
+2. in a git clone, checks GitHub for a newer version and asks whether to update;
+3. installs Python, PyTorch, SAM2 and the other packages at the versions fixed in `uv.lock`, and starts the app.
 
-```bash
-uv run python -c "import torch; print('torch=', torch.__version__, 'cuda=', torch.version.cuda, 'available=', torch.cuda.is_available())"
+The first start downloads several GB (about 3.5 GB on Windows), mostly PyTorch and the 898 MB SAM2 checkpoint from [Hugging Face](https://huggingface.co/facebook/sam2.1-hiera-large), and can take several minutes. Later starts skip the downloads.
+
+When the app starts, the terminal window says where SAM2 runs:
+
+```text
+SAM2 runs on the GPU: NVIDIA GeForce RTX 4060 Ti (CUDA 12.8).
 ```
 
-- Reinstall CPU build explicitly:
+If you have an NVIDIA GPU but SAM2 runs on the CPU, the message also says why, for example that the driver is too old.
 
-```bash
-uv pip install --upgrade --index-url https://download.pytorch.org/whl/cpu torch torchvision torchaudio
-```
+napari opens with the SAM Particle Counter panel on the right. In a napari window you already have open, use `Plugins > SAM Particle Counter` instead.
 
-- Reinstall CUDA 12.1 build (example):
+### Check the setup
 
-```bash
-uv pip install --upgrade --index-url https://download.pytorch.org/whl/cu121 torch torchvision torchaudio
-```
-
-> Note 1: `--upgrade` replaces the currently installed `torch*` packages in the same `uv` environment, so running this after `uv sync` is meaningful.
->
-> Note 2: You can check the driver-supported CUDA runtime with `nvidia-smi` (`CUDA Version: ...`), then select a compatible PyTorch CUDA wheel (for example `cu121`).
-
-You can find the appropriate PyTorch installation command [here](https://pytorch.org/get-started/locally/).
-Use `uv pip` instead of `pip3`.
-
-### Setup SAM2
-
-Setup the Segment Anything Model2 (SAM2).
-
-### Windows
+To see the versions, the GPU and the checkpoint without starting the app, run the launcher with `--check`:
 
 ```powershell
-setup\setup_sam2.bat
+setup\run_windows.bat --check
 ```
-
-### macOS/Linux
 
 ```bash
-./setup/setup_sam2.sh
+./setup/run.sh --check
 ```
 
-### Launch the application
-
-```powershell
-uv run main.py
+```text
+SAM Particle Counter 0.1.0
+PyTorch: 2.10.0+cu128 (CUDA build: 12.8)
+NVIDIA GPU: NVIDIA GeForce RTX 4060 Ti, driver 610.88
+SAM2 runs on the GPU: NVIDIA GeForce RTX 4060 Ti (CUDA 12.8).
+SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.pt
 ```
 
-`uv run sam-particle-counter` does the same. Both open napari with the SAM Particle Counter panel on the right. In a napari window you already have open, use `Plugins > SAM Particle Counter` instead.
+### Coming from the old setup scripts
+
+`setup_sam2.bat` and `setup_sam2.sh` are gone; SAM2 is now installed like any other package. On its first start, the launcher brings your existing `.venv` to the fixed versions, which downloads PyTorch again.
+
+The `sam2_repo` folder is no longer needed. The app still uses the checkpoint in `sam2_repo/checkpoints/` while it is there; after you delete the folder, the checkpoint is downloaded once from Hugging Face.
 
 ## Quick Start Workflow
 
-This is the typical operation flow for particle counting in [napari](https://napari.org/stable/). The wording matches the `main.py` UI button names so users can map README steps directly to the UI.
+This is the typical operation flow for particle counting in [napari](https://napari.org/stable/). The wording matches the button names in the panel so users can map README steps directly to the UI.
 
 1. **Load an image**  
    Open an image in [napari](https://napari.org/stable/) (drag and drop, or `File > Open...`). When the first image is added, the corresponding ROI layer (`<image_name>_ROI`) is created automatically.
@@ -116,15 +105,17 @@ This is the typical operation flow for particle counting in [napari](https://nap
 
 ## Development
 
-The code is in `src/sam_particle_counter/`. The image and mask processing (`masks.py`, `export.py`, `roi.py`, `sam2_model.py`) does not import napari; the napari widgets are in `controller.py` and `_widget.py`.
+The code is in `src/sam_particle_counter/`. The image and mask processing (`masks.py`, `export.py`, `roi.py`), the SAM2 loading (`sam2_model.py`) and the GPU check (`environment.py`) do not import napari; the napari widgets are in `controller.py` and `_widget.py`.
 
-Run the tests with:
+Without the launcher, `uv run sam-particle-counter` starts the app. Run the tests with:
 
 ```powershell
 uv run pytest
 ```
 
-The tests need neither SAM2 nor its checkpoints. GitHub Actions runs them on Windows and macOS for every pull request.
+The tests need neither a GPU nor the SAM2 checkpoint. GitHub Actions runs them on Windows and macOS for every pull request.
+
+To move to a newer PyTorch, raise `torch` and `torchvision` together in `pyproject.toml` and run `uv lock`. On Windows and Linux they come from PyTorch's CUDA 12.8 index (`[tool.uv.sources]`).
 
 ## How to cite
 

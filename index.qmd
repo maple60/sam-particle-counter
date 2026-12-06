@@ -33,15 +33,15 @@ The typical workflow is as follows:
 ### Environment setup
 
 For detailed setup instructions, see [`README.md`](https://github.com/maple60/sam-particle-counter).
-At minimum, ensure the following:
+In short, download the app and start it with the launcher for your OS:
 
-- Dependencies have been installed with `uv`
-- The SAM2 setup script for your OS has been executed
-- The app can be started with the following command
+| OS | How to start |
+|---|---|
+| Windows | Double-click `setup\run_windows.bat` |
+| macOS | Double-click `setup/run_macos.command` |
+| Linux | Run `./setup/run.sh` in a terminal |
 
-```{.bash filename="Terminal"}
-uv run main.py
-```
+The launcher installs everything the app needs, offers updates, and starts napari with the SAM Particle Counter panel. The first start downloads several GB, including the SAM2 checkpoint. The terminal window then says whether SAM2 runs on the GPU or the CPU.
 
 ::: {.callout-note}
 ## Recommended input image conditions
@@ -367,7 +367,7 @@ Before accepting final results, check at least the following:
 
 ### SAM2 auto segmentation fails
 
-- Recheck SAM2 setup and model placement
+- Run the launcher with `--check` (for example `setup\run_windows.bat --check`) and confirm the GPU and checkpoint lines
 - Retry with a smaller ROI
 - Retry with a lower `points_per_side`
 
