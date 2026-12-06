@@ -748,6 +748,24 @@ def test_guide_follows_the_workflow(flow, monkeypatch, tmp_path):
     assert "Open Image..." in text and buttons == ["open_image_button"]
 
 
+def test_guide_sees_edits_after_the_panel_is_opened_again(fixing, monkeypatch, tmp_path):
+    from qtpy.QtCore import QCoreApplication, QEvent
+
+    fixing.widget.close()
+    fixing.widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    again = make_flow(fixing.app, monkeypatch, tmp_path, fixing.viewer)
+    try:
+        again.controls.output_dir_input.setText(str(tmp_path / "out"))
+        assert again.widget.export() is not None
+        assert guide(again)[1] == ["close_image_button"]
+
+        fixing.labels.paint((2, 2), int(fixing.labels.data.max()) + 1)
+        assert guide(again)[1] == ["export_button"]
+    finally:
+        again.widget.close()
+
+
 def test_guide_box_is_tall_enough_for_long_messages(flow):
     box = flow.widget.guide
     box.set_message("A long message that wraps onto many lines. " * 8)

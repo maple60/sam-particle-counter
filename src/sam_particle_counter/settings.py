@@ -158,22 +158,25 @@ def _validated_parameter(name: str, value: Any) -> Any:
         return value
     low, high, step = PARAMETER_RANGES[name]
     if isinstance(step, int):
-        if not _is_number(value) or value != int(value) or not low <= value <= high:
-            raise ValueError(f"expected a whole number from {low} to {high}, got {value!r}")
-        return int(value)
+        return _whole_number(value, low, high)
+    # The range check also turns away .inf and .nan.
     if not _is_number(value) or not low <= value <= high:
         raise ValueError(f"expected a number from {low:g} to {high:g}, got {value!r}")
     return round(float(value), DECIMALS)
+
+
+def _whole_number(value: Any, low: int, high: int) -> int:
+    # The range is checked before int(), which fails on .inf with OverflowError.
+    if not _is_number(value) or not low <= value <= high or value != int(value):
+        raise ValueError(f"expected a whole number from {low} to {high}, got {value!r}")
+    return int(value)
 
 
 def _validated(section: str, key: str, value: Any) -> Any:
     if section == "sam2":
         return _validated_parameter(key, value)
     if (section, key) == ("fix", "brush_size"):
-        low, high = BRUSH_SIZE_RANGE
-        if not _is_number(value) or value != int(value) or not low <= value <= high:
-            raise ValueError(f"expected a whole number from {low} to {high}, got {value!r}")
-        return int(value)
+        return _whole_number(value, *BRUSH_SIZE_RANGE)
     if (section, key) == ("export", "output_dir"):
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"expected a folder path, got {value!r}")

@@ -251,6 +251,10 @@ class WorkflowController:
             )
         # The guide moves on once a rectangle is drawn.
         roi.events.data.connect(self._on_roi_edited)
+        # Labels left by a panel that was closed and opened again.
+        labels = self.labels_layer()
+        if labels is not None:
+            self._watch_labels(labels)
         # napari selects a new layer after the insert event; draw after that.
         QTimer.singleShot(0, lambda: self._start_drawing(roi))
         self.on_change()
@@ -515,14 +519,20 @@ class WorkflowController:
         original_layer.editable = False
         labels_layer.selected_label = int(np.max(labels)) + 1  # a free number for a new particle
         self._add_id_layer(labels_layer)
-        # Painting and filling, replacing the data, and undo/redo (set_data).
-        events = labels_layer.events
-        for event in (events.paint, events.data, events.set_data):
-            event.connect(self._on_labels_edited)
+        self._watch_labels(labels_layer)
         self.labels_version += 1
         self.viewer.layers.selection.select_only(labels_layer)
         self.on_change()
         return labels_layer
+
+    def _watch_labels(self, layer: Labels) -> None:
+        """Hear about painting and filling, new data, and undo/redo (set_data).
+
+        napari ignores a callback that is already connected.
+        """
+        events = layer.events
+        for event in (events.paint, events.data, events.set_data):
+            event.connect(self._on_labels_edited)
 
     def _on_labels_edited(self, _event: Any = None) -> None:
         self._ids_stale = True

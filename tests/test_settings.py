@@ -162,3 +162,15 @@ def test_rendered_file_is_valid_yaml_with_every_key():
     assert {section: set(entries) for section, entries in raw.items()} == {
         section: set(entries) for section, entries in DEFAULT_SETTINGS.items()
     }
+
+
+@pytest.mark.parametrize("number", [".inf", "-.inf", ".nan"])
+def test_infinite_numbers_are_reported_not_raised(tmp_path, number):
+    path = tmp_path / "s.yaml"
+    path.write_text(
+        f"sam2:\n  points_per_side: {number}\n  iou_thresh: {number}\nfix:\n  brush_size: {number}\n",
+        encoding="utf-8",
+    )
+    loaded = load_settings(path)
+    assert loaded.values == DEFAULT_SETTINGS
+    assert len(loaded.warnings) == 3
