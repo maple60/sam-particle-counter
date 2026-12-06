@@ -220,7 +220,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>SAM2 automatic segmentation can sometimes return multiple masks for the same particle. This can happen when the same object is detected from different prompt points or crop regions. If those masks are counted as separate particles, the final particle count becomes too high.</p>
-<p>When <code>deduplicate masks</code> is enabled, this app compares every pair of SAM2 masks and removes likely duplicates before creating the editable label layer.</p>
+<p>When <strong>Remove duplicate masks</strong> (<code>deduplicate_masks</code>) is on, this app compares every pair of SAM2 masks and removes likely duplicates before creating the editable label layer.</p>
 <section id="overlap-measures" class="level2">
 <h2 class="anchored" data-anchor-id="overlap-measures">Overlap measures</h2>
 <p>For two masks A and B, the app first calculates the number of pixels in their intersection, their individual areas, and their union. It then uses two overlap measures.</p>
@@ -234,12 +234,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="duplicate-decision" class="level2">
 <h2 class="anchored" data-anchor-id="duplicate-decision">Duplicate decision</h2>
 <p>A pair of masks is treated as a duplicate candidate when either of the following is true:</p>
-<pre class="text"><code>contain &gt;= contain thresh
-iou &gt;= iou thresh</code></pre>
+<pre class="text"><code>contain &gt;= contain_thresh
+iou &gt;= iou_thresh</code></pre>
 <p>The default settings are:</p>
 <ul>
-<li><code>contain thresh</code>: <strong>0.90</strong></li>
-<li><code>iou thresh</code>: <strong>0.70</strong></li>
+<li><strong>Containment threshold</strong> (<code>contain_thresh</code>): <strong>0.90</strong></li>
+<li><strong>Overlap (IoU) threshold</strong> (<code>iou_thresh</code>): <strong>0.70</strong></li>
 </ul>
 <p>Using both measures helps cover two common duplicate patterns:</p>
 <ul>
@@ -249,13 +249,13 @@ iou &gt;= iou thresh</code></pre>
 </section>
 <section id="which-mask-is-kept" class="level2">
 <h2 class="anchored" data-anchor-id="which-mask-is-kept">Which mask is kept</h2>
-<p>When two masks are judged to be duplicates, the app compares the score specified by <code>score key</code>. By default, this is <code>predicted_iou</code>, which is SAM2’s predicted mask quality score. The mask with the higher score is kept, and the lower-scoring mask is removed.</p>
+<p>When two masks are judged to be duplicates, the app compares their <code>predicted_iou</code>, which is SAM2’s predicted mask quality score (recorded as <code>score_key</code>). The mask with the higher score is kept, and the lower-scoring mask is removed.</p>
 <p>If the scores are equal, the earlier mask in the sorted mask list is kept. Masks are sorted by centroid position before deduplication, so label IDs remain relatively stable from top-left to bottom-right.</p>
 </section>
 <section id="parameter-adjustment-guide" class="level2">
 <h2 class="anchored" data-anchor-id="parameter-adjustment-guide">Parameter adjustment guide</h2>
-<p>If too many masks are removed, increase <code>contain thresh</code> or <code>iou thresh</code>. This makes duplicate removal more conservative.</p>
-<p>If obvious duplicate masks remain, decrease <code>contain thresh</code> or <code>iou thresh</code>. This makes duplicate removal more aggressive.</p>
+<p>If too many masks are removed, increase the containment or overlap (IoU) threshold. This makes duplicate removal more conservative.</p>
+<p>If obvious duplicate masks remain, decrease the containment or overlap (IoU) threshold. This makes duplicate removal more aggressive.</p>
 <p>For particle-counting workflows, it is usually better to start with the default values, inspect the overlay, and adjust only when duplicate detections or over-removal are visible.</p>
 
 
@@ -811,7 +811,7 @@ iou &gt;= iou thresh</code></pre>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>This can happen when the same object is detected from different prompt points or crop regions.</span>
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>If those masks are counted as separate particles, the final particle count becomes too high.</span>
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>When <span class="in">`deduplicate masks`</span> is enabled, this app compares every pair of SAM2 masks and removes likely duplicates before creating the editable label layer.</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>When **Remove duplicate masks** (<span class="in">`deduplicate_masks`</span>) is on, this app compares every pair of SAM2 masks and removes likely duplicates before creating the editable label layer.</span>
 <span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="fu">## Overlap measures</span></span>
 <span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
@@ -840,14 +840,14 @@ iou &gt;= iou thresh</code></pre>
 <span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>A pair of masks is treated as a duplicate candidate when either of the following is true:</span>
 <span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
-<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a><span class="in">contain &gt;= contain thresh</span></span>
-<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a><span class="in">iou &gt;= iou thresh</span></span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a><span class="in">contain &gt;= contain_thresh</span></span>
+<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a><span class="in">iou &gt;= iou_thresh</span></span>
 <span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a>The default settings are:</span>
 <span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`contain thresh`</span>: **0.90**</span>
-<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`iou thresh`</span>: **0.70**</span>
+<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Containment threshold** (`contain_thresh`): **0.90**</span>
+<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Overlap (IoU) threshold** (`iou_thresh`): **0.70**</span>
 <span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a>Using both measures helps cover two common duplicate patterns:</span>
 <span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a></span>
@@ -856,22 +856,21 @@ iou &gt;= iou thresh</code></pre>
 <span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a><span class="fu">## Which mask is kept</span></span>
 <span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a>When two masks are judged to be duplicates, the app compares the score specified by <span class="in">`score key`</span>.</span>
-<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a>By default, this is <span class="in">`predicted_iou`</span>, which is SAM2's predicted mask quality score.</span>
-<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a>The mask with the higher score is kept, and the lower-scoring mask is removed.</span>
-<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a>If the scores are equal, the earlier mask in the sorted mask list is kept.</span>
-<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a>Masks are sorted by centroid position before deduplication, so label IDs remain relatively stable from top-left to bottom-right.</span>
-<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a><span class="fu">## Parameter adjustment guide</span></span>
-<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a>If too many masks are removed, increase <span class="in">`contain thresh`</span> or <span class="in">`iou thresh`</span>.</span>
-<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a>This makes duplicate removal more conservative.</span>
-<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a>If obvious duplicate masks remain, decrease <span class="in">`contain thresh`</span> or <span class="in">`iou thresh`</span>.</span>
-<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a>This makes duplicate removal more aggressive.</span>
-<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a>For particle-counting workflows, it is usually better to start with the default values, inspect the overlay, and adjust only when duplicate detections or over-removal are visible.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a>When two masks are judged to be duplicates, the app compares their <span class="in">`predicted_iou`</span>, which is SAM2's predicted mask quality score (recorded as <span class="in">`score_key`</span>).</span>
+<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a>The mask with the higher score is kept, and the lower-scoring mask is removed.</span>
+<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a>If the scores are equal, the earlier mask in the sorted mask list is kept.</span>
+<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a>Masks are sorted by centroid position before deduplication, so label IDs remain relatively stable from top-left to bottom-right.</span>
+<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a><span class="fu">## Parameter adjustment guide</span></span>
+<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a>If too many masks are removed, increase the containment or overlap (IoU) threshold.</span>
+<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a>This makes duplicate removal more conservative.</span>
+<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a>If obvious duplicate masks remain, decrease the containment or overlap (IoU) threshold.</span>
+<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a>This makes duplicate removal more aggressive.</span>
+<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a>For particle-counting workflows, it is usually better to start with the default values, inspect the overlay, and adjust only when duplicate detections or over-removal are visible.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 

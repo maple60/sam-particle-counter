@@ -198,21 +198,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </ul></li>
   <li><a href="#詳細な解析手順" id="toc-詳細な解析手順" class="nav-link" data-scroll-target="#詳細な解析手順">詳細な解析手順</a>
   <ul class="collapse">
-  <li><a href="#step-1.-画像の読み込み" id="toc-step-1.-画像の読み込み" class="nav-link" data-scroll-target="#step-1.-画像の読み込み">Step 1. 画像の読み込み</a></li>
-  <li><a href="#step-2.-_roi-レイヤーに-roi-を描画" id="toc-step-2.-_roi-レイヤーに-roi-を描画" class="nav-link" data-scroll-target="#step-2.-_roi-レイヤーに-roi-を描画">Step 2. <code>*_ROI</code> レイヤーに ROI を描画</a></li>
-  <li><a href="#step-3.-run-sam2-auto-segmentation-を実行" id="toc-step-3.-run-sam2-auto-segmentation-を実行" class="nav-link" data-scroll-target="#step-3.-run-sam2-auto-segmentation-を実行">Step 3. <strong>Run SAM2 auto segmentation</strong> を実行</a></li>
-  <li><a href="#step-4.-手動補正必要に応じて" id="toc-step-4.-手動補正必要に応じて" class="nav-link" data-scroll-target="#step-4.-手動補正必要に応じて">Step 4. 手動補正（必要に応じて）</a></li>
-  <li><a href="#step-5.-結果のエクスポート" id="toc-step-5.-結果のエクスポート" class="nav-link" data-scroll-target="#step-5.-結果のエクスポート">Step 5. 結果のエクスポート</a></li>
-  <li><a href="#step-6.-レイヤの消去" id="toc-step-6.-レイヤの消去" class="nav-link" data-scroll-target="#step-6.-レイヤの消去">Step 6. レイヤの消去</a></li>
+  <li><a href="#step-1.-画像を開く" id="toc-step-1.-画像を開く" class="nav-link" data-scroll-target="#step-1.-画像を開く">Step 1. 画像を開く</a></li>
+  <li><a href="#step-2.-roi-を描いて切り抜く" id="toc-step-2.-roi-を描いて切り抜く" class="nav-link" data-scroll-target="#step-2.-roi-を描いて切り抜く">Step 2. ROI を描いて切り抜く</a></li>
+  <li><a href="#step-3.-sam2-で粒を見つける" id="toc-step-3.-sam2-で粒を見つける" class="nav-link" data-scroll-target="#step-3.-sam2-で粒を見つける">Step 3. SAM2 で粒を見つける</a></li>
+  <li><a href="#step-4.-手で直す必要に応じて" id="toc-step-4.-手で直す必要に応じて" class="nav-link" data-scroll-target="#step-4.-手で直す必要に応じて">Step 4. 手で直す（必要に応じて）</a></li>
+  <li><a href="#step-5.-結果を出力する" id="toc-step-5.-結果を出力する" class="nav-link" data-scroll-target="#step-5.-結果を出力する">Step 5. 結果を出力する</a></li>
+  <li><a href="#step-6.-次の画像に進む" id="toc-step-6.-次の画像に進む" class="nav-link" data-scroll-target="#step-6.-次の画像に進む">Step 6. 次の画像に進む</a></li>
   </ul></li>
   <li><a href="#出力した解析を開き直す" id="toc-出力した解析を開き直す" class="nav-link" data-scroll-target="#出力した解析を開き直す">出力した解析を開き直す</a></li>
   <li><a href="#機械学習用のデータセットを作る" id="toc-機械学習用のデータセットを作る" class="nav-link" data-scroll-target="#機械学習用のデータセットを作る">機械学習用のデータセットを作る</a></li>
   <li><a href="#qa-チェックリスト" id="toc-qa-チェックリスト" class="nav-link" data-scroll-target="#qa-チェックリスト">QA チェックリスト</a></li>
   <li><a href="#トラブルシューティング" id="toc-トラブルシューティング" class="nav-link" data-scroll-target="#トラブルシューティング">トラブルシューティング</a>
   <ul class="collapse">
-  <li><a href="#クロップレイヤーが作成されない" id="toc-クロップレイヤーが作成されない" class="nav-link" data-scroll-target="#クロップレイヤーが作成されない">クロップレイヤーが作成されない</a></li>
-  <li><a href="#sam2-自動セグメンテーションが失敗する" id="toc-sam2-自動セグメンテーションが失敗する" class="nav-link" data-scroll-target="#sam2-自動セグメンテーションが失敗する">SAM2 自動セグメンテーションが失敗する</a></li>
-  <li><a href="#エクスポートが失敗する" id="toc-エクスポートが失敗する" class="nav-link" data-scroll-target="#エクスポートが失敗する">エクスポートが失敗する</a></li>
+  <li><a href="#roi-で切り抜くを押しても切り抜かれない" id="toc-roi-で切り抜くを押しても切り抜かれない" class="nav-link" data-scroll-target="#roi-で切り抜くを押しても切り抜かれない">「ROI で切り抜く」を押しても切り抜かれない</a></li>
+  <li><a href="#sam2-が失敗する" id="toc-sam2-が失敗する" class="nav-link" data-scroll-target="#sam2-が失敗する">SAM2 が失敗する</a></li>
+  <li><a href="#出力が失敗する" id="toc-出力が失敗する" class="nav-link" data-scroll-target="#出力が失敗する">出力が失敗する</a></li>
   </ul></li>
   <li><a href="#アイコンのクレジット" id="toc-アイコンのクレジット" class="nav-link" data-scroll-target="#アイコンのクレジット">アイコンのクレジット</a></li>
   </ul>
@@ -254,18 +254,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li>矩形 ROI（region of interest; 関心領域）の作成</li>
 <li><a href="https://ai.meta.com/research/sam2/">SAM2</a> を用いた自動セグメンテーション</li>
-<li>ポイントプロンプトやラベル編集による補正</li>
-<li>オーバーレイ画像、ラベル画像、CSV、実行メタデータの出力</li>
+<li>ラベルの編集による結果の修正</li>
+<li>オーバーレイ画像、ラベル画像、CSV、解析の記録の出力</li>
 </ul>
-<p>典型的な流れは次のとおりです。</p>
+<p>作業はすべて、ウィンドウの右側にある <strong>SAM Particle Counter</strong> のパネルで行います。 パネルは、作業の順に番号の付いたセクションに分かれています。</p>
 <ol type="1">
-<li>画像を読み込む</li>
-<li>ROI を描く</li>
-<li>ROI でクロップする</li>
-<li>SAM2 自動セグメンテーションを実行する</li>
-<li>必要に応じて結果を修正する</li>
-<li>成果物をエクスポートする</li>
+<li><strong>画像</strong>: 画像を開く</li>
+<li><strong>数える範囲（ROI）</strong>: 長方形を描いて、その範囲を切り抜く</li>
+<li><strong>SAM2 で粒を見つける</strong>: 切り抜いた画像で SAM2 を実行する</li>
+<li><strong>手で直す</strong>: ラベルを直す</li>
+<li><strong>出力</strong>: 結果を保存する</li>
 </ol>
+<p>次に使うセクションは自動で開き、まだ使えないボタンは灰色になります。 セクションの見出しをクリックすると、開いたり閉じたりできます。 パソコンの言語が日本語ならパネルは日本語で、それ以外なら英語で表示されます。</p>
 </section>
 <section id="事前準備" class="level2">
 <h2 class="anchored" data-anchor-id="事前準備">事前準備</h2>
@@ -316,28 +316,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="詳細な解析手順" class="level2">
 <h2 class="anchored" data-anchor-id="詳細な解析手順">詳細な解析手順</h2>
-<section id="step-1.-画像の読み込み" class="level3">
-<h3 class="anchored" data-anchor-id="step-1.-画像の読み込み">Step 1. 画像の読み込み</h3>
-<p>napari に画像を読み込みます（ドラッグ＆ドロップ、または <code>File &gt; Open...</code>）。</p>
+<section id="step-1.-画像を開く" class="level3">
+<h3 class="anchored" data-anchor-id="step-1.-画像を開く">Step 1. 画像を開く</h3>
+<p><strong>1. 画像</strong> の <strong>画像を開く…</strong> を押して、画像を選びます。 画像をウィンドウにドラッグ＆ドロップしても、<code>File &gt; Open...</code> から開いても構いません。</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="assets/open_file_01.webp" class="img-fluid figure-img"></p>
-<figcaption>File を選択する</figcaption>
+<p><img src="assets/ja/open_image.webp" class="img-fluid figure-img"></p>
+<figcaption>画像を開く…</figcaption>
 </figure>
 </div>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="assets/open_file_02.webp" class="img-fluid figure-img"></p>
-<figcaption>Open File(s)… を選択する</figcaption>
-</figure>
-</div>
-<p>最初の画像レイヤーが追加されると、対応する ROI（region of interest）レイヤー（<code>&lt;image_name&gt;_ROI</code>）が自動作成されます。</p>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="assets/open_file_03.webp" class="img-fluid figure-img"></p>
-<figcaption>読み込まれた画像</figcaption>
-</figure>
-</div>
+<p>画像を開くと、ROI（region of interest）レイヤー <code>&lt;image_name&gt;_ROI</code> ができ、そのまま長方形を描ける状態になります。</p>
+<p>パネルで扱う画像は一度に 1 枚です。 <strong>画像を開く…</strong> で別の画像を開くと、確認のあとで、いま開いているレイヤーを閉じます。</p>
 <div class="callout callout-style-default callout-caution callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -348,31 +337,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>このアプリはレイヤー名の規則を使って処理対象を解決します。 レイヤー名は手動で変更しないようにしてください。</p>
+<p>このアプリは、レイヤーを名前で見分けています。 レイヤー名は変更しないでください。</p>
 </div>
 </div>
 </section>
-<section id="step-2.-_roi-レイヤーに-roi-を描画" class="level3">
-<h3 class="anchored" data-anchor-id="step-2.-_roi-レイヤーに-roi-を描画">Step 2. <code>*_ROI</code> レイヤーに ROI を描画</h3>
+<section id="step-2.-roi-を描いて切り抜く" class="level3">
+<h3 class="anchored" data-anchor-id="step-2.-roi-を描いて切り抜く">Step 2. ROI を描いて切り抜く</h3>
 <ol type="1">
-<li>ROI レイヤー（<code>&lt;image_name&gt;_ROI</code>）を選択（デフォルトで選択されています）</li>
-<li>Add Rectangles ツール <img src="assets/icons/rectangle.svg" class="img-fluid" width="24"> で矩形を描画（デフォルトで選択されています）</li>
-<li>ROI が複数ある場合は <strong>最後に描いた矩形</strong> が使用される</li>
-<li>右のウィジェットの <strong>Crop to ROI</strong> ボタンを実行する</li>
-<li><code>&lt;image_name&gt;_cropped</code> レイヤーが作成され、元画像の ROI 部分が切り出される</li>
+<li>画像を開くと、ROI レイヤー（<code>&lt;image_name&gt;_ROI</code>）が選ばれ、Add Rectangles ツール <img src="assets/icons/rectangle.svg" class="img-fluid" width="24"> になっています</li>
+<li>数える範囲を囲む長方形を描きます。長方形が複数ある場合は、<strong>最後に描いた長方形</strong> を使います</li>
+<li><strong>2. 数える範囲（ROI）</strong> の <strong>ROI で切り抜く</strong> を押します</li>
+<li>長方形の位置に <code>&lt;image_name&gt;_cropped</code> レイヤーができ、表示がその範囲に寄ります</li>
 </ol>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="assets/crop_roi_01.webp" class="img-fluid figure-img"></p>
-<figcaption>ROI を描いて Crop to ROI を実行</figcaption>
+<p><img src="assets/ja/crop_roi_01.webp" class="img-fluid figure-img"></p>
+<figcaption>ROI を描いて「ROI で切り抜く」を押す</figcaption>
 </figure>
 </div>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="assets/crop_roi_02.webp" class="img-fluid figure-img"></p>
-<figcaption>クロップされた画像</figcaption>
-</figure>
-</div>
+<p>範囲を変えたいときは、長方形を描き直して、もう一度 <strong>ROI で切り抜く</strong> を押します。 すでに SAM2 を実行していた場合は、SAM2 の結果と手で直した内容が消えるので、先に確認が出ます。</p>
 <div class="callout callout-style-default callout-tip callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -392,104 +375,111 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </section>
-<section id="step-3.-run-sam2-auto-segmentation-を実行" class="level3">
-<h3 class="anchored" data-anchor-id="step-3.-run-sam2-auto-segmentation-を実行">Step 3. <strong>Run SAM2 auto segmentation</strong> を実行</h3>
+<section id="step-3.-sam2-で粒を見つける" class="level3">
+<h3 class="anchored" data-anchor-id="step-3.-sam2-で粒を見つける">Step 3. SAM2 で粒を見つける</h3>
 <ol type="1">
-<li><code>&lt;image_name&gt;_cropped</code> レイヤーを選択（デフォルトで選択されています）</li>
-<li>右のウィジェットの <strong>Run SAM2 auto segmentation</strong> ボタンを実行する（必要に応じてパラメータを調整）</li>
-<li>SAM2 のセグメンテーション結果が新しいレイヤーに出力される。
+<li><p><strong>3. SAM2 で粒を見つける</strong> の <strong>SAM2 を実行</strong> を押します</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="assets/ja/crop_roi_02.webp" class="img-fluid figure-img"></p>
+<figcaption>切り抜いた画像。SAM2 を実行できる状態</figcaption>
+</figure>
+</div></li>
+<li><p>SAM2 の実行中は、バーに進み具合が、その下に経過時間と残り時間の目安が出ます。<strong>中止</strong> を押すと止まり、レイヤーは実行前のままです。</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="assets/ja/sam2_running.webp" class="img-fluid figure-img"></p>
+<figcaption>SAM2 の実行中</figcaption>
+</figure>
+</div></li>
+<li><p>終わると、SAM2 の結果がレイヤーとして追加されます。</p>
 <ul>
-<li><code>&lt;image_name&gt;_cropped_sam2_auto</code>（ポリゴン）</li>
-<li><code>&lt;image_name&gt;_cropped_sam2_auto_labels</code>（編集可能ラベル）</li>
-<li><code>&lt;image_name&gt;_cropped_sam2_auto_labels_original</code>（編集不可の参照コピー）</li>
-<li>ラベル番号を示すオーバーレイ（編集しない）</li>
+<li><code>&lt;image_name&gt;_cropped_sam2_auto_labels</code>（編集するラベル）</li>
+<li><code>&lt;image_name&gt;_cropped_sam2_auto_labels_original</code>（SAM2 の結果そのまま。非表示で編集できません。出力のときに上のラベルと比べます）</li>
+<li><code>&lt;image_name&gt;_cropped_sam2_auto_ids</code>（粒の番号。編集しないでください）</li>
 </ul></li>
 </ol>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="assets/sam2_segmentation.webp" class="img-fluid figure-img"></p>
-<figcaption>SAM2 セグメンテーション</figcaption>
+<p><img src="assets/ja/sam2_segmentation.webp" class="img-fluid figure-img"></p>
+<figcaption>SAM2 の結果</figcaption>
 </figure>
 </div>
+<p>最初の実行では SAM2 のモデルを読み込むので、10 秒ほど余計にかかります。 初期設定のパラメータでは、上の 1360 × 1221 画素の範囲に NVIDIA GeForce RTX 4060 Ti で約 1 分かかりました。CPU で動かすと、これよりずっと長くかかります。</p>
+<p>SAM2 をもう一度実行すると、ラベルは置き換わります。 手で直していた場合は、先に確認が出ます。 実行中はラベルを編集できないので、直した分が知らないうちに消えることはありません。中止すれば、ラベルは元のまま残ります。</p>
 <section id="sam2-のパラメータ" class="level4">
 <h4 class="anchored" data-anchor-id="sam2-のパラメータ">SAM2 のパラメータ</h4>
+<p>パラメータは、セクション 3 の <strong>SAM2 のパラメータ</strong> にあります。 パラメータの名前にマウスを重ねると説明が出ます。<strong>初期値に戻す</strong> を押すと、下の表の初期値に戻ります。 使った値は、2 列目の名前で <code>metadata.yaml</code> と <code>particle_counts.csv</code> に記録されます。</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
 <th>パラメータ</th>
+<th>記録での名前</th>
 <th>説明</th>
-<th>初期値（おすすめ設定）</th>
+<th>初期値</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
+<td>1 辺の点の数</td>
 <td><code>points_per_side</code></td>
-<td>画像全体に配置する自動プロンプト点の密度を指定します。 値を大きくすると、より細かく探索され、小さい粒子も検出されやすくなりますが、処理時間とメモリ使用量が増えます。</td>
+<td>SAM2 は、1 辺にこの数だけ並べた格子状の点から粒を探します。 増やすと小さい粒も見つかりやすくなりますが、時間はこの値の 2 乗で増えます。</td>
 <td><strong>56</strong></td>
 </tr>
 <tr class="even">
-<td><code>pred iou thresh</code></td>
-<td>SAM2 が予測したマスク品質スコアのしきい値です。 値を高くすると、信頼度の高いマスクだけが残り、誤検出は減りやすくなりますが、検出漏れが増える可能性があります。</td>
+<td>予測 IoU のしきい値</td>
+<td><code>pred_iou_thresh</code></td>
+<td>SAM2 が自分で見積もったマスクの質に対するしきい値です。 高くすると自信のあるマスクだけが残り、誤検出は減りやすくなりますが、見逃しが増えることがあります。</td>
 <td><strong>0.84</strong></td>
 </tr>
 <tr class="odd">
-<td><code>stability score thresh</code></td>
-<td>マスクの安定性スコアのしきい値です。 値を高くすると、境界が安定したマスクだけが残ります。 輪郭が不安定な粒子や小さい粒子は除外されやすくなります。</td>
+<td>安定性のしきい値</td>
+<td><code>stability_score_thresh</code></td>
+<td>マスクの輪郭がどれだけ安定しているかに対するしきい値です。 高くすると輪郭の安定したマスクだけが残り、輪郭のはっきりしない粒やごく小さい粒は除かれることがあります。</td>
 <td><strong>0.90</strong></td>
 </tr>
 <tr class="even">
-<td><code>crop n layers</code></td>
-<td>画像を段階的にクロップして再探索する回数を指定します。 値を大きくすると、局所領域でより細かくマスクを検出できますが、処理時間が増えます。</td>
-<td><strong>2</strong></td>
+<td>分割の段数</td>
+<td><code>crop_n_layers</code></td>
+<td>画像を 2 × 2 に（2 なら 4 × 4 にも）分けた範囲でも SAM2 を実行し、小さい粒を見つけやすくします。 0 にすると画像全体だけで実行し、5 倍ほど速くなります。</td>
+<td><strong>1</strong></td>
 </tr>
 <tr class="odd">
-<td><code>crop n points downscale factor</code></td>
-<td>クロップ領域で使用するプロンプト点密度の調整係数です。 値を大きくすると、クロップ領域での点密度が下がり、処理は軽くなりますが、小さい対象の検出力は低下する可能性があります。</td>
+<td>段ごとの点の間引き</td>
+<td><code>crop_n_points_downscale_factor</code></td>
+<td>分割した段ごとに、1 辺の点の数をこの値で割ります。 大きくすると分割した範囲の処理が速くなりますが、小さい粒を見逃すことがあります。</td>
 <td><strong>1</strong></td>
 </tr>
 <tr class="even">
-<td><code>deduplicate masks</code></td>
-<td>重複して検出されたマスクを削除するかどうかを指定します。 有効にすると、同じ粒子に対して複数のマスクが作成された場合に、重複マスクを除去します。 詳細は <a href="../manual/appendix_ja.html">重複マスク削除の仕組み</a> を参照してください。</td>
-<td><strong>True</strong></td>
+<td>重なったマスクを除く</td>
+<td><code>deduplicate_masks</code></td>
+<td>同じ粒に対して SAM2 が何度も返したマスクを除きます。 重なった 2 つのうち、<code>predicted_iou</code> の高い方を残します。 詳細は<a href="../manual/appendix_ja.html">重複マスク削除の付録</a>を参照してください。</td>
+<td><strong>オン</strong></td>
 </tr>
 <tr class="odd">
-<td><code>contain thresh</code></td>
-<td>片方のマスクがもう片方のマスクにどの程度含まれていれば重複とみなすかを指定します。 値を低くすると重複判定が厳しくなりすぎず、多くのマスクが削除されやすくなります。 値を高くすると、ほぼ内包されている場合だけ削除されます。</td>
+<td>包含のしきい値</td>
+<td><code>contain_thresh</code></td>
+<td>マスクのこの割合以上がほかのマスクの中にあると、重複とみなします。 低くすると、除かれるマスクが増えます。</td>
 <td><strong>0.90</strong></td>
 </tr>
 <tr class="even">
-<td><code>iou thresh</code></td>
-<td>2つのマスクの重なり具合を IoU（Intersection over Union）で評価するしきい値です。 値を低くすると、少し重なったマスクも重複として削除されやすくなります。 値を高くすると、強く重なっている場合だけ削除されます。</td>
+<td>重なり（IoU）のしきい値</td>
+<td><code>iou_thresh</code></td>
+<td>2 つのマスクの IoU（Intersection over Union）がこの値以上なら、重複とみなします。 低くすると、一部だけ重なったマスクも除かれやすくなります。</td>
 <td><strong>0.70</strong></td>
-</tr>
-<tr class="odd">
-<td><code>score key</code></td>
-<td>重複マスクのうち、どちらを残すか判断するときに使うスコアを指定します。 通常は <code>predicted_iou</code> を用い、品質スコアが高いマスクを残します。</td>
-<td><strong>predicted_iou</strong></td>
-</tr>
-<tr class="even">
-<td><code>output mode</code></td>
-<td>SAM2 の結果をどの形式で出力するかを指定します。
-<ul>
-<li><code>labels</code>: 編集可能なラベルレイヤーを出力します。通常はこちらを選択します。</li>
-<li><code>shapes</code>: ポリゴンレイヤーを出力します。セグメンテーション結果を塗り分けしたくない場合はこちらを選択します。通常こちらは編集しません。</li>
-<li><code>both</code>: 両方のレイヤーを出力します。</li>
-</ul></td>
-<td><strong>labels</strong></td>
 </tr>
 </tbody>
 </table>
 </section>
 </section>
-<section id="step-4.-手動補正必要に応じて" class="level3">
-<h3 class="anchored" data-anchor-id="step-4.-手動補正必要に応じて">Step 4. 手動補正（必要に応じて）</h3>
-<p>最終カウント精度を高めるため、必要に応じて補正します。</p>
-<section id="a-ラベルの手動編集" class="level4">
-<h4 class="anchored">(A) ラベルの手動編集</h4>
+<section id="step-4.-手で直す必要に応じて" class="level3">
+<h3 class="anchored" data-anchor-id="step-4.-手で直す必要に応じて">Step 4. 手で直す（必要に応じて）</h3>
+<p>最終カウント精度を高めるため、必要に応じてラベルを直します。</p>
 <ol type="1">
-<li><code>&lt;image_name&gt;_cropped_sam2_auto_labels</code> レイヤーを選択（デフォルトで選択されています）</li>
-<li>napari のラベル編集機能で次を編集します。</li>
+<li>SAM2 が終わると、<code>&lt;image_name&gt;_cropped_sam2_auto_labels</code> レイヤーが選ばれた状態になります</li>
+<li>左上のレイヤーの操作パネルにある napari のラベル編集の道具で直します</li>
 </ol>
+<p><strong>4. 手で直す</strong> には、いまの粒の数と、SAM2 が見つけた粒の数が出ます。粒の数は、直すたびに更新されます。 画像の上に表示される粒の番号は、直しても更新されません。</p>
 <p>基本的なラベルの修正方法については、<a href="https://napari.org/stable/howtos/layers/labels.html#creating-deleting-merging-and-splitting-connected-components">napari の公式ドキュメント</a> を参照してください。</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -509,11 +499,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="callout-body-container callout-body">
 <section id="粒を追加したいとき" class="level3">
 <h3 class="anchored" data-anchor-id="粒を追加したいとき">粒を追加したいとき</h3>
-<p>粒が見落とされている場合は、左上の label の番号を一つ増やし、ペンツール <img src="assets/icons/paint.svg" class="img-fluid" width="24"> で新たな粒のマスクを作成します。 brush size からペンの太さを調整できます。</p>
+<p>SAM2 を実行したあと、左上の label の番号は、まだ使われていない番号になっています。 見落とされた粒をペンツール <img src="assets/icons/paint.svg" class="img-fluid" width="24"> で塗り、次の粒を塗る前に label の番号を一つ増やします。 brush size からペンの太さを調整できます。</p>
 </section>
 <section id="粒を分割したいとき" class="level3">
 <h3 class="anchored" data-anchor-id="粒を分割したいとき">粒を分割したいとき</h3>
-<p>複数の粒が連結してしまっている場合は、片方を消しゴムツール <img src="assets/icons/erase.svg" class="img-fluid" width="24"> で消去した後、label の番号を増やしてペンツール <img src="assets/icons/paint.svg" class="img-fluid" width="24"> で新たな粒のマスクを作成します。</p>
+<p>複数の粒が連結してしまっている場合は、片方を消しゴムツール <img src="assets/icons/erase.svg" class="img-fluid" width="24"> で消去した後、label の番号をまだ使われていない番号に変えて、ペンツール <img src="assets/icons/paint.svg" class="img-fluid" width="24"> で新たな粒のマスクを作成します。</p>
 </section>
 <section id="広範囲を消去したいとき" class="level3">
 <h3 class="anchored" data-anchor-id="広範囲を消去したいとき">広範囲を消去したいとき</h3>
@@ -531,35 +521,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </section>
-<section id="b-ポイントプロンプト補正" class="level4">
-<h4 class="anchored" data-anchor-id="b-ポイントプロンプト補正">(B) ポイントプロンプト補正</h4>
+<section id="step-5.-結果を出力する" class="level3">
+<h3 class="anchored" data-anchor-id="step-5.-結果を出力する">Step 5. 結果を出力する</h3>
 <ol type="1">
-<li><strong>Create prompt points layer</strong> を実行</li>
-<li>Foreground / Background を選択</li>
-<li>クロップ画像上に点を配置</li>
-<li><strong>Run SAM2 point prompt</strong> を実行</li>
-</ol>
-<p><code>*_sam2_points</code> レイヤーに候補ポリゴンが出力され、補正の判断に使えます。</p>
-<div class="callout callout-style-default callout-warning callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>注意点
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>現在、こちらの機能は実験的な段階であり、すべてのケースで安定して動作するわけではありません。 粒が小さい場合はうまくいかないことが多いため、通常の手動編集の方が確実です。 今後、機能が変更になる可能性が高いことに留意してください。</p>
-</div>
-</div>
-</section>
-</section>
-<section id="step-5.-結果のエクスポート" class="level3">
-<h3 class="anchored" data-anchor-id="step-5.-結果のエクスポート">Step 5. 結果のエクスポート</h3>
-<ol type="1">
-<li>手動編集が完了したら、<strong>Export segmentation artifacts</strong> を実行して成果物を出力します。 出力先のディレクトリはデフォルトで <code>./outputs</code> ですが、任意の場所を選択できます。 出力先のディレクトリは自動で作成されます。 ラベルを確かめて直し終えた画像では、<strong>reviewed (use for ML dataset)</strong> にチェックを入れてください。チェックした画像だけが<a href="#機械学習用のデータセットを作る">機械学習用のデータセット</a>に入ります。</li>
-<li>出力が完了すると、<code>outputs/example_01/</code> のように、画像の名前のフォルダに結果が入ります。 同じ画像をもう一度出力すると、このフォルダを上書きします。 画像は中身（SHA-256）で見分けるので、画像を移動したり名前を変えたりしたあとでも同じフォルダに出力されます。 名前が同じで中身の違う画像を前に出力していた場合は、フォルダ名に SHA-256 の先頭 8 文字が付きます（例: <code>example_01_30de3312</code>）。</li>
+<li><p>直し終えたら、<strong>5. 出力</strong> の <strong>出力する</strong> を押します。 <strong>出力先</strong> は、<strong>選ぶ…</strong> で変えない限り、アプリのフォルダの中の <code>outputs</code> です。フォルダがなければ作ります。 ラベルを確かめて直し終えた画像では、<strong>確認済み（機械学習用データセットに使う）</strong> にチェックを入れてください。チェックした画像だけが<a href="#機械学習用のデータセットを作る">機械学習用のデータセット</a>に入ります。 別の画像を開くと、このチェックは外れます。</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="assets/ja/export.webp" class="img-fluid figure-img"></p>
+<figcaption>出力</figcaption>
+</figure>
+</div></li>
+<li><p>出力が完了すると、<code>outputs/example_01/</code> のように、画像の名前のフォルダに結果が入ります。 同じ画像をもう一度出力すると、このフォルダを上書きします。 画像は中身（SHA-256）で見分けるので、画像を移動したり名前を変えたりしたあとでも同じフォルダに出力されます。 名前が同じで中身の違う画像を前に出力していた場合は、フォルダ名に SHA-256 の先頭 8 文字が付きます（例: <code>example_01_30de3312</code>）。</p></li>
 </ol>
 <pre class="text"><code>outputs/
 ├─ particle_counts.csv    1 画像 1 行の一覧
@@ -609,7 +581,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>metadata.yaml</code></td>
-<td>解析の記録。元画像（パスと SHA-256）、確認済みの印を付けたか、ROI、SAM2 のモデル・パラメータ・実行した装置、粒の数、手で変えた画素の数、ソフトウェアの版が入っています。<strong>Reopen exported analysis</strong> はこのファイルを読みます</td>
+<td>解析の記録。元画像（パスと SHA-256）、確認済みの印を付けたか、ROI、SAM2 のモデル・パラメータ・実行した装置、粒の数、手で変えた画素の数、ソフトウェアの版が入っています。<strong>解析を開き直す…</strong> はこのファイルを読みます</td>
 </tr>
 </tbody>
 </table>
@@ -700,14 +672,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 </section>
 </section>
-<section id="step-6.-レイヤの消去" class="level3">
-<h3 class="anchored" data-anchor-id="step-6.-レイヤの消去">Step 6. レイヤの消去</h3>
-<p>出力が完了したら、<strong>Delete all layers for current image</strong> を実行すると、<strong>現在の画像だけでなく、ビューアに読み込まれている全レイヤー</strong> が削除されます。 確認のダイアログは表示されますが、別画像で進めていた作業も失われる可能性があるため、十分注意してください。</p>
-<p>すべてのレイヤーが消去されると、次の画像を読み込む準備ができます。 Step 1 に戻って、次の画像を読み込んでください。</p>
+<section id="step-6.-次の画像に進む" class="level3">
+<h3 class="anchored" data-anchor-id="step-6.-次の画像に進む">Step 6. 次の画像に進む</h3>
+<p><strong>画像を開く…</strong> を押して、次の画像を選びます。 確認のあとで、いま開いているレイヤーを閉じます。出力していない変更は失われます。 別の画像を開かずに画面を空にしたいときは、<strong>1. 画像</strong> の <strong>画像を閉じる</strong> を押します。 どちらも、画像に関係のないレイヤーも含めて、<strong>ビューアのすべてのレイヤー</strong> を消します。</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="assets/delete_all_layers.webp" class="img-fluid figure-img"></p>
-<figcaption>レイヤの消去</figcaption>
+<p><img src="assets/ja/close_image.webp" class="img-fluid figure-img"></p>
+<figcaption>閉じる前の確認</figcaption>
 </figure>
 </div>
 </section>
@@ -716,19 +687,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="anchored" data-anchor-id="出力した解析を開き直す">出力した解析を開き直す</h2>
 <p>あとで解析を確かめたり直したりするときは、出力したフォルダを開き直します。</p>
 <ol type="1">
-<li>パネルの一番下にある <strong>export folder</strong> で画像のフォルダ（例: <code>outputs/example_01</code>）を選び、<strong>Reopen exported analysis</strong> を押します。</li>
+<li><strong>1. 画像</strong> の <strong>解析を開き直す…</strong> を押して、画像の出力フォルダ（例: <code>outputs/example_01</code>）を選びます。</li>
 <li>元の画像が、出力したときの ROI、クロップした画像、ラベルと一緒に開きます。ラベルのレイヤーが選ばれた状態になるので、そのまま編集を続けられます。ほかのレイヤーが開いている場合は、確認のあとで閉じます。</li>
 <li>元の画像を移動していた場合は、どこにあるかを聞かれます。中身（SHA-256）が記録と一致するファイルしか受け付けないので、別の画像を取り違えることはありません。</li>
 <li>直し終わったら、もう一度出力します。出力先は開き直したフォルダのある場所になっているので、同じフォルダと <code>particle_counts.csv</code> の同じ行が更新されます。</li>
 </ol>
-<p>以前の版で出力したフォルダ（日時の付いた名前で、<code>run_metadata.json</code> が入っているもの）は、元の画像を記録していないため開き直せません。 開き直すと、<strong>reviewed</strong> のチェックは最後に出力したときの状態に戻ります。</p>
+<p>以前の版で出力したフォルダ（日時の付いた名前で、<code>run_metadata.json</code> が入っているもの）は、元の画像を記録していないため開き直せません。 開き直すと、<strong>確認済み</strong> のチェックは最後に出力したときの状態に戻ります。</p>
 </section>
 <section id="機械学習用のデータセットを作る" class="level2">
 <h2 class="anchored" data-anchor-id="機械学習用のデータセットを作る">機械学習用のデータセットを作る</h2>
 <p>確認済みの結果を 1 つのデータセットにまとめて、物体検出やセグメンテーションのモデルの学習に使えます。 粒を数えるだけなら必要ありません。モデルを学習させたい人のための機能です。</p>
 <ol type="1">
-<li>確かめ終えた画像を、<strong>reviewed (use for ML dataset)</strong> にチェックを入れて出力します。</li>
-<li>パネルの一番下の <strong>exports dir</strong> で出力先のディレクトリ（例: <code>outputs</code>）を選び、<strong>Build ML dataset</strong> を押します。</li>
+<li>確かめ終えた画像を、<strong>確認済み（機械学習用データセットに使う）</strong> にチェックを入れて出力します。</li>
+<li><strong>5. 出力</strong> の <strong>出力先</strong> が、画像を出力したフォルダ（例: <code>outputs</code>）になっているのを確かめて、<strong>機械学習用データセットを作る</strong> を押します。</li>
 </ol>
 <p>データセットは、そのディレクトリの中の <code>ml_dataset</code> に書き出されます。</p>
 <pre class="text"><code>outputs/ml_dataset/
@@ -751,27 +722,27 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="トラブルシューティング" class="level2">
 <h2 class="anchored" data-anchor-id="トラブルシューティング">トラブルシューティング</h2>
-<section id="クロップレイヤーが作成されない" class="level3">
-<h3 class="anchored" data-anchor-id="クロップレイヤーが作成されない">クロップレイヤーが作成されない</h3>
+<section id="roi-で切り抜くを押しても切り抜かれない" class="level3">
+<h3 class="anchored" data-anchor-id="roi-で切り抜くを押しても切り抜かれない">「ROI で切り抜く」を押しても切り抜かれない</h3>
 <ul>
-<li>アクティブレイヤーが <code>*_ROI</code> か確認</li>
-<li>有効な矩形 ROI が描画されているか確認</li>
+<li><code>*_ROI</code> レイヤーに長方形が描かれていて、画像に重なっているか確認</li>
+<li>ウィンドウの右下に、足りないものを伝えるメッセージが出ます</li>
 </ul>
 </section>
-<section id="sam2-自動セグメンテーションが失敗する" class="level3">
-<h3 class="anchored" data-anchor-id="sam2-自動セグメンテーションが失敗する">SAM2 自動セグメンテーションが失敗する</h3>
+<section id="sam2-が失敗する" class="level3">
+<h3 class="anchored" data-anchor-id="sam2-が失敗する">SAM2 が失敗する</h3>
 <ul>
 <li>起動用スクリプトに <code>--check</code> を付けて実行し（例: <code>setup\run_windows.bat --check</code>）、GPU とチェックポイントの行を確認</li>
 <li>ROI を小さくして再試行</li>
-<li><code>points_per_side</code> を下げて再試行</li>
+<li><strong>1 辺の点の数</strong> を下げるか、<strong>分割の段数</strong> を 0 にして再試行</li>
 </ul>
 </section>
-<section id="エクスポートが失敗する" class="level3">
-<h3 class="anchored" data-anchor-id="エクスポートが失敗する">エクスポートが失敗する</h3>
+<section id="出力が失敗する" class="level3">
+<h3 class="anchored" data-anchor-id="出力が失敗する">出力が失敗する</h3>
 <ul>
-<li><code>*_cropped</code> レイヤーが存在するか確認</li>
-<li>SAM2 ラベルレイヤーが存在するか確認</li>
-<li>出力先ディレクトリに書き込み権限があるか確認</li>
+<li>SAM2 を実行するまで、<strong>出力する</strong> は灰色で押せません</li>
+<li>出力先のフォルダに書き込み権限があるか確認</li>
+<li><code>particle_counts.csv</code> を Excel などで開いている場合は、閉じてから出力し直す</li>
 </ul>
 </section>
 </section>
@@ -1343,429 +1314,430 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>矩形 ROI（region of interest; 関心領域）の作成</span>
 <span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">SAM2</span><span class="co">](https://ai.meta.com/research/sam2/)</span> を用いた自動セグメンテーション</span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>ポイントプロンプトやラベル編集による補正</span>
-<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>オーバーレイ画像、ラベル画像、CSV、実行メタデータの出力</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>ラベルの編集による結果の修正</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>オーバーレイ画像、ラベル画像、CSV、解析の記録の出力</span>
 <span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>典型的な流れは次のとおりです。</span>
-<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>画像を読み込む</span>
-<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>ROI を描く</span>
-<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>ROI でクロップする</span>
-<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>SAM2 自動セグメンテーションを実行する</span>
-<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span>必要に応じて結果を修正する</span>
-<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="ss">6. </span>成果物をエクスポートする</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>作業はすべて、ウィンドウの右側にある **SAM Particle Counter** のパネルで行います。</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>パネルは、作業の順に番号の付いたセクションに分かれています。</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**画像**: 画像を開く</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**数える範囲（ROI）**: 長方形を描いて、その範囲を切り抜く</span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**SAM2 で粒を見つける**: 切り抜いた画像で SAM2 を実行する</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**手で直す**: ラベルを直す</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span>**出力**: 結果を保存する</span>
 <span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="fu">## 事前準備</span></span>
-<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="fu">### 環境セットアップ</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>次に使うセクションは自動で開き、まだ使えないボタンは灰色になります。</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>セクションの見出しをクリックすると、開いたり閉じたりできます。</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>パソコンの言語が日本語ならパネルは日本語で、それ以外なら英語で表示されます。</span>
 <span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>詳細なセットアップ手順は <span class="co">[</span><span class="ot">`README_ja.md`</span><span class="co">](https://github.com/maple60/sam-particle-counter/blob/main/README_ja.md)</span> を参照してください。</span>
-<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>アプリをダウンロードしたら、OS に合った起動用スクリプトで起動します。</span>
-<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> OS <span class="pp">|</span> 起動のしかた <span class="pp">|</span></span>
-<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
-<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Windows <span class="pp">|</span> <span class="in">`setup\run_windows.bat`</span> をダブルクリック <span class="pp">|</span></span>
-<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> macOS <span class="pp">|</span> <span class="in">`setup/run_macos.command`</span> をダブルクリック <span class="pp">|</span></span>
-<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Linux <span class="pp">|</span> ターミナルで <span class="in">`./setup/run.sh`</span> を実行 <span class="pp">|</span></span>
-<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>起動用スクリプトが必要なものをすべて入れ、更新があれば知らせ、SAM Particle Counter のパネルを付けた napari を開きます。初回は SAM2 のチェックポイントを含めて数 GB をダウンロードします。SAM2 を GPU と CPU のどちらで動かすかは、ターミナルの画面に出ます。</span>
-<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>::: {.callout-note}</span>
-<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a><span class="fu">## 入力画像の推奨条件</span></span>
-<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a>セグメンテーション精度を安定させるため、以下を推奨します。</span>
-<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>粒子と背景のコントラストが十分にある画像</span>
-<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>強いブレや圧縮ノイズが少ない画像</span>
-<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="fu">## 事前準備</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a><span class="fu">### 環境セットアップ</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>詳細なセットアップ手順は <span class="co">[</span><span class="ot">`README_ja.md`</span><span class="co">](https://github.com/maple60/sam-particle-counter/blob/main/README_ja.md)</span> を参照してください。</span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>アプリをダウンロードしたら、OS に合った起動用スクリプトで起動します。</span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> OS <span class="pp">|</span> 起動のしかた <span class="pp">|</span></span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Windows <span class="pp">|</span> <span class="in">`setup\run_windows.bat`</span> をダブルクリック <span class="pp">|</span></span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> macOS <span class="pp">|</span> <span class="in">`setup/run_macos.command`</span> をダブルクリック <span class="pp">|</span></span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Linux <span class="pp">|</span> ターミナルで <span class="in">`./setup/run.sh`</span> を実行 <span class="pp">|</span></span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a>起動用スクリプトが必要なものをすべて入れ、更新があれば知らせ、SAM Particle Counter のパネルを付けた napari を開きます。初回は SAM2 のチェックポイントを含めて数 GB をダウンロードします。SAM2 を GPU と CPU のどちらで動かすかは、ターミナルの画面に出ます。</span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a>::: {.callout-note}</span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a><span class="fu">## 入力画像の推奨条件</span></span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>セグメンテーション精度を安定させるため、以下を推奨します。</span>
 <span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a><span class="fu">## 詳細な解析手順</span></span>
-<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 1. 画像の読み込み</span></span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>粒子と背景のコントラストが十分にある画像</span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>強いブレや圧縮ノイズが少ない画像</span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>:::</span>
 <span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a>napari に画像を読み込みます（ドラッグ＆ドロップ、または <span class="in">`File &gt; Open...`</span>）。</span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a><span class="fu">## 詳細な解析手順</span></span>
 <span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a><span class="al">![File を選択する](assets/open_file_01.webp)</span></span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 1. 画像を開く</span></span>
 <span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a><span class="al">![Open File(s)... を選択する](assets/open_file_02.webp)</span></span>
-<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a>最初の画像レイヤーが追加されると、対応する ROI（region of interest）レイヤー（<span class="in">`&lt;image_name&gt;_ROI`</span>）が自動作成されます。</span>
-<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a><span class="al">![読み込まれた画像](assets/open_file_03.webp)</span></span>
-<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a>::: {.callout-caution}</span>
-<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a><span class="fu">## レイヤ名は変更しないでください</span></span>
-<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a>このアプリはレイヤー名の規則を使って処理対象を解決します。</span>
-<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a>レイヤー名は手動で変更しないようにしてください。</span>
-<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a>**1. 画像** の **画像を開く...** を押して、画像を選びます。</span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a>画像をウィンドウにドラッグ＆ドロップしても、<span class="in">`File &gt; Open...`</span> から開いても構いません。</span>
+<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a><span class="al">![画像を開く...](assets/ja/open_image.webp)</span></span>
+<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a>画像を開くと、ROI（region of interest）レイヤー <span class="in">`&lt;image_name&gt;_ROI`</span> ができ、そのまま長方形を描ける状態になります。</span>
+<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a>パネルで扱う画像は一度に 1 枚です。</span>
+<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a>**画像を開く...** で別の画像を開くと、確認のあとで、いま開いているレイヤーを閉じます。</span>
+<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a>::: {.callout-caution}</span>
+<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a><span class="fu">## レイヤ名は変更しないでください</span></span>
 <span id="cb3-75"><a href="#cb3-75" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-76"><a href="#cb3-76" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 2. `*_ROI` レイヤーに ROI を描画</span></span>
-<span id="cb3-77"><a href="#cb3-77" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-78"><a href="#cb3-78" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>ROI レイヤー（<span class="in">`&lt;image_name&gt;_ROI`</span>）を選択（デフォルトで選択されています）</span>
-<span id="cb3-79"><a href="#cb3-79" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>Add Rectangles ツール <span class="al">![](assets/icons/rectangle.svg)</span>{width="24"} で矩形を描画（デフォルトで選択されています）</span>
-<span id="cb3-80"><a href="#cb3-80" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>ROI が複数ある場合は **最後に描いた矩形** が使用される</span>
-<span id="cb3-81"><a href="#cb3-81" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>右のウィジェットの **Crop to ROI** ボタンを実行する</span>
-<span id="cb3-82"><a href="#cb3-82" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span><span class="in">`&lt;image_name&gt;_cropped`</span> レイヤーが作成され、元画像の ROI 部分が切り出される</span>
-<span id="cb3-83"><a href="#cb3-83" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-84"><a href="#cb3-84" aria-hidden="true" tabindex="-1"></a><span class="al">![ROI を描いて Crop to ROI を実行](assets/crop_roi_01.webp)</span></span>
-<span id="cb3-85"><a href="#cb3-85" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-86"><a href="#cb3-86" aria-hidden="true" tabindex="-1"></a><span class="al">![クロップされた画像](assets/crop_roi_02.webp)</span></span>
-<span id="cb3-87"><a href="#cb3-87" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-88"><a href="#cb3-88" aria-hidden="true" tabindex="-1"></a>::: {.callout-tip}</span>
-<span id="cb3-89"><a href="#cb3-89" aria-hidden="true" tabindex="-1"></a><span class="fu">## 実務中のコツ</span></span>
-<span id="cb3-90"><a href="#cb3-90" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-91"><a href="#cb3-91" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>対象粒子を取りこぼさないよう少し余裕を持たせる</span>
-<span id="cb3-92"><a href="#cb3-92" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>無関係な領域は可能な限り除外する</span>
-<span id="cb3-93"><a href="#cb3-93" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>処理が重い場合は小さい ROI から開始する</span>
-<span id="cb3-94"><a href="#cb3-94" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>スペースキーを押しながらドラッグすることで、表示を移動できます</span>
-<span id="cb3-95"><a href="#cb3-95" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb3-96"><a href="#cb3-96" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-97"><a href="#cb3-97" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 3. **Run SAM2 auto segmentation** を実行</span></span>
-<span id="cb3-98"><a href="#cb3-98" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-99"><a href="#cb3-99" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span><span class="in">`&lt;image_name&gt;_cropped`</span> レイヤーを選択（デフォルトで選択されています）</span>
-<span id="cb3-100"><a href="#cb3-100" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>右のウィジェットの **Run SAM2 auto segmentation** ボタンを実行する（必要に応じてパラメータを調整）</span>
-<span id="cb3-101"><a href="#cb3-101" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>SAM2 のセグメンテーション結果が新しいレイヤーに出力される。</span>
-<span id="cb3-102"><a href="#cb3-102" aria-hidden="true" tabindex="-1"></a><span class="ss">   - </span><span class="in">`&lt;image_name&gt;_cropped_sam2_auto`</span>（ポリゴン）</span>
-<span id="cb3-103"><a href="#cb3-103" aria-hidden="true" tabindex="-1"></a><span class="ss">   - </span><span class="in">`&lt;image_name&gt;_cropped_sam2_auto_labels`</span>（編集可能ラベル）</span>
-<span id="cb3-104"><a href="#cb3-104" aria-hidden="true" tabindex="-1"></a><span class="ss">   - </span><span class="in">`&lt;image_name&gt;_cropped_sam2_auto_labels_original`</span>（編集不可の参照コピー）</span>
-<span id="cb3-105"><a href="#cb3-105" aria-hidden="true" tabindex="-1"></a><span class="ss">   - </span>ラベル番号を示すオーバーレイ（編集しない）</span>
+<span id="cb3-76"><a href="#cb3-76" aria-hidden="true" tabindex="-1"></a>このアプリは、レイヤーを名前で見分けています。</span>
+<span id="cb3-77"><a href="#cb3-77" aria-hidden="true" tabindex="-1"></a>レイヤー名は変更しないでください。</span>
+<span id="cb3-78"><a href="#cb3-78" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb3-79"><a href="#cb3-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-80"><a href="#cb3-80" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 2. ROI を描いて切り抜く</span></span>
+<span id="cb3-81"><a href="#cb3-81" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-82"><a href="#cb3-82" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>画像を開くと、ROI レイヤー（<span class="in">`&lt;image_name&gt;_ROI`</span>）が選ばれ、Add Rectangles ツール <span class="al">![](assets/icons/rectangle.svg)</span>{width="24"} になっています</span>
+<span id="cb3-83"><a href="#cb3-83" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>数える範囲を囲む長方形を描きます。長方形が複数ある場合は、**最後に描いた長方形** を使います</span>
+<span id="cb3-84"><a href="#cb3-84" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**2. 数える範囲（ROI）** の **ROI で切り抜く** を押します</span>
+<span id="cb3-85"><a href="#cb3-85" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>長方形の位置に <span class="in">`&lt;image_name&gt;_cropped`</span> レイヤーができ、表示がその範囲に寄ります</span>
+<span id="cb3-86"><a href="#cb3-86" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-87"><a href="#cb3-87" aria-hidden="true" tabindex="-1"></a><span class="al">![ROI を描いて「ROI で切り抜く」を押す](assets/ja/crop_roi_01.webp)</span></span>
+<span id="cb3-88"><a href="#cb3-88" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-89"><a href="#cb3-89" aria-hidden="true" tabindex="-1"></a>範囲を変えたいときは、長方形を描き直して、もう一度 **ROI で切り抜く** を押します。</span>
+<span id="cb3-90"><a href="#cb3-90" aria-hidden="true" tabindex="-1"></a>すでに SAM2 を実行していた場合は、SAM2 の結果と手で直した内容が消えるので、先に確認が出ます。</span>
+<span id="cb3-91"><a href="#cb3-91" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-92"><a href="#cb3-92" aria-hidden="true" tabindex="-1"></a>::: {.callout-tip}</span>
+<span id="cb3-93"><a href="#cb3-93" aria-hidden="true" tabindex="-1"></a><span class="fu">## 実務中のコツ</span></span>
+<span id="cb3-94"><a href="#cb3-94" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-95"><a href="#cb3-95" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>対象粒子を取りこぼさないよう少し余裕を持たせる</span>
+<span id="cb3-96"><a href="#cb3-96" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>無関係な領域は可能な限り除外する</span>
+<span id="cb3-97"><a href="#cb3-97" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>処理が重い場合は小さい ROI から開始する</span>
+<span id="cb3-98"><a href="#cb3-98" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>スペースキーを押しながらドラッグすることで、表示を移動できます</span>
+<span id="cb3-99"><a href="#cb3-99" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb3-100"><a href="#cb3-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-101"><a href="#cb3-101" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 3. SAM2 で粒を見つける</span></span>
+<span id="cb3-102"><a href="#cb3-102" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-103"><a href="#cb3-103" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**3. SAM2 で粒を見つける** の **SAM2 を実行** を押します</span>
+<span id="cb3-104"><a href="#cb3-104" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-105"><a href="#cb3-105" aria-hidden="true" tabindex="-1"></a>   <span class="al">![切り抜いた画像。SAM2 を実行できる状態](assets/ja/crop_roi_02.webp)</span></span>
 <span id="cb3-106"><a href="#cb3-106" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-107"><a href="#cb3-107" aria-hidden="true" tabindex="-1"></a><span class="al">![SAM2 セグメンテーション](assets/sam2_segmentation.webp)</span></span>
+<span id="cb3-107"><a href="#cb3-107" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>SAM2 の実行中は、バーに進み具合が、その下に経過時間と残り時間の目安が出ます。**中止** を押すと止まり、レイヤーは実行前のままです。</span>
 <span id="cb3-108"><a href="#cb3-108" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-109"><a href="#cb3-109" aria-hidden="true" tabindex="-1"></a><span class="fu">#### SAM2 のパラメータ</span></span>
+<span id="cb3-109"><a href="#cb3-109" aria-hidden="true" tabindex="-1"></a>   <span class="al">![SAM2 の実行中](assets/ja/sam2_running.webp)</span></span>
 <span id="cb3-110"><a href="#cb3-110" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-111"><a href="#cb3-111" aria-hidden="true" tabindex="-1"></a>::: {.list-table}</span>
-<span id="cb3-112"><a href="#cb3-112" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- パラメータ</span>
-<span id="cb3-113"><a href="#cb3-113" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>説明</span>
-<span id="cb3-114"><a href="#cb3-114" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>初期値（おすすめ設定）</span>
+<span id="cb3-111"><a href="#cb3-111" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>終わると、SAM2 の結果がレイヤーとして追加されます。</span>
+<span id="cb3-112"><a href="#cb3-112" aria-hidden="true" tabindex="-1"></a><span class="ss">   - </span><span class="in">`&lt;image_name&gt;_cropped_sam2_auto_labels`</span>（編集するラベル）</span>
+<span id="cb3-113"><a href="#cb3-113" aria-hidden="true" tabindex="-1"></a><span class="ss">   - </span><span class="in">`&lt;image_name&gt;_cropped_sam2_auto_labels_original`</span>（SAM2 の結果そのまま。非表示で編集できません。出力のときに上のラベルと比べます）</span>
+<span id="cb3-114"><a href="#cb3-114" aria-hidden="true" tabindex="-1"></a><span class="ss">   - </span><span class="in">`&lt;image_name&gt;_cropped_sam2_auto_ids`</span>（粒の番号。編集しないでください）</span>
 <span id="cb3-115"><a href="#cb3-115" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-116"><a href="#cb3-116" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`points_per_side`</span></span>
-<span id="cb3-117"><a href="#cb3-117" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>画像全体に配置する自動プロンプト点の密度を指定します。</span>
-<span id="cb3-118"><a href="#cb3-118" aria-hidden="true" tabindex="-1"></a>    値を大きくすると、より細かく探索され、小さい粒子も検出されやすくなりますが、処理時間とメモリ使用量が増えます。</span>
-<span id="cb3-119"><a href="#cb3-119" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**56**</span>
+<span id="cb3-116"><a href="#cb3-116" aria-hidden="true" tabindex="-1"></a><span class="al">![SAM2 の結果](assets/ja/sam2_segmentation.webp)</span></span>
+<span id="cb3-117"><a href="#cb3-117" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-118"><a href="#cb3-118" aria-hidden="true" tabindex="-1"></a>最初の実行では SAM2 のモデルを読み込むので、10 秒ほど余計にかかります。</span>
+<span id="cb3-119"><a href="#cb3-119" aria-hidden="true" tabindex="-1"></a>初期設定のパラメータでは、上の 1360 × 1221 画素の範囲に NVIDIA GeForce RTX 4060 Ti で約 1 分かかりました。CPU で動かすと、これよりずっと長くかかります。</span>
 <span id="cb3-120"><a href="#cb3-120" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-121"><a href="#cb3-121" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`pred iou thresh`</span></span>
-<span id="cb3-122"><a href="#cb3-122" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 が予測したマスク品質スコアのしきい値です。</span>
-<span id="cb3-123"><a href="#cb3-123" aria-hidden="true" tabindex="-1"></a>    値を高くすると、信頼度の高いマスクだけが残り、誤検出は減りやすくなりますが、検出漏れが増える可能性があります。</span>
-<span id="cb3-124"><a href="#cb3-124" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.84**</span>
-<span id="cb3-125"><a href="#cb3-125" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-126"><a href="#cb3-126" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`stability score thresh`</span></span>
-<span id="cb3-127"><a href="#cb3-127" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>マスクの安定性スコアのしきい値です。</span>
-<span id="cb3-128"><a href="#cb3-128" aria-hidden="true" tabindex="-1"></a>    値を高くすると、境界が安定したマスクだけが残ります。</span>
-<span id="cb3-129"><a href="#cb3-129" aria-hidden="true" tabindex="-1"></a>    輪郭が不安定な粒子や小さい粒子は除外されやすくなります。</span>
-<span id="cb3-130"><a href="#cb3-130" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.90**</span>
-<span id="cb3-131"><a href="#cb3-131" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-132"><a href="#cb3-132" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`crop n layers`</span></span>
-<span id="cb3-133"><a href="#cb3-133" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>画像を段階的にクロップして再探索する回数を指定します。</span>
-<span id="cb3-134"><a href="#cb3-134" aria-hidden="true" tabindex="-1"></a>    値を大きくすると、局所領域でより細かくマスクを検出できますが、処理時間が増えます。</span>
-<span id="cb3-135"><a href="#cb3-135" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**2**</span>
+<span id="cb3-121"><a href="#cb3-121" aria-hidden="true" tabindex="-1"></a>SAM2 をもう一度実行すると、ラベルは置き換わります。</span>
+<span id="cb3-122"><a href="#cb3-122" aria-hidden="true" tabindex="-1"></a>手で直していた場合は、先に確認が出ます。</span>
+<span id="cb3-123"><a href="#cb3-123" aria-hidden="true" tabindex="-1"></a>実行中はラベルを編集できないので、直した分が知らないうちに消えることはありません。中止すれば、ラベルは元のまま残ります。</span>
+<span id="cb3-124"><a href="#cb3-124" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-125"><a href="#cb3-125" aria-hidden="true" tabindex="-1"></a><span class="fu">#### SAM2 のパラメータ</span></span>
+<span id="cb3-126"><a href="#cb3-126" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-127"><a href="#cb3-127" aria-hidden="true" tabindex="-1"></a>パラメータは、セクション 3 の **SAM2 のパラメータ** にあります。</span>
+<span id="cb3-128"><a href="#cb3-128" aria-hidden="true" tabindex="-1"></a>パラメータの名前にマウスを重ねると説明が出ます。**初期値に戻す** を押すと、下の表の初期値に戻ります。</span>
+<span id="cb3-129"><a href="#cb3-129" aria-hidden="true" tabindex="-1"></a>使った値は、2 列目の名前で <span class="in">`metadata.yaml`</span> と <span class="in">`particle_counts.csv`</span> に記録されます。</span>
+<span id="cb3-130"><a href="#cb3-130" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-131"><a href="#cb3-131" aria-hidden="true" tabindex="-1"></a>::: {.list-table}</span>
+<span id="cb3-132"><a href="#cb3-132" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- パラメータ</span>
+<span id="cb3-133"><a href="#cb3-133" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>記録での名前</span>
+<span id="cb3-134"><a href="#cb3-134" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>説明</span>
+<span id="cb3-135"><a href="#cb3-135" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>初期値</span>
 <span id="cb3-136"><a href="#cb3-136" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-137"><a href="#cb3-137" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`crop n points downscale factor`</span></span>
-<span id="cb3-138"><a href="#cb3-138" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>クロップ領域で使用するプロンプト点密度の調整係数です。</span>
-<span id="cb3-139"><a href="#cb3-139" aria-hidden="true" tabindex="-1"></a>    値を大きくすると、クロップ領域での点密度が下がり、処理は軽くなりますが、小さい対象の検出力は低下する可能性があります。</span>
-<span id="cb3-140"><a href="#cb3-140" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**1**</span>
-<span id="cb3-141"><a href="#cb3-141" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-142"><a href="#cb3-142" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`deduplicate masks`</span></span>
-<span id="cb3-143"><a href="#cb3-143" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>重複して検出されたマスクを削除するかどうかを指定します。</span>
-<span id="cb3-144"><a href="#cb3-144" aria-hidden="true" tabindex="-1"></a>    有効にすると、同じ粒子に対して複数のマスクが作成された場合に、重複マスクを除去します。</span>
-<span id="cb3-145"><a href="#cb3-145" aria-hidden="true" tabindex="-1"></a>    詳細は <span class="co">[</span><span class="ot">重複マスク削除の仕組み</span><span class="co">](appendix_ja.qmd)</span> を参照してください。</span>
-<span id="cb3-146"><a href="#cb3-146" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**True**</span>
-<span id="cb3-147"><a href="#cb3-147" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-148"><a href="#cb3-148" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`contain thresh`</span></span>
-<span id="cb3-149"><a href="#cb3-149" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>片方のマスクがもう片方のマスクにどの程度含まれていれば重複とみなすかを指定します。</span>
-<span id="cb3-150"><a href="#cb3-150" aria-hidden="true" tabindex="-1"></a>    値を低くすると重複判定が厳しくなりすぎず、多くのマスクが削除されやすくなります。</span>
-<span id="cb3-151"><a href="#cb3-151" aria-hidden="true" tabindex="-1"></a>    値を高くすると、ほぼ内包されている場合だけ削除されます。</span>
-<span id="cb3-152"><a href="#cb3-152" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.90**</span>
-<span id="cb3-153"><a href="#cb3-153" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-154"><a href="#cb3-154" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`iou thresh`</span></span>
-<span id="cb3-155"><a href="#cb3-155" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>2つのマスクの重なり具合を IoU（Intersection over Union）で評価するしきい値です。</span>
-<span id="cb3-156"><a href="#cb3-156" aria-hidden="true" tabindex="-1"></a>    値を低くすると、少し重なったマスクも重複として削除されやすくなります。</span>
-<span id="cb3-157"><a href="#cb3-157" aria-hidden="true" tabindex="-1"></a>    値を高くすると、強く重なっている場合だけ削除されます。</span>
-<span id="cb3-158"><a href="#cb3-158" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.70**</span>
-<span id="cb3-159"><a href="#cb3-159" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-160"><a href="#cb3-160" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`score key`</span></span>
-<span id="cb3-161"><a href="#cb3-161" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>重複マスクのうち、どちらを残すか判断するときに使うスコアを指定します。</span>
-<span id="cb3-162"><a href="#cb3-162" aria-hidden="true" tabindex="-1"></a>    通常は <span class="in">`predicted_iou`</span> を用い、品質スコアが高いマスクを残します。</span>
-<span id="cb3-163"><a href="#cb3-163" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**predicted_iou**</span>
-<span id="cb3-164"><a href="#cb3-164" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-165"><a href="#cb3-165" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`output mode`</span></span>
-<span id="cb3-166"><a href="#cb3-166" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 の結果をどの形式で出力するかを指定します。</span>
-<span id="cb3-167"><a href="#cb3-167" aria-hidden="true" tabindex="-1"></a><span class="ss">    - </span><span class="in">`labels`</span>: 編集可能なラベルレイヤーを出力します。通常はこちらを選択します。</span>
-<span id="cb3-168"><a href="#cb3-168" aria-hidden="true" tabindex="-1"></a><span class="ss">    - </span><span class="in">`shapes`</span>: ポリゴンレイヤーを出力します。セグメンテーション結果を塗り分けしたくない場合はこちらを選択します。通常こちらは編集しません。</span>
-<span id="cb3-169"><a href="#cb3-169" aria-hidden="true" tabindex="-1"></a><span class="ss">    - </span><span class="in">`both`</span>: 両方のレイヤーを出力します。</span>
-<span id="cb3-170"><a href="#cb3-170" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**labels**</span>
-<span id="cb3-171"><a href="#cb3-171" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb3-172"><a href="#cb3-172" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-173"><a href="#cb3-173" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 4. 手動補正（必要に応じて）</span></span>
-<span id="cb3-174"><a href="#cb3-174" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-175"><a href="#cb3-175" aria-hidden="true" tabindex="-1"></a>最終カウント精度を高めるため、必要に応じて補正します。</span>
-<span id="cb3-176"><a href="#cb3-176" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-177"><a href="#cb3-177" aria-hidden="true" tabindex="-1"></a><span class="fu">#### (A) ラベルの手動編集</span></span>
-<span id="cb3-178"><a href="#cb3-178" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-179"><a href="#cb3-179" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span><span class="in">`&lt;image_name&gt;_cropped_sam2_auto_labels`</span> レイヤーを選択（デフォルトで選択されています）</span>
-<span id="cb3-180"><a href="#cb3-180" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>napari のラベル編集機能で次を編集します。</span>
-<span id="cb3-181"><a href="#cb3-181" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-182"><a href="#cb3-182" aria-hidden="true" tabindex="-1"></a>基本的なラベルの修正方法については、<span class="co">[</span><span class="ot">napari の公式ドキュメント</span><span class="co">](https://napari.org/stable/howtos/layers/labels.html#creating-deleting-merging-and-splitting-connected-components)</span> を参照してください。</span>
-<span id="cb3-183"><a href="#cb3-183" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-184"><a href="#cb3-184" aria-hidden="true" tabindex="-1"></a><span class="al">![ラベル編集例](assets/manual_refinement_01.webp)</span></span>
-<span id="cb3-185"><a href="#cb3-185" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-186"><a href="#cb3-186" aria-hidden="true" tabindex="-1"></a>::: {.callout-tip}</span>
-<span id="cb3-187"><a href="#cb3-187" aria-hidden="true" tabindex="-1"></a><span class="fu">## 手動編集のポイント</span></span>
+<span id="cb3-137"><a href="#cb3-137" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- 1 辺の点の数</span>
+<span id="cb3-138"><a href="#cb3-138" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`points_per_side`</span></span>
+<span id="cb3-139"><a href="#cb3-139" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 は、1 辺にこの数だけ並べた格子状の点から粒を探します。</span>
+<span id="cb3-140"><a href="#cb3-140" aria-hidden="true" tabindex="-1"></a>    増やすと小さい粒も見つかりやすくなりますが、時間はこの値の 2 乗で増えます。</span>
+<span id="cb3-141"><a href="#cb3-141" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**56**</span>
+<span id="cb3-142"><a href="#cb3-142" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-143"><a href="#cb3-143" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- 予測 IoU のしきい値</span>
+<span id="cb3-144"><a href="#cb3-144" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`pred_iou_thresh`</span></span>
+<span id="cb3-145"><a href="#cb3-145" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 が自分で見積もったマスクの質に対するしきい値です。</span>
+<span id="cb3-146"><a href="#cb3-146" aria-hidden="true" tabindex="-1"></a>    高くすると自信のあるマスクだけが残り、誤検出は減りやすくなりますが、見逃しが増えることがあります。</span>
+<span id="cb3-147"><a href="#cb3-147" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.84**</span>
+<span id="cb3-148"><a href="#cb3-148" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-149"><a href="#cb3-149" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- 安定性のしきい値</span>
+<span id="cb3-150"><a href="#cb3-150" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`stability_score_thresh`</span></span>
+<span id="cb3-151"><a href="#cb3-151" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>マスクの輪郭がどれだけ安定しているかに対するしきい値です。</span>
+<span id="cb3-152"><a href="#cb3-152" aria-hidden="true" tabindex="-1"></a>    高くすると輪郭の安定したマスクだけが残り、輪郭のはっきりしない粒やごく小さい粒は除かれることがあります。</span>
+<span id="cb3-153"><a href="#cb3-153" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.90**</span>
+<span id="cb3-154"><a href="#cb3-154" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-155"><a href="#cb3-155" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- 分割の段数</span>
+<span id="cb3-156"><a href="#cb3-156" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`crop_n_layers`</span></span>
+<span id="cb3-157"><a href="#cb3-157" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>画像を 2 × 2 に（2 なら 4 × 4 にも）分けた範囲でも SAM2 を実行し、小さい粒を見つけやすくします。</span>
+<span id="cb3-158"><a href="#cb3-158" aria-hidden="true" tabindex="-1"></a>    0 にすると画像全体だけで実行し、5 倍ほど速くなります。</span>
+<span id="cb3-159"><a href="#cb3-159" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**1**</span>
+<span id="cb3-160"><a href="#cb3-160" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-161"><a href="#cb3-161" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- 段ごとの点の間引き</span>
+<span id="cb3-162"><a href="#cb3-162" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`crop_n_points_downscale_factor`</span></span>
+<span id="cb3-163"><a href="#cb3-163" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>分割した段ごとに、1 辺の点の数をこの値で割ります。</span>
+<span id="cb3-164"><a href="#cb3-164" aria-hidden="true" tabindex="-1"></a>    大きくすると分割した範囲の処理が速くなりますが、小さい粒を見逃すことがあります。</span>
+<span id="cb3-165"><a href="#cb3-165" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**1**</span>
+<span id="cb3-166"><a href="#cb3-166" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-167"><a href="#cb3-167" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- 重なったマスクを除く</span>
+<span id="cb3-168"><a href="#cb3-168" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`deduplicate_masks`</span></span>
+<span id="cb3-169"><a href="#cb3-169" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>同じ粒に対して SAM2 が何度も返したマスクを除きます。</span>
+<span id="cb3-170"><a href="#cb3-170" aria-hidden="true" tabindex="-1"></a>    重なった 2 つのうち、<span class="in">`predicted_iou`</span> の高い方を残します。</span>
+<span id="cb3-171"><a href="#cb3-171" aria-hidden="true" tabindex="-1"></a>    詳細は<span class="co">[</span><span class="ot">重複マスク削除の付録</span><span class="co">](appendix_ja.qmd)</span>を参照してください。</span>
+<span id="cb3-172"><a href="#cb3-172" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**オン**</span>
+<span id="cb3-173"><a href="#cb3-173" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-174"><a href="#cb3-174" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- 包含のしきい値</span>
+<span id="cb3-175"><a href="#cb3-175" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`contain_thresh`</span></span>
+<span id="cb3-176"><a href="#cb3-176" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>マスクのこの割合以上がほかのマスクの中にあると、重複とみなします。</span>
+<span id="cb3-177"><a href="#cb3-177" aria-hidden="true" tabindex="-1"></a>    低くすると、除かれるマスクが増えます。</span>
+<span id="cb3-178"><a href="#cb3-178" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.90**</span>
+<span id="cb3-179"><a href="#cb3-179" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-180"><a href="#cb3-180" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- 重なり（IoU）のしきい値</span>
+<span id="cb3-181"><a href="#cb3-181" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`iou_thresh`</span></span>
+<span id="cb3-182"><a href="#cb3-182" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>2 つのマスクの IoU（Intersection over Union）がこの値以上なら、重複とみなします。</span>
+<span id="cb3-183"><a href="#cb3-183" aria-hidden="true" tabindex="-1"></a>    低くすると、一部だけ重なったマスクも除かれやすくなります。</span>
+<span id="cb3-184"><a href="#cb3-184" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.70**</span>
+<span id="cb3-185"><a href="#cb3-185" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb3-186"><a href="#cb3-186" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-187"><a href="#cb3-187" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 4. 手で直す（必要に応じて）</span></span>
 <span id="cb3-188"><a href="#cb3-188" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-189"><a href="#cb3-189" aria-hidden="true" tabindex="-1"></a><span class="fu">### 粒を追加したいとき</span></span>
+<span id="cb3-189"><a href="#cb3-189" aria-hidden="true" tabindex="-1"></a>最終カウント精度を高めるため、必要に応じてラベルを直します。</span>
 <span id="cb3-190"><a href="#cb3-190" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-191"><a href="#cb3-191" aria-hidden="true" tabindex="-1"></a>粒が見落とされている場合は、左上の label の番号を一つ増やし、ペンツール <span class="al">![](assets/icons/paint.svg)</span>{width="24"} で新たな粒のマスクを作成します。</span>
-<span id="cb3-192"><a href="#cb3-192" aria-hidden="true" tabindex="-1"></a>brush size からペンの太さを調整できます。</span>
+<span id="cb3-191"><a href="#cb3-191" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>SAM2 が終わると、<span class="in">`&lt;image_name&gt;_cropped_sam2_auto_labels`</span> レイヤーが選ばれた状態になります</span>
+<span id="cb3-192"><a href="#cb3-192" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>左上のレイヤーの操作パネルにある napari のラベル編集の道具で直します</span>
 <span id="cb3-193"><a href="#cb3-193" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-194"><a href="#cb3-194" aria-hidden="true" tabindex="-1"></a><span class="fu">### 粒を分割したいとき</span></span>
-<span id="cb3-195"><a href="#cb3-195" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-196"><a href="#cb3-196" aria-hidden="true" tabindex="-1"></a>複数の粒が連結してしまっている場合は、片方を消しゴムツール <span class="al">![](assets/icons/erase.svg)</span>{width="24"} で消去した後、label の番号を増やしてペンツール <span class="al">![](assets/icons/paint.svg)</span>{width="24"} で新たな粒のマスクを作成します。</span>
-<span id="cb3-197"><a href="#cb3-197" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-198"><a href="#cb3-198" aria-hidden="true" tabindex="-1"></a><span class="fu">### 広範囲を消去したいとき</span></span>
-<span id="cb3-199"><a href="#cb3-199" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-200"><a href="#cb3-200" aria-hidden="true" tabindex="-1"></a>背景がマスクとして誤検出されている場合は、スポイトツール <span class="al">![](assets/icons/picker.svg)</span>{width="24"} で何もない場所をクリックして背景色を選択し、塗りつぶしツール <span class="al">![](assets/icons/fill.svg)</span>{width="24"} で背景マスクをクリックすると、まとめて消去できます。</span>
-<span id="cb3-201"><a href="#cb3-201" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-202"><a href="#cb3-202" aria-hidden="true" tabindex="-1"></a>同様に、かたまり単位で粒を消去したいときは、スポイトツール <span class="al">![](assets/icons/picker.svg)</span>{width="24"} で粒子の色をクリックして選択し、塗りつぶしツール <span class="al">![](assets/icons/fill.svg)</span>{width="24"} でその粒子をクリックすると、まとめて消去できます。</span>
+<span id="cb3-194"><a href="#cb3-194" aria-hidden="true" tabindex="-1"></a>**4. 手で直す** には、いまの粒の数と、SAM2 が見つけた粒の数が出ます。粒の数は、直すたびに更新されます。</span>
+<span id="cb3-195"><a href="#cb3-195" aria-hidden="true" tabindex="-1"></a>画像の上に表示される粒の番号は、直しても更新されません。</span>
+<span id="cb3-196"><a href="#cb3-196" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-197"><a href="#cb3-197" aria-hidden="true" tabindex="-1"></a>基本的なラベルの修正方法については、<span class="co">[</span><span class="ot">napari の公式ドキュメント</span><span class="co">](https://napari.org/stable/howtos/layers/labels.html#creating-deleting-merging-and-splitting-connected-components)</span> を参照してください。</span>
+<span id="cb3-198"><a href="#cb3-198" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-199"><a href="#cb3-199" aria-hidden="true" tabindex="-1"></a><span class="al">![ラベル編集例](assets/manual_refinement_01.webp)</span></span>
+<span id="cb3-200"><a href="#cb3-200" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-201"><a href="#cb3-201" aria-hidden="true" tabindex="-1"></a>::: {.callout-tip}</span>
+<span id="cb3-202"><a href="#cb3-202" aria-hidden="true" tabindex="-1"></a><span class="fu">## 手動編集のポイント</span></span>
 <span id="cb3-203"><a href="#cb3-203" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-204"><a href="#cb3-204" aria-hidden="true" tabindex="-1"></a><span class="fu">### 誤検出された粒を消去したいとき</span></span>
+<span id="cb3-204"><a href="#cb3-204" aria-hidden="true" tabindex="-1"></a><span class="fu">### 粒を追加したいとき</span></span>
 <span id="cb3-205"><a href="#cb3-205" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-206"><a href="#cb3-206" aria-hidden="true" tabindex="-1"></a>ホコリなどのノイズが粒として誤検出されている場合は、消しゴムツール <span class="al">![](assets/icons/erase.svg)</span>{width="24"} で消去します。</span>
-<span id="cb3-207"><a href="#cb3-207" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-208"><a href="#cb3-208" aria-hidden="true" tabindex="-1"></a><span class="fu">### マスクごとに確認したい場合</span></span>
+<span id="cb3-206"><a href="#cb3-206" aria-hidden="true" tabindex="-1"></a>SAM2 を実行したあと、左上の label の番号は、まだ使われていない番号になっています。</span>
+<span id="cb3-207"><a href="#cb3-207" aria-hidden="true" tabindex="-1"></a>見落とされた粒をペンツール <span class="al">![](assets/icons/paint.svg)</span>{width="24"} で塗り、次の粒を塗る前に label の番号を一つ増やします。</span>
+<span id="cb3-208"><a href="#cb3-208" aria-hidden="true" tabindex="-1"></a>brush size からペンの太さを調整できます。</span>
 <span id="cb3-209"><a href="#cb3-209" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-210"><a href="#cb3-210" aria-hidden="true" tabindex="-1"></a>show selected にチェックを入れると、選択したラベル ID のマスクだけが表示されるようになります。</span>
-<span id="cb3-211"><a href="#cb3-211" aria-hidden="true" tabindex="-1"></a>この状態で label を変更すると、次々にマスクを確認できます。</span>
-<span id="cb3-212"><a href="#cb3-212" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb3-210"><a href="#cb3-210" aria-hidden="true" tabindex="-1"></a><span class="fu">### 粒を分割したいとき</span></span>
+<span id="cb3-211"><a href="#cb3-211" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-212"><a href="#cb3-212" aria-hidden="true" tabindex="-1"></a>複数の粒が連結してしまっている場合は、片方を消しゴムツール <span class="al">![](assets/icons/erase.svg)</span>{width="24"} で消去した後、label の番号をまだ使われていない番号に変えて、ペンツール <span class="al">![](assets/icons/paint.svg)</span>{width="24"} で新たな粒のマスクを作成します。</span>
 <span id="cb3-213"><a href="#cb3-213" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-214"><a href="#cb3-214" aria-hidden="true" tabindex="-1"></a><span class="fu">#### (B) ポイントプロンプト補正</span></span>
+<span id="cb3-214"><a href="#cb3-214" aria-hidden="true" tabindex="-1"></a><span class="fu">### 広範囲を消去したいとき</span></span>
 <span id="cb3-215"><a href="#cb3-215" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-216"><a href="#cb3-216" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Create prompt points layer** を実行</span>
-<span id="cb3-217"><a href="#cb3-217" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>Foreground / Background を選択</span>
-<span id="cb3-218"><a href="#cb3-218" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>クロップ画像上に点を配置</span>
-<span id="cb3-219"><a href="#cb3-219" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Run SAM2 point prompt** を実行</span>
-<span id="cb3-220"><a href="#cb3-220" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-221"><a href="#cb3-221" aria-hidden="true" tabindex="-1"></a><span class="in">`*_sam2_points`</span> レイヤーに候補ポリゴンが出力され、補正の判断に使えます。</span>
-<span id="cb3-222"><a href="#cb3-222" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-223"><a href="#cb3-223" aria-hidden="true" tabindex="-1"></a>::: {.callout-warning}</span>
-<span id="cb3-224"><a href="#cb3-224" aria-hidden="true" tabindex="-1"></a><span class="fu">## 注意点</span></span>
+<span id="cb3-216"><a href="#cb3-216" aria-hidden="true" tabindex="-1"></a>背景がマスクとして誤検出されている場合は、スポイトツール <span class="al">![](assets/icons/picker.svg)</span>{width="24"} で何もない場所をクリックして背景色を選択し、塗りつぶしツール <span class="al">![](assets/icons/fill.svg)</span>{width="24"} で背景マスクをクリックすると、まとめて消去できます。</span>
+<span id="cb3-217"><a href="#cb3-217" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-218"><a href="#cb3-218" aria-hidden="true" tabindex="-1"></a>同様に、かたまり単位で粒を消去したいときは、スポイトツール <span class="al">![](assets/icons/picker.svg)</span>{width="24"} で粒子の色をクリックして選択し、塗りつぶしツール <span class="al">![](assets/icons/fill.svg)</span>{width="24"} でその粒子をクリックすると、まとめて消去できます。</span>
+<span id="cb3-219"><a href="#cb3-219" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-220"><a href="#cb3-220" aria-hidden="true" tabindex="-1"></a><span class="fu">### 誤検出された粒を消去したいとき</span></span>
+<span id="cb3-221"><a href="#cb3-221" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-222"><a href="#cb3-222" aria-hidden="true" tabindex="-1"></a>ホコリなどのノイズが粒として誤検出されている場合は、消しゴムツール <span class="al">![](assets/icons/erase.svg)</span>{width="24"} で消去します。</span>
+<span id="cb3-223"><a href="#cb3-223" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-224"><a href="#cb3-224" aria-hidden="true" tabindex="-1"></a><span class="fu">### マスクごとに確認したい場合</span></span>
 <span id="cb3-225"><a href="#cb3-225" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-226"><a href="#cb3-226" aria-hidden="true" tabindex="-1"></a>現在、こちらの機能は実験的な段階であり、すべてのケースで安定して動作するわけではありません。</span>
-<span id="cb3-227"><a href="#cb3-227" aria-hidden="true" tabindex="-1"></a>粒が小さい場合はうまくいかないことが多いため、通常の手動編集の方が確実です。</span>
-<span id="cb3-228"><a href="#cb3-228" aria-hidden="true" tabindex="-1"></a>今後、機能が変更になる可能性が高いことに留意してください。</span>
-<span id="cb3-229"><a href="#cb3-229" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb3-230"><a href="#cb3-230" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-231"><a href="#cb3-231" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 5. 結果のエクスポート</span></span>
-<span id="cb3-232"><a href="#cb3-232" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-233"><a href="#cb3-233" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>手動編集が完了したら、**Export segmentation artifacts** を実行して成果物を出力します。</span>
-<span id="cb3-234"><a href="#cb3-234" aria-hidden="true" tabindex="-1"></a>   出力先のディレクトリはデフォルトで <span class="in">`./outputs`</span> ですが、任意の場所を選択できます。</span>
-<span id="cb3-235"><a href="#cb3-235" aria-hidden="true" tabindex="-1"></a>   出力先のディレクトリは自動で作成されます。</span>
-<span id="cb3-236"><a href="#cb3-236" aria-hidden="true" tabindex="-1"></a>   ラベルを確かめて直し終えた画像では、**reviewed (use for ML dataset)** にチェックを入れてください。チェックした画像だけが<span class="co">[</span><span class="ot">機械学習用のデータセット</span><span class="co">](#機械学習用のデータセットを作る)</span>に入ります。</span>
-<span id="cb3-237"><a href="#cb3-237" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>出力が完了すると、<span class="in">`outputs/example_01/`</span> のように、画像の名前のフォルダに結果が入ります。</span>
-<span id="cb3-238"><a href="#cb3-238" aria-hidden="true" tabindex="-1"></a>   同じ画像をもう一度出力すると、このフォルダを上書きします。</span>
-<span id="cb3-239"><a href="#cb3-239" aria-hidden="true" tabindex="-1"></a>   画像は中身（SHA-256）で見分けるので、画像を移動したり名前を変えたりしたあとでも同じフォルダに出力されます。</span>
-<span id="cb3-240"><a href="#cb3-240" aria-hidden="true" tabindex="-1"></a>   名前が同じで中身の違う画像を前に出力していた場合は、フォルダ名に SHA-256 の先頭 8 文字が付きます（例: <span class="in">`example_01_30de3312`</span>）。</span>
-<span id="cb3-241"><a href="#cb3-241" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-242"><a href="#cb3-242" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
-<span id="cb3-243"><a href="#cb3-243" aria-hidden="true" tabindex="-1"></a><span class="in">outputs/</span></span>
-<span id="cb3-244"><a href="#cb3-244" aria-hidden="true" tabindex="-1"></a><span class="in">├─ particle_counts.csv    1 画像 1 行の一覧</span></span>
-<span id="cb3-245"><a href="#cb3-245" aria-hidden="true" tabindex="-1"></a><span class="in">└─ example_01/            画像ごとのフォルダ</span></span>
-<span id="cb3-246"><a href="#cb3-246" aria-hidden="true" tabindex="-1"></a><span class="in">   ├─ metadata.yaml</span></span>
-<span id="cb3-247"><a href="#cb3-247" aria-hidden="true" tabindex="-1"></a><span class="in">   └─ ...</span></span>
-<span id="cb3-248"><a href="#cb3-248" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb3-249"><a href="#cb3-249" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-250"><a href="#cb3-250" aria-hidden="true" tabindex="-1"></a>画像ごとのフォルダには、以下のファイルが含まれます。</span>
+<span id="cb3-226"><a href="#cb3-226" aria-hidden="true" tabindex="-1"></a>show selected にチェックを入れると、選択したラベル ID のマスクだけが表示されるようになります。</span>
+<span id="cb3-227"><a href="#cb3-227" aria-hidden="true" tabindex="-1"></a>この状態で label を変更すると、次々にマスクを確認できます。</span>
+<span id="cb3-228"><a href="#cb3-228" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb3-229"><a href="#cb3-229" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-230"><a href="#cb3-230" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 5. 結果を出力する</span></span>
+<span id="cb3-231"><a href="#cb3-231" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-232"><a href="#cb3-232" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>直し終えたら、**5. 出力** の **出力する** を押します。</span>
+<span id="cb3-233"><a href="#cb3-233" aria-hidden="true" tabindex="-1"></a>   **出力先** は、**選ぶ...** で変えない限り、アプリのフォルダの中の <span class="in">`outputs`</span> です。フォルダがなければ作ります。</span>
+<span id="cb3-234"><a href="#cb3-234" aria-hidden="true" tabindex="-1"></a>   ラベルを確かめて直し終えた画像では、**確認済み（機械学習用データセットに使う）** にチェックを入れてください。チェックした画像だけが<span class="co">[</span><span class="ot">機械学習用のデータセット</span><span class="co">](#機械学習用のデータセットを作る)</span>に入ります。</span>
+<span id="cb3-235"><a href="#cb3-235" aria-hidden="true" tabindex="-1"></a>   別の画像を開くと、このチェックは外れます。</span>
+<span id="cb3-236"><a href="#cb3-236" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-237"><a href="#cb3-237" aria-hidden="true" tabindex="-1"></a>   <span class="al">![出力](assets/ja/export.webp)</span></span>
+<span id="cb3-238"><a href="#cb3-238" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-239"><a href="#cb3-239" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>出力が完了すると、<span class="in">`outputs/example_01/`</span> のように、画像の名前のフォルダに結果が入ります。</span>
+<span id="cb3-240"><a href="#cb3-240" aria-hidden="true" tabindex="-1"></a>   同じ画像をもう一度出力すると、このフォルダを上書きします。</span>
+<span id="cb3-241"><a href="#cb3-241" aria-hidden="true" tabindex="-1"></a>   画像は中身（SHA-256）で見分けるので、画像を移動したり名前を変えたりしたあとでも同じフォルダに出力されます。</span>
+<span id="cb3-242"><a href="#cb3-242" aria-hidden="true" tabindex="-1"></a>   名前が同じで中身の違う画像を前に出力していた場合は、フォルダ名に SHA-256 の先頭 8 文字が付きます（例: <span class="in">`example_01_30de3312`</span>）。</span>
+<span id="cb3-243"><a href="#cb3-243" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-244"><a href="#cb3-244" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
+<span id="cb3-245"><a href="#cb3-245" aria-hidden="true" tabindex="-1"></a><span class="in">outputs/</span></span>
+<span id="cb3-246"><a href="#cb3-246" aria-hidden="true" tabindex="-1"></a><span class="in">├─ particle_counts.csv    1 画像 1 行の一覧</span></span>
+<span id="cb3-247"><a href="#cb3-247" aria-hidden="true" tabindex="-1"></a><span class="in">└─ example_01/            画像ごとのフォルダ</span></span>
+<span id="cb3-248"><a href="#cb3-248" aria-hidden="true" tabindex="-1"></a><span class="in">   ├─ metadata.yaml</span></span>
+<span id="cb3-249"><a href="#cb3-249" aria-hidden="true" tabindex="-1"></a><span class="in">   └─ ...</span></span>
+<span id="cb3-250"><a href="#cb3-250" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb3-251"><a href="#cb3-251" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-252"><a href="#cb3-252" aria-hidden="true" tabindex="-1"></a>::: {.list-table}</span>
+<span id="cb3-252"><a href="#cb3-252" aria-hidden="true" tabindex="-1"></a>画像ごとのフォルダには、以下のファイルが含まれます。</span>
 <span id="cb3-253"><a href="#cb3-253" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-254"><a href="#cb3-254" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- ファイル名</span>
-<span id="cb3-255"><a href="#cb3-255" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>説明</span>
-<span id="cb3-256"><a href="#cb3-256" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-257"><a href="#cb3-257" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`source_with_roi.png`</span></span>
-<span id="cb3-258"><a href="#cb3-258" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>元画像に ROI ボックスを重ねた画像</span>
-<span id="cb3-259"><a href="#cb3-259" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-260"><a href="#cb3-260" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`cropped_image.png`</span></span>
-<span id="cb3-261"><a href="#cb3-261" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>クロップされた分析対象領域の画像</span>
-<span id="cb3-262"><a href="#cb3-262" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-263"><a href="#cb3-263" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`sam2_only_overlay.png`</span></span>
-<span id="cb3-264"><a href="#cb3-264" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 の自動セグメンテーション結果のオーバーレイ画像</span>
-<span id="cb3-265"><a href="#cb3-265" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-266"><a href="#cb3-266" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`final_overlay.png`</span></span>
-<span id="cb3-267"><a href="#cb3-267" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>最終的に採用したラベルのオーバーレイ画像</span>
-<span id="cb3-268"><a href="#cb3-268" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-269"><a href="#cb3-269" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`sam2_labels.tif`</span>, <span class="in">`sam2_labels.npy`</span></span>
-<span id="cb3-270"><a href="#cb3-270" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 の自動セグメンテーション結果のラベル画像</span>
-<span id="cb3-271"><a href="#cb3-271" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-272"><a href="#cb3-272" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`final_labels.tif`</span>, <span class="in">`final_labels.npy`</span></span>
-<span id="cb3-273"><a href="#cb3-273" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>最終的に採用したラベルのラベル画像</span>
-<span id="cb3-274"><a href="#cb3-274" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-275"><a href="#cb3-275" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`sam2_blobs.csv`</span></span>
-<span id="cb3-276"><a href="#cb3-276" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 の自動セグメンテーション結果から求めた粒ごとの計測値</span>
-<span id="cb3-277"><a href="#cb3-277" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-278"><a href="#cb3-278" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`final_blobs.csv`</span></span>
-<span id="cb3-279"><a href="#cb3-279" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>最終的に採用したラベルから求めた粒ごとの計測値</span>
-<span id="cb3-280"><a href="#cb3-280" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-281"><a href="#cb3-281" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`metadata.yaml`</span></span>
-<span id="cb3-282"><a href="#cb3-282" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>解析の記録。元画像（パスと SHA-256）、確認済みの印を付けたか、ROI、SAM2 のモデル・パラメータ・実行した装置、粒の数、手で変えた画素の数、ソフトウェアの版が入っています。**Reopen exported analysis** はこのファイルを読みます</span>
-<span id="cb3-283"><a href="#cb3-283" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb3-284"><a href="#cb3-284" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-285"><a href="#cb3-285" aria-hidden="true" tabindex="-1"></a><span class="fu">#### 全画像の粒の数</span></span>
+<span id="cb3-254"><a href="#cb3-254" aria-hidden="true" tabindex="-1"></a>::: {.list-table}</span>
+<span id="cb3-255"><a href="#cb3-255" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-256"><a href="#cb3-256" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- ファイル名</span>
+<span id="cb3-257"><a href="#cb3-257" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>説明</span>
+<span id="cb3-258"><a href="#cb3-258" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-259"><a href="#cb3-259" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`source_with_roi.png`</span></span>
+<span id="cb3-260"><a href="#cb3-260" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>元画像に ROI ボックスを重ねた画像</span>
+<span id="cb3-261"><a href="#cb3-261" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-262"><a href="#cb3-262" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`cropped_image.png`</span></span>
+<span id="cb3-263"><a href="#cb3-263" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>クロップされた分析対象領域の画像</span>
+<span id="cb3-264"><a href="#cb3-264" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-265"><a href="#cb3-265" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`sam2_only_overlay.png`</span></span>
+<span id="cb3-266"><a href="#cb3-266" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 の自動セグメンテーション結果のオーバーレイ画像</span>
+<span id="cb3-267"><a href="#cb3-267" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-268"><a href="#cb3-268" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`final_overlay.png`</span></span>
+<span id="cb3-269"><a href="#cb3-269" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>最終的に採用したラベルのオーバーレイ画像</span>
+<span id="cb3-270"><a href="#cb3-270" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-271"><a href="#cb3-271" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`sam2_labels.tif`</span>, <span class="in">`sam2_labels.npy`</span></span>
+<span id="cb3-272"><a href="#cb3-272" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 の自動セグメンテーション結果のラベル画像</span>
+<span id="cb3-273"><a href="#cb3-273" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-274"><a href="#cb3-274" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`final_labels.tif`</span>, <span class="in">`final_labels.npy`</span></span>
+<span id="cb3-275"><a href="#cb3-275" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>最終的に採用したラベルのラベル画像</span>
+<span id="cb3-276"><a href="#cb3-276" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-277"><a href="#cb3-277" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`sam2_blobs.csv`</span></span>
+<span id="cb3-278"><a href="#cb3-278" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 の自動セグメンテーション結果から求めた粒ごとの計測値</span>
+<span id="cb3-279"><a href="#cb3-279" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-280"><a href="#cb3-280" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`final_blobs.csv`</span></span>
+<span id="cb3-281"><a href="#cb3-281" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>最終的に採用したラベルから求めた粒ごとの計測値</span>
+<span id="cb3-282"><a href="#cb3-282" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-283"><a href="#cb3-283" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`metadata.yaml`</span></span>
+<span id="cb3-284"><a href="#cb3-284" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>解析の記録。元画像（パスと SHA-256）、確認済みの印を付けたか、ROI、SAM2 のモデル・パラメータ・実行した装置、粒の数、手で変えた画素の数、ソフトウェアの版が入っています。**解析を開き直す...** はこのファイルを読みます</span>
+<span id="cb3-285"><a href="#cb3-285" aria-hidden="true" tabindex="-1"></a>:::</span>
 <span id="cb3-286"><a href="#cb3-286" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-287"><a href="#cb3-287" aria-hidden="true" tabindex="-1"></a>出力先のディレクトリにある <span class="in">`particle_counts.csv`</span> には、1 画像につき 1 行で次の内容が入ります。フォルダ名（<span class="in">`output_name`</span>）、画像の名前・パス・SHA-256、出力した日時、確認済みの印（<span class="in">`reviewed`</span>）、粒の数（<span class="in">`final_count`</span>、<span class="in">`sam2_count`</span>、<span class="in">`sam2_raw_count`</span>、<span class="in">`dedup_removed_count`</span>）、ROI、SAM2 のパラメータ、モデル、実行した装置、アプリの版です。</span>
-<span id="cb3-288"><a href="#cb3-288" aria-hidden="true" tabindex="-1"></a>同じ画像を出力し直すと、その画像の行が置き換わります。自分で足した列は消えずに残ります。</span>
-<span id="cb3-289"><a href="#cb3-289" aria-hidden="true" tabindex="-1"></a>Excel などでこの CSV を開いたままだと、出力はメッセージを出して止まります。CSV を閉じてから、もう一度出力してください。</span>
-<span id="cb3-290"><a href="#cb3-290" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-291"><a href="#cb3-291" aria-hidden="true" tabindex="-1"></a><span class="fu">#### ラベル画像</span></span>
+<span id="cb3-287"><a href="#cb3-287" aria-hidden="true" tabindex="-1"></a><span class="fu">#### 全画像の粒の数</span></span>
+<span id="cb3-288"><a href="#cb3-288" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-289"><a href="#cb3-289" aria-hidden="true" tabindex="-1"></a>出力先のディレクトリにある <span class="in">`particle_counts.csv`</span> には、1 画像につき 1 行で次の内容が入ります。フォルダ名（<span class="in">`output_name`</span>）、画像の名前・パス・SHA-256、出力した日時、確認済みの印（<span class="in">`reviewed`</span>）、粒の数（<span class="in">`final_count`</span>、<span class="in">`sam2_count`</span>、<span class="in">`sam2_raw_count`</span>、<span class="in">`dedup_removed_count`</span>）、ROI、SAM2 のパラメータ、モデル、実行した装置、アプリの版です。</span>
+<span id="cb3-290"><a href="#cb3-290" aria-hidden="true" tabindex="-1"></a>同じ画像を出力し直すと、その画像の行が置き換わります。自分で足した列は消えずに残ります。</span>
+<span id="cb3-291"><a href="#cb3-291" aria-hidden="true" tabindex="-1"></a>Excel などでこの CSV を開いたままだと、出力はメッセージを出して止まります。CSV を閉じてから、もう一度出力してください。</span>
 <span id="cb3-292"><a href="#cb3-292" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-293"><a href="#cb3-293" aria-hidden="true" tabindex="-1"></a>ラベル画像は <span class="in">`cropped_image.png`</span> と同じ大きさで、各画素に粒の ID が 32 ビット整数で入っています。</span>
-<span id="cb3-294"><a href="#cb3-294" aria-hidden="true" tabindex="-1"></a>0 が背景、1 以上が粒です。</span>
-<span id="cb3-295"><a href="#cb3-295" aria-hidden="true" tabindex="-1"></a>ID は、<span class="in">`sam2_labels`</span> なら <span class="in">`sam2_blobs.csv`</span>、<span class="in">`final_labels`</span> なら <span class="in">`final_blobs.csv`</span> の <span class="in">`id`</span> 列と対応しています。</span>
-<span id="cb3-296"><a href="#cb3-296" aria-hidden="true" tabindex="-1"></a><span class="in">`.tif`</span> は Deflate で圧縮してあり、<span class="in">`tifffile`</span>（napari もこれで読み込みます）や OpenCV で読めます。</span>
-<span id="cb3-297"><a href="#cb3-297" aria-hidden="true" tabindex="-1"></a><span class="in">`.npy`</span> は同じ配列を NumPy の形式で保存したもので、<span class="in">`numpy.load`</span> で読めます。</span>
-<span id="cb3-298"><a href="#cb3-298" aria-hidden="true" tabindex="-1"></a><span class="in">`cropped_image.png`</span> と組み合わせれば、粒ごとのマスクとして、セグメンテーションモデルの学習データなどに使えます。たくさんの画像からまとめて集めるときは、<span class="co">[</span><span class="ot">機械学習用のデータセットを作る</span><span class="co">](#機械学習用のデータセットを作る)</span>を見てください。</span>
-<span id="cb3-299"><a href="#cb3-299" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-300"><a href="#cb3-300" aria-hidden="true" tabindex="-1"></a><span class="fu">#### CSV の列</span></span>
+<span id="cb3-293"><a href="#cb3-293" aria-hidden="true" tabindex="-1"></a><span class="fu">#### ラベル画像</span></span>
+<span id="cb3-294"><a href="#cb3-294" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-295"><a href="#cb3-295" aria-hidden="true" tabindex="-1"></a>ラベル画像は <span class="in">`cropped_image.png`</span> と同じ大きさで、各画素に粒の ID が 32 ビット整数で入っています。</span>
+<span id="cb3-296"><a href="#cb3-296" aria-hidden="true" tabindex="-1"></a>0 が背景、1 以上が粒です。</span>
+<span id="cb3-297"><a href="#cb3-297" aria-hidden="true" tabindex="-1"></a>ID は、<span class="in">`sam2_labels`</span> なら <span class="in">`sam2_blobs.csv`</span>、<span class="in">`final_labels`</span> なら <span class="in">`final_blobs.csv`</span> の <span class="in">`id`</span> 列と対応しています。</span>
+<span id="cb3-298"><a href="#cb3-298" aria-hidden="true" tabindex="-1"></a><span class="in">`.tif`</span> は Deflate で圧縮してあり、<span class="in">`tifffile`</span>（napari もこれで読み込みます）や OpenCV で読めます。</span>
+<span id="cb3-299"><a href="#cb3-299" aria-hidden="true" tabindex="-1"></a><span class="in">`.npy`</span> は同じ配列を NumPy の形式で保存したもので、<span class="in">`numpy.load`</span> で読めます。</span>
+<span id="cb3-300"><a href="#cb3-300" aria-hidden="true" tabindex="-1"></a><span class="in">`cropped_image.png`</span> と組み合わせれば、粒ごとのマスクとして、セグメンテーションモデルの学習データなどに使えます。たくさんの画像からまとめて集めるときは、<span class="co">[</span><span class="ot">機械学習用のデータセットを作る</span><span class="co">](#機械学習用のデータセットを作る)</span>を見てください。</span>
 <span id="cb3-301"><a href="#cb3-301" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-302"><a href="#cb3-302" aria-hidden="true" tabindex="-1"></a><span class="in">`sam2_blobs.csv`</span> と <span class="in">`final_blobs.csv`</span> は、1 行が 1 粒です。</span>
-<span id="cb3-303"><a href="#cb3-303" aria-hidden="true" tabindex="-1"></a>列名に <span class="in">`global`</span> が付いていない列の座標は、クロップした画像の画素座標です（x は右向き、y は下向き）。</span>
-<span id="cb3-304"><a href="#cb3-304" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-305"><a href="#cb3-305" aria-hidden="true" tabindex="-1"></a>::: {.list-table}</span>
+<span id="cb3-302"><a href="#cb3-302" aria-hidden="true" tabindex="-1"></a><span class="fu">#### CSV の列</span></span>
+<span id="cb3-303"><a href="#cb3-303" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-304"><a href="#cb3-304" aria-hidden="true" tabindex="-1"></a><span class="in">`sam2_blobs.csv`</span> と <span class="in">`final_blobs.csv`</span> は、1 行が 1 粒です。</span>
+<span id="cb3-305"><a href="#cb3-305" aria-hidden="true" tabindex="-1"></a>列名に <span class="in">`global`</span> が付いていない列の座標は、クロップした画像の画素座標です（x は右向き、y は下向き）。</span>
 <span id="cb3-306"><a href="#cb3-306" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-307"><a href="#cb3-307" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- 列名</span>
-<span id="cb3-308"><a href="#cb3-308" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>説明</span>
-<span id="cb3-309"><a href="#cb3-309" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-310"><a href="#cb3-310" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`id`</span></span>
-<span id="cb3-311"><a href="#cb3-311" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>粒の ID。ラベル画像の値と同じ</span>
-<span id="cb3-312"><a href="#cb3-312" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-313"><a href="#cb3-313" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`area_px`</span></span>
-<span id="cb3-314"><a href="#cb3-314" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>面積（画素数）</span>
-<span id="cb3-315"><a href="#cb3-315" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-316"><a href="#cb3-316" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`centroid_x`</span>, <span class="in">`centroid_y`</span></span>
-<span id="cb3-317"><a href="#cb3-317" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>重心</span>
-<span id="cb3-318"><a href="#cb3-318" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-319"><a href="#cb3-319" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`bbox_x_min`</span>, <span class="in">`bbox_y_min`</span>, <span class="in">`bbox_x_max`</span>, <span class="in">`bbox_y_max`</span></span>
-<span id="cb3-320"><a href="#cb3-320" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>外接矩形（max の画素も粒に含まれる）</span>
-<span id="cb3-321"><a href="#cb3-321" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-322"><a href="#cb3-322" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`bbox_width`</span>, <span class="in">`bbox_height`</span></span>
-<span id="cb3-323"><a href="#cb3-323" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>外接矩形の幅と高さ</span>
-<span id="cb3-324"><a href="#cb3-324" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-325"><a href="#cb3-325" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`perimeter_px`</span></span>
-<span id="cb3-326"><a href="#cb3-326" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>外側の輪郭の長さ</span>
-<span id="cb3-327"><a href="#cb3-327" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-328"><a href="#cb3-328" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`circularity`</span></span>
-<span id="cb3-329"><a href="#cb3-329" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>円形度。4π × 面積 / 周囲長²（真円で 1）</span>
-<span id="cb3-330"><a href="#cb3-330" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-331"><a href="#cb3-331" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`major_axis_length_px`</span>, <span class="in">`minor_axis_length_px`</span></span>
-<span id="cb3-332"><a href="#cb3-332" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>粒と同じ 2 次モーメントをもつ楕円の長軸と短軸の長さ</span>
-<span id="cb3-333"><a href="#cb3-333" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-334"><a href="#cb3-334" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`orientation_deg`</span></span>
-<span id="cb3-335"><a href="#cb3-335" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>x 軸から測った長軸の角度（0–180°）。y が下向きなので、画面上では時計回りに増える</span>
-<span id="cb3-336"><a href="#cb3-336" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-337"><a href="#cb3-337" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`aspect_ratio`</span></span>
-<span id="cb3-338"><a href="#cb3-338" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>長軸の長さ / 短軸の長さ</span>
-<span id="cb3-339"><a href="#cb3-339" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-340"><a href="#cb3-340" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`equivalent_diameter_px`</span></span>
-<span id="cb3-341"><a href="#cb3-341" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>面積が同じ円の直径</span>
-<span id="cb3-342"><a href="#cb3-342" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-343"><a href="#cb3-343" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`convex_area_px`</span></span>
-<span id="cb3-344"><a href="#cb3-344" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>凸包の内側の画素数</span>
-<span id="cb3-345"><a href="#cb3-345" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-346"><a href="#cb3-346" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`solidity`</span></span>
-<span id="cb3-347"><a href="#cb3-347" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>面積 / 凸包の面積。輪郭にくぼみがある粒ほど小さい</span>
-<span id="cb3-348"><a href="#cb3-348" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-349"><a href="#cb3-349" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`extent`</span></span>
-<span id="cb3-350"><a href="#cb3-350" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>面積 / 外接矩形の面積</span>
-<span id="cb3-351"><a href="#cb3-351" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-352"><a href="#cb3-352" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`touches_border`</span></span>
-<span id="cb3-353"><a href="#cb3-353" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>クロップした画像の端に接している粒は <span class="in">`True`</span>。ROI で切れている可能性がある</span>
-<span id="cb3-354"><a href="#cb3-354" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-355"><a href="#cb3-355" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`centroid_global_x`</span>, <span class="in">`centroid_global_y`</span>, <span class="in">`bbox_global_x_min`</span>, <span class="in">`bbox_global_y_min`</span></span>
-<span id="cb3-356"><a href="#cb3-356" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>元画像の画素座標で表した重心と外接矩形の左上（クロップの位置を足した値）</span>
-<span id="cb3-357"><a href="#cb3-357" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb3-358"><a href="#cb3-358" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-359"><a href="#cb3-359" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 6. レイヤの消去</span></span>
+<span id="cb3-307"><a href="#cb3-307" aria-hidden="true" tabindex="-1"></a>::: {.list-table}</span>
+<span id="cb3-308"><a href="#cb3-308" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-309"><a href="#cb3-309" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- 列名</span>
+<span id="cb3-310"><a href="#cb3-310" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>説明</span>
+<span id="cb3-311"><a href="#cb3-311" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-312"><a href="#cb3-312" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`id`</span></span>
+<span id="cb3-313"><a href="#cb3-313" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>粒の ID。ラベル画像の値と同じ</span>
+<span id="cb3-314"><a href="#cb3-314" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-315"><a href="#cb3-315" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`area_px`</span></span>
+<span id="cb3-316"><a href="#cb3-316" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>面積（画素数）</span>
+<span id="cb3-317"><a href="#cb3-317" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-318"><a href="#cb3-318" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`centroid_x`</span>, <span class="in">`centroid_y`</span></span>
+<span id="cb3-319"><a href="#cb3-319" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>重心</span>
+<span id="cb3-320"><a href="#cb3-320" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-321"><a href="#cb3-321" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`bbox_x_min`</span>, <span class="in">`bbox_y_min`</span>, <span class="in">`bbox_x_max`</span>, <span class="in">`bbox_y_max`</span></span>
+<span id="cb3-322"><a href="#cb3-322" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>外接矩形（max の画素も粒に含まれる）</span>
+<span id="cb3-323"><a href="#cb3-323" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-324"><a href="#cb3-324" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`bbox_width`</span>, <span class="in">`bbox_height`</span></span>
+<span id="cb3-325"><a href="#cb3-325" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>外接矩形の幅と高さ</span>
+<span id="cb3-326"><a href="#cb3-326" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-327"><a href="#cb3-327" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`perimeter_px`</span></span>
+<span id="cb3-328"><a href="#cb3-328" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>外側の輪郭の長さ</span>
+<span id="cb3-329"><a href="#cb3-329" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-330"><a href="#cb3-330" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`circularity`</span></span>
+<span id="cb3-331"><a href="#cb3-331" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>円形度。4π × 面積 / 周囲長²（真円で 1）</span>
+<span id="cb3-332"><a href="#cb3-332" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-333"><a href="#cb3-333" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`major_axis_length_px`</span>, <span class="in">`minor_axis_length_px`</span></span>
+<span id="cb3-334"><a href="#cb3-334" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>粒と同じ 2 次モーメントをもつ楕円の長軸と短軸の長さ</span>
+<span id="cb3-335"><a href="#cb3-335" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-336"><a href="#cb3-336" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`orientation_deg`</span></span>
+<span id="cb3-337"><a href="#cb3-337" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>x 軸から測った長軸の角度（0–180°）。y が下向きなので、画面上では時計回りに増える</span>
+<span id="cb3-338"><a href="#cb3-338" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-339"><a href="#cb3-339" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`aspect_ratio`</span></span>
+<span id="cb3-340"><a href="#cb3-340" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>長軸の長さ / 短軸の長さ</span>
+<span id="cb3-341"><a href="#cb3-341" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-342"><a href="#cb3-342" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`equivalent_diameter_px`</span></span>
+<span id="cb3-343"><a href="#cb3-343" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>面積が同じ円の直径</span>
+<span id="cb3-344"><a href="#cb3-344" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-345"><a href="#cb3-345" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`convex_area_px`</span></span>
+<span id="cb3-346"><a href="#cb3-346" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>凸包の内側の画素数</span>
+<span id="cb3-347"><a href="#cb3-347" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-348"><a href="#cb3-348" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`solidity`</span></span>
+<span id="cb3-349"><a href="#cb3-349" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>面積 / 凸包の面積。輪郭にくぼみがある粒ほど小さい</span>
+<span id="cb3-350"><a href="#cb3-350" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-351"><a href="#cb3-351" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`extent`</span></span>
+<span id="cb3-352"><a href="#cb3-352" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>面積 / 外接矩形の面積</span>
+<span id="cb3-353"><a href="#cb3-353" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-354"><a href="#cb3-354" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`touches_border`</span></span>
+<span id="cb3-355"><a href="#cb3-355" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>クロップした画像の端に接している粒は <span class="in">`True`</span>。ROI で切れている可能性がある</span>
+<span id="cb3-356"><a href="#cb3-356" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-357"><a href="#cb3-357" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`centroid_global_x`</span>, <span class="in">`centroid_global_y`</span>, <span class="in">`bbox_global_x_min`</span>, <span class="in">`bbox_global_y_min`</span></span>
+<span id="cb3-358"><a href="#cb3-358" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>元画像の画素座標で表した重心と外接矩形の左上（クロップの位置を足した値）</span>
+<span id="cb3-359"><a href="#cb3-359" aria-hidden="true" tabindex="-1"></a>:::</span>
 <span id="cb3-360"><a href="#cb3-360" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-361"><a href="#cb3-361" aria-hidden="true" tabindex="-1"></a>出力が完了したら、**Delete all layers for current image** を実行すると、**現在の画像だけでなく、ビューアに読み込まれている全レイヤー** が削除されます。</span>
-<span id="cb3-362"><a href="#cb3-362" aria-hidden="true" tabindex="-1"></a>確認のダイアログは表示されますが、別画像で進めていた作業も失われる可能性があるため、十分注意してください。</span>
-<span id="cb3-363"><a href="#cb3-363" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-364"><a href="#cb3-364" aria-hidden="true" tabindex="-1"></a>すべてのレイヤーが消去されると、次の画像を読み込む準備ができます。</span>
-<span id="cb3-365"><a href="#cb3-365" aria-hidden="true" tabindex="-1"></a>Step 1 に戻って、次の画像を読み込んでください。</span>
-<span id="cb3-366"><a href="#cb3-366" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-367"><a href="#cb3-367" aria-hidden="true" tabindex="-1"></a><span class="al">![レイヤの消去](assets/delete_all_layers.webp)</span></span>
-<span id="cb3-368"><a href="#cb3-368" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-369"><a href="#cb3-369" aria-hidden="true" tabindex="-1"></a><span class="fu">## 出力した解析を開き直す</span></span>
-<span id="cb3-370"><a href="#cb3-370" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-371"><a href="#cb3-371" aria-hidden="true" tabindex="-1"></a>あとで解析を確かめたり直したりするときは、出力したフォルダを開き直します。</span>
-<span id="cb3-372"><a href="#cb3-372" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-373"><a href="#cb3-373" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>パネルの一番下にある **export folder** で画像のフォルダ（例: `outputs/example_01`）を選び、**Reopen exported analysis** を押します。</span>
-<span id="cb3-374"><a href="#cb3-374" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>元の画像が、出力したときの ROI、クロップした画像、ラベルと一緒に開きます。ラベルのレイヤーが選ばれた状態になるので、そのまま編集を続けられます。ほかのレイヤーが開いている場合は、確認のあとで閉じます。</span>
-<span id="cb3-375"><a href="#cb3-375" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>元の画像を移動していた場合は、どこにあるかを聞かれます。中身（SHA-256）が記録と一致するファイルしか受け付けないので、別の画像を取り違えることはありません。</span>
-<span id="cb3-376"><a href="#cb3-376" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>直し終わったら、もう一度出力します。出力先は開き直したフォルダのある場所になっているので、同じフォルダと <span class="in">`particle_counts.csv`</span> の同じ行が更新されます。</span>
-<span id="cb3-377"><a href="#cb3-377" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-378"><a href="#cb3-378" aria-hidden="true" tabindex="-1"></a>以前の版で出力したフォルダ（日時の付いた名前で、<span class="in">`run_metadata.json`</span> が入っているもの）は、元の画像を記録していないため開き直せません。</span>
-<span id="cb3-379"><a href="#cb3-379" aria-hidden="true" tabindex="-1"></a>開き直すと、**reviewed** のチェックは最後に出力したときの状態に戻ります。</span>
-<span id="cb3-380"><a href="#cb3-380" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-381"><a href="#cb3-381" aria-hidden="true" tabindex="-1"></a><span class="fu">## 機械学習用のデータセットを作る</span></span>
-<span id="cb3-382"><a href="#cb3-382" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-383"><a href="#cb3-383" aria-hidden="true" tabindex="-1"></a>確認済みの結果を 1 つのデータセットにまとめて、物体検出やセグメンテーションのモデルの学習に使えます。</span>
-<span id="cb3-384"><a href="#cb3-384" aria-hidden="true" tabindex="-1"></a>粒を数えるだけなら必要ありません。モデルを学習させたい人のための機能です。</span>
-<span id="cb3-385"><a href="#cb3-385" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-386"><a href="#cb3-386" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>確かめ終えた画像を、**reviewed (use for ML dataset)** にチェックを入れて出力します。</span>
-<span id="cb3-387"><a href="#cb3-387" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>パネルの一番下の **exports dir** で出力先のディレクトリ（例: `outputs`）を選び、**Build ML dataset** を押します。</span>
-<span id="cb3-388"><a href="#cb3-388" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-389"><a href="#cb3-389" aria-hidden="true" tabindex="-1"></a>データセットは、そのディレクトリの中の <span class="in">`ml_dataset`</span> に書き出されます。</span>
-<span id="cb3-390"><a href="#cb3-390" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-391"><a href="#cb3-391" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
-<span id="cb3-392"><a href="#cb3-392" aria-hidden="true" tabindex="-1"></a><span class="in">outputs/ml_dataset/</span></span>
-<span id="cb3-393"><a href="#cb3-393" aria-hidden="true" tabindex="-1"></a><span class="in">├─ annotations.json      COCO 形式。カテゴリは "particle" の 1 つ</span></span>
-<span id="cb3-394"><a href="#cb3-394" aria-hidden="true" tabindex="-1"></a><span class="in">├─ images/example_01.png クロップした画像</span></span>
-<span id="cb3-395"><a href="#cb3-395" aria-hidden="true" tabindex="-1"></a><span class="in">└─ masks/example_01.tif  ラベル画像（0 が背景、1 以上が 1 粒ずつ）</span></span>
-<span id="cb3-396"><a href="#cb3-396" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb3-397"><a href="#cb3-397" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-398"><a href="#cb3-398" aria-hidden="true" tabindex="-1"></a>使うのはクロップした画像だけです。ROI の外は確かめていないためです。</span>
-<span id="cb3-399"><a href="#cb3-399" aria-hidden="true" tabindex="-1"></a><span class="in">`annotations.json`</span> は COCO 形式で、Detectron2、MMDetection、torchvision など多くのライブラリで読めます。Ultralytics を使えば YOLO 形式にも変換できます。</span>
-<span id="cb3-400"><a href="#cb3-400" aria-hidden="true" tabindex="-1"></a>粒ごとに、輪郭のポリゴン、外接矩形、面積が入っています。ポリゴンは画素の縁に沿っているので、塗りつぶすと粒の画素がそのまま戻ります。<span class="in">`label_id`</span> は、マスクと <span class="in">`final_blobs.csv`</span> での粒の ID です。</span>
-<span id="cb3-401"><a href="#cb3-401" aria-hidden="true" tabindex="-1"></a><span class="in">`masks/`</span> には粒の形が画素単位でそのまま残っているので、Cellpose や StarDist のようにラベル画像で学習するツールに使えます。</span>
-<span id="cb3-402"><a href="#cb3-402" aria-hidden="true" tabindex="-1"></a>学習用と検証用には分けていません。分け方は、学習させるときに決めてください。</span>
-<span id="cb3-403"><a href="#cb3-403" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-404"><a href="#cb3-404" aria-hidden="true" tabindex="-1"></a>もう一度作ると、データセットは作り直されます。確認済みの印を外した画像は、データセットから消えます。<span class="in">`ml_dataset`</span> に自分で置いたファイルは、<span class="in">`images`</span> と <span class="in">`masks`</span> の中のものも残ります。</span>
-<span id="cb3-405"><a href="#cb3-405" aria-hidden="true" tabindex="-1"></a>1 つの粒が画像の半分より広い場合は、背景を消したかを確かめる警告が出ます。SAM2 は背景の紙を 1 つのマスクとして返すことが多く、そのまま学習させると、背景を粒として覚えてしまいます。</span>
-<span id="cb3-406"><a href="#cb3-406" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-407"><a href="#cb3-407" aria-hidden="true" tabindex="-1"></a><span class="fu">## QA チェックリスト</span></span>
-<span id="cb3-408"><a href="#cb3-408" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-409"><a href="#cb3-409" aria-hidden="true" tabindex="-1"></a>最終結果として採用する前に、少なくとも次を確認してください。</span>
-<span id="cb3-410"><a href="#cb3-410" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-411"><a href="#cb3-411" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>ROI が必要領域を過不足なく含んでいる</span>
-<span id="cb3-412"><a href="#cb3-412" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>代表箇所でマスク境界が妥当である</span>
-<span id="cb3-413"><a href="#cb3-413" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>大きな merge / split エラーが補正されている</span>
-<span id="cb3-414"><a href="#cb3-414" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>オーバーレイ表示と CSV 件数に不整合がない</span>
-<span id="cb3-415"><a href="#cb3-415" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`metadata.yaml`</span> を画像成果物と一緒に保存している</span>
-<span id="cb3-416"><a href="#cb3-416" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-417"><a href="#cb3-417" aria-hidden="true" tabindex="-1"></a><span class="fu">## トラブルシューティング</span></span>
-<span id="cb3-418"><a href="#cb3-418" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-419"><a href="#cb3-419" aria-hidden="true" tabindex="-1"></a><span class="fu">### クロップレイヤーが作成されない</span></span>
-<span id="cb3-420"><a href="#cb3-420" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-421"><a href="#cb3-421" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>アクティブレイヤーが <span class="in">`*_ROI`</span> か確認</span>
-<span id="cb3-422"><a href="#cb3-422" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>有効な矩形 ROI が描画されているか確認</span>
-<span id="cb3-423"><a href="#cb3-423" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-424"><a href="#cb3-424" aria-hidden="true" tabindex="-1"></a><span class="fu">### SAM2 自動セグメンテーションが失敗する</span></span>
-<span id="cb3-425"><a href="#cb3-425" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-426"><a href="#cb3-426" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>起動用スクリプトに <span class="in">`--check`</span> を付けて実行し（例: <span class="in">`setup\run_windows.bat --check`</span>）、GPU とチェックポイントの行を確認</span>
-<span id="cb3-427"><a href="#cb3-427" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>ROI を小さくして再試行</span>
-<span id="cb3-428"><a href="#cb3-428" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`points_per_side`</span> を下げて再試行</span>
-<span id="cb3-429"><a href="#cb3-429" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-430"><a href="#cb3-430" aria-hidden="true" tabindex="-1"></a><span class="fu">### エクスポートが失敗する</span></span>
-<span id="cb3-431"><a href="#cb3-431" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-432"><a href="#cb3-432" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`*_cropped`</span> レイヤーが存在するか確認</span>
-<span id="cb3-433"><a href="#cb3-433" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>SAM2 ラベルレイヤーが存在するか確認</span>
-<span id="cb3-434"><a href="#cb3-434" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>出力先ディレクトリに書き込み権限があるか確認</span>
-<span id="cb3-435"><a href="#cb3-435" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-436"><a href="#cb3-436" aria-hidden="true" tabindex="-1"></a><span class="fu">## アイコンのクレジット</span></span>
-<span id="cb3-437"><a href="#cb3-437" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-438"><a href="#cb3-438" aria-hidden="true" tabindex="-1"></a>本マニュアルで使用している一部のインターフェースアイコン（<span class="in">`fill.svg`</span>, <span class="in">`paint.svg`</span>, <span class="in">`erase.svg`</span>, <span class="in">`picker.svg`</span>, <span class="in">`rectangle.svg`</span>）は、<span class="co">[</span><span class="ot">napari</span><span class="co">](https://github.com/napari/napari)</span> プロジェクトからコピーまたは改変したものです。</span>
-<span id="cb3-439"><a href="#cb3-439" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-440"><a href="#cb3-440" aria-hidden="true" tabindex="-1"></a>正準の出典（コミット固定）: <span class="co">[</span><span class="ot">`src/napari/resources/icons` @ `c3e6c4ab549eaeb67c6f98502851dd99e4804522`</span><span class="co">](https://github.com/napari/napari/tree/c3e6c4ab549eaeb67c6f98502851dd99e4804522/src/napari/resources/icons)</span>。</span>
-<span id="cb3-441"><a href="#cb3-441" aria-hidden="true" tabindex="-1"></a>これらのアイコンファイルは Napari および napari contributors の著作物であり、<span class="co">[</span><span class="ot">BSD 3-Clause License</span><span class="co">](https://github.com/napari/napari/blob/c3e6c4ab549eaeb67c6f98502851dd99e4804522/LICENSE)</span> に従って再配布しています。ライセンス全文は <span class="co">[</span><span class="ot">`LICENSES/napari-BSD-3-Clause.txt`</span><span class="co">](../LICENSES/napari-BSD-3-Clause.txt)</span> を参照してください。</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<span id="cb3-361"><a href="#cb3-361" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 6. 次の画像に進む</span></span>
+<span id="cb3-362"><a href="#cb3-362" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-363"><a href="#cb3-363" aria-hidden="true" tabindex="-1"></a>**画像を開く...** を押して、次の画像を選びます。</span>
+<span id="cb3-364"><a href="#cb3-364" aria-hidden="true" tabindex="-1"></a>確認のあとで、いま開いているレイヤーを閉じます。出力していない変更は失われます。</span>
+<span id="cb3-365"><a href="#cb3-365" aria-hidden="true" tabindex="-1"></a>別の画像を開かずに画面を空にしたいときは、**1. 画像** の **画像を閉じる** を押します。</span>
+<span id="cb3-366"><a href="#cb3-366" aria-hidden="true" tabindex="-1"></a>どちらも、画像に関係のないレイヤーも含めて、**ビューアのすべてのレイヤー** を消します。</span>
+<span id="cb3-367"><a href="#cb3-367" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-368"><a href="#cb3-368" aria-hidden="true" tabindex="-1"></a><span class="al">![閉じる前の確認](assets/ja/close_image.webp)</span></span>
+<span id="cb3-369"><a href="#cb3-369" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-370"><a href="#cb3-370" aria-hidden="true" tabindex="-1"></a><span class="fu">## 出力した解析を開き直す</span></span>
+<span id="cb3-371"><a href="#cb3-371" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-372"><a href="#cb3-372" aria-hidden="true" tabindex="-1"></a>あとで解析を確かめたり直したりするときは、出力したフォルダを開き直します。</span>
+<span id="cb3-373"><a href="#cb3-373" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-374"><a href="#cb3-374" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**1. 画像** の **解析を開き直す...** を押して、画像の出力フォルダ（例: <span class="in">`outputs/example_01`</span>）を選びます。</span>
+<span id="cb3-375"><a href="#cb3-375" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>元の画像が、出力したときの ROI、クロップした画像、ラベルと一緒に開きます。ラベルのレイヤーが選ばれた状態になるので、そのまま編集を続けられます。ほかのレイヤーが開いている場合は、確認のあとで閉じます。</span>
+<span id="cb3-376"><a href="#cb3-376" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>元の画像を移動していた場合は、どこにあるかを聞かれます。中身（SHA-256）が記録と一致するファイルしか受け付けないので、別の画像を取り違えることはありません。</span>
+<span id="cb3-377"><a href="#cb3-377" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>直し終わったら、もう一度出力します。出力先は開き直したフォルダのある場所になっているので、同じフォルダと <span class="in">`particle_counts.csv`</span> の同じ行が更新されます。</span>
+<span id="cb3-378"><a href="#cb3-378" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-379"><a href="#cb3-379" aria-hidden="true" tabindex="-1"></a>以前の版で出力したフォルダ（日時の付いた名前で、<span class="in">`run_metadata.json`</span> が入っているもの）は、元の画像を記録していないため開き直せません。</span>
+<span id="cb3-380"><a href="#cb3-380" aria-hidden="true" tabindex="-1"></a>開き直すと、**確認済み** のチェックは最後に出力したときの状態に戻ります。</span>
+<span id="cb3-381"><a href="#cb3-381" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-382"><a href="#cb3-382" aria-hidden="true" tabindex="-1"></a><span class="fu">## 機械学習用のデータセットを作る</span></span>
+<span id="cb3-383"><a href="#cb3-383" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-384"><a href="#cb3-384" aria-hidden="true" tabindex="-1"></a>確認済みの結果を 1 つのデータセットにまとめて、物体検出やセグメンテーションのモデルの学習に使えます。</span>
+<span id="cb3-385"><a href="#cb3-385" aria-hidden="true" tabindex="-1"></a>粒を数えるだけなら必要ありません。モデルを学習させたい人のための機能です。</span>
+<span id="cb3-386"><a href="#cb3-386" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-387"><a href="#cb3-387" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>確かめ終えた画像を、**確認済み（機械学習用データセットに使う）** にチェックを入れて出力します。</span>
+<span id="cb3-388"><a href="#cb3-388" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**5. 出力** の **出力先** が、画像を出力したフォルダ（例: `outputs`）になっているのを確かめて、**機械学習用データセットを作る** を押します。</span>
+<span id="cb3-389"><a href="#cb3-389" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-390"><a href="#cb3-390" aria-hidden="true" tabindex="-1"></a>データセットは、そのディレクトリの中の <span class="in">`ml_dataset`</span> に書き出されます。</span>
+<span id="cb3-391"><a href="#cb3-391" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-392"><a href="#cb3-392" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
+<span id="cb3-393"><a href="#cb3-393" aria-hidden="true" tabindex="-1"></a><span class="in">outputs/ml_dataset/</span></span>
+<span id="cb3-394"><a href="#cb3-394" aria-hidden="true" tabindex="-1"></a><span class="in">├─ annotations.json      COCO 形式。カテゴリは "particle" の 1 つ</span></span>
+<span id="cb3-395"><a href="#cb3-395" aria-hidden="true" tabindex="-1"></a><span class="in">├─ images/example_01.png クロップした画像</span></span>
+<span id="cb3-396"><a href="#cb3-396" aria-hidden="true" tabindex="-1"></a><span class="in">└─ masks/example_01.tif  ラベル画像（0 が背景、1 以上が 1 粒ずつ）</span></span>
+<span id="cb3-397"><a href="#cb3-397" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-398"><a href="#cb3-398" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-399"><a href="#cb3-399" aria-hidden="true" tabindex="-1"></a>使うのはクロップした画像だけです。ROI の外は確かめていないためです。</span>
+<span id="cb3-400"><a href="#cb3-400" aria-hidden="true" tabindex="-1"></a><span class="in">`annotations.json`</span> は COCO 形式で、Detectron2、MMDetection、torchvision など多くのライブラリで読めます。Ultralytics を使えば YOLO 形式にも変換できます。</span>
+<span id="cb3-401"><a href="#cb3-401" aria-hidden="true" tabindex="-1"></a>粒ごとに、輪郭のポリゴン、外接矩形、面積が入っています。ポリゴンは画素の縁に沿っているので、塗りつぶすと粒の画素がそのまま戻ります。<span class="in">`label_id`</span> は、マスクと <span class="in">`final_blobs.csv`</span> での粒の ID です。</span>
+<span id="cb3-402"><a href="#cb3-402" aria-hidden="true" tabindex="-1"></a><span class="in">`masks/`</span> には粒の形が画素単位でそのまま残っているので、Cellpose や StarDist のようにラベル画像で学習するツールに使えます。</span>
+<span id="cb3-403"><a href="#cb3-403" aria-hidden="true" tabindex="-1"></a>学習用と検証用には分けていません。分け方は、学習させるときに決めてください。</span>
+<span id="cb3-404"><a href="#cb3-404" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-405"><a href="#cb3-405" aria-hidden="true" tabindex="-1"></a>もう一度作ると、データセットは作り直されます。確認済みの印を外した画像は、データセットから消えます。<span class="in">`ml_dataset`</span> に自分で置いたファイルは、<span class="in">`images`</span> と <span class="in">`masks`</span> の中のものも残ります。</span>
+<span id="cb3-406"><a href="#cb3-406" aria-hidden="true" tabindex="-1"></a>1 つの粒が画像の半分より広い場合は、背景を消したかを確かめる警告が出ます。SAM2 は背景の紙を 1 つのマスクとして返すことが多く、そのまま学習させると、背景を粒として覚えてしまいます。</span>
+<span id="cb3-407"><a href="#cb3-407" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-408"><a href="#cb3-408" aria-hidden="true" tabindex="-1"></a><span class="fu">## QA チェックリスト</span></span>
+<span id="cb3-409"><a href="#cb3-409" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-410"><a href="#cb3-410" aria-hidden="true" tabindex="-1"></a>最終結果として採用する前に、少なくとも次を確認してください。</span>
+<span id="cb3-411"><a href="#cb3-411" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-412"><a href="#cb3-412" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>ROI が必要領域を過不足なく含んでいる</span>
+<span id="cb3-413"><a href="#cb3-413" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>代表箇所でマスク境界が妥当である</span>
+<span id="cb3-414"><a href="#cb3-414" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>大きな merge / split エラーが補正されている</span>
+<span id="cb3-415"><a href="#cb3-415" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>オーバーレイ表示と CSV 件数に不整合がない</span>
+<span id="cb3-416"><a href="#cb3-416" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`metadata.yaml`</span> を画像成果物と一緒に保存している</span>
+<span id="cb3-417"><a href="#cb3-417" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-418"><a href="#cb3-418" aria-hidden="true" tabindex="-1"></a><span class="fu">## トラブルシューティング</span></span>
+<span id="cb3-419"><a href="#cb3-419" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-420"><a href="#cb3-420" aria-hidden="true" tabindex="-1"></a><span class="fu">### 「ROI で切り抜く」を押しても切り抜かれない</span></span>
+<span id="cb3-421"><a href="#cb3-421" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-422"><a href="#cb3-422" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`*_ROI`</span> レイヤーに長方形が描かれていて、画像に重なっているか確認</span>
+<span id="cb3-423"><a href="#cb3-423" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>ウィンドウの右下に、足りないものを伝えるメッセージが出ます</span>
+<span id="cb3-424"><a href="#cb3-424" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-425"><a href="#cb3-425" aria-hidden="true" tabindex="-1"></a><span class="fu">### SAM2 が失敗する</span></span>
+<span id="cb3-426"><a href="#cb3-426" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-427"><a href="#cb3-427" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>起動用スクリプトに <span class="in">`--check`</span> を付けて実行し（例: <span class="in">`setup\run_windows.bat --check`</span>）、GPU とチェックポイントの行を確認</span>
+<span id="cb3-428"><a href="#cb3-428" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>ROI を小さくして再試行</span>
+<span id="cb3-429"><a href="#cb3-429" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**1 辺の点の数** を下げるか、**分割の段数** を 0 にして再試行</span>
+<span id="cb3-430"><a href="#cb3-430" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-431"><a href="#cb3-431" aria-hidden="true" tabindex="-1"></a><span class="fu">### 出力が失敗する</span></span>
+<span id="cb3-432"><a href="#cb3-432" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-433"><a href="#cb3-433" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>SAM2 を実行するまで、**出力する** は灰色で押せません</span>
+<span id="cb3-434"><a href="#cb3-434" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>出力先のフォルダに書き込み権限があるか確認</span>
+<span id="cb3-435"><a href="#cb3-435" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`particle_counts.csv`</span> を Excel などで開いている場合は、閉じてから出力し直す</span>
+<span id="cb3-436"><a href="#cb3-436" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-437"><a href="#cb3-437" aria-hidden="true" tabindex="-1"></a><span class="fu">## アイコンのクレジット</span></span>
+<span id="cb3-438"><a href="#cb3-438" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-439"><a href="#cb3-439" aria-hidden="true" tabindex="-1"></a>本マニュアルで使用している一部のインターフェースアイコン（<span class="in">`fill.svg`</span>, <span class="in">`paint.svg`</span>, <span class="in">`erase.svg`</span>, <span class="in">`picker.svg`</span>, <span class="in">`rectangle.svg`</span>）は、<span class="co">[</span><span class="ot">napari</span><span class="co">](https://github.com/napari/napari)</span> プロジェクトからコピーまたは改変したものです。</span>
+<span id="cb3-440"><a href="#cb3-440" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-441"><a href="#cb3-441" aria-hidden="true" tabindex="-1"></a>正準の出典（コミット固定）: <span class="co">[</span><span class="ot">`src/napari/resources/icons` @ `c3e6c4ab549eaeb67c6f98502851dd99e4804522`</span><span class="co">](https://github.com/napari/napari/tree/c3e6c4ab549eaeb67c6f98502851dd99e4804522/src/napari/resources/icons)</span>。</span>
+<span id="cb3-442"><a href="#cb3-442" aria-hidden="true" tabindex="-1"></a>これらのアイコンファイルは Napari および napari contributors の著作物であり、<span class="co">[</span><span class="ot">BSD 3-Clause License</span><span class="co">](https://github.com/napari/napari/blob/c3e6c4ab549eaeb67c6f98502851dd99e4804522/LICENSE)</span> に従って再配布しています。ライセンス全文は <span class="co">[</span><span class="ot">`LICENSES/napari-BSD-3-Clause.txt`</span><span class="co">](../LICENSES/napari-BSD-3-Clause.txt)</span> を参照してください。</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 

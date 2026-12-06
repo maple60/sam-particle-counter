@@ -1,6 +1,9 @@
-"""The napari workflow with SAM2 replaced by fakes: crop, segment, prompt, export."""
+"""The panel and its workflow with SAM2 replaced by fakes: crop, segment, fix, export, reopen."""
 
 import csv
+import json
+import threading
+import time
 from types import SimpleNamespace
 
 import cv2
@@ -10,7 +13,7 @@ import yaml
 
 pytest.importorskip("napari")
 
-from sam_particle_counter.controller import METADATA_KEY  # noqa: E402
+from sam_particle_counter.controller import METADATA_KEY, Stage  # noqa: E402
 
 ROI_VERTICES = np.array([[5.0, 10.0], [5.0, 40.0], [25.0, 40.0], [25.0, 10.0]])
 CROP_BBOX = [5, 25, 10, 40]
@@ -23,7 +26,7 @@ def box_mask(shape, y0, x0, y1, x1):
 
 
 class FakeMaskGenerator:
-    """Stands in for SAM2AutomaticMaskGenerator."""
+    """Stands in for SAM2AutomaticMaskGenerator (no progress steps)."""
 
     def __init__(self, shape):
         self.images = []
@@ -39,26 +42,25 @@ class FakeMaskGenerator:
         return list(self.masks)
 
 
-class FakePredictor:
-    """Stands in for SAM2ImagePredictor."""
+class GatedGenerator(FakeMaskGenerator):
+    """Has SAM2's steps; each batch waits until the test opens the gate."""
 
     def __init__(self, shape):
-        self.shape = shape
-        self.calls = []
+        super().__init__(shape)
+        self.crop_n_layers = 0
+        self.points_per_batch = 64
+        self.point_grids = [np.zeros((256, 2))]  # 4 batches
+        self.predictor = SimpleNamespace(set_image=lambda image: None)
+        self.gate = threading.Event()
 
-    def set_image(self, image):
-        self.image = image
+    def _process_batch(self, points):
+        assert self.gate.wait(10)
 
-    def predict(self, point_coords, point_labels, multimask_output):
-        self.calls.append((point_coords, point_labels, multimask_output))
-        masks = np.stack(
-            [
-                box_mask(self.shape, 8, 12, 12, 16),
-                box_mask(self.shape, 7, 11, 13, 17),
-                box_mask(self.shape, 6, 10, 14, 18),
-            ]
-        ).astype(np.float32)
-        return masks, np.array([0.7, 0.9, 0.8]), None
+    def generate(self, image):
+        self.predictor.set_image(image)
+        for _ in range(4):
+            self._process_batch(None)
+        return super().generate(image)
 
 
 @pytest.fixture
@@ -68,55 +70,96 @@ def napari_app():
     return QApplication.instance() or QApplication([])
 
 
+def wait_until(app, condition, timeout=10.0):
+    deadline = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < deadline, "timed out"
+        app.processEvents()
+        time.sleep(0.01)
+
+
+def make_flow(napari_app, monkeypatch, tmp_path, viewer):
+    import sam_particle_counter.controller as controller_module
+    from sam_particle_counter._widget import ParticleCounterWidget
+
+    monkeypatch.chdir(tmp_path)  # keep the default ./outputs out of the repository
+    warnings, infos, questions = [], [], []
+    monkeypatch.setattr(controller_module, "show_warning", warnings.append)
+    monkeypatch.setattr(controller_module, "show_info", infos.append)
+    widget = ParticleCounterWidget(viewer)
+    flow = SimpleNamespace(
+        app=napari_app,
+        viewer=viewer,
+        widget=widget,
+        controls=widget.controls,
+        controller=widget.controller,
+        warnings=warnings,
+        infos=infos,
+        questions=questions,
+        answer=True,
+    )
+
+    def confirm(title, text):
+        questions.append(title)
+        return flow.answer
+
+    monkeypatch.setattr(widget.controller, "confirm", confirm)
+    return flow
+
+
 @pytest.fixture
 def flow(napari_app, monkeypatch, tmp_path):
     from napari.components import ViewerModel
 
-    from sam_particle_counter._widget import ParticleCounterWidget
-
-    monkeypatch.chdir(tmp_path)  # keep the default ./outputs out of the repository
-    viewer = ViewerModel()
-    widget = ParticleCounterWidget(viewer)
-    source = np.random.default_rng(0).integers(0, 256, (40, 50, 3), dtype=np.uint8)
-    image_layer = viewer.add_image(source, name="sample")
+    flow = make_flow(napari_app, monkeypatch, tmp_path, ViewerModel())
+    flow.source = np.random.default_rng(0).integers(0, 256, (40, 50, 3), dtype=np.uint8)
+    flow.image_layer = flow.viewer.add_image(flow.source, name="sample")
     napari_app.processEvents()
     try:
-        yield SimpleNamespace(
-            app=napari_app,
-            viewer=viewer,
-            widget=widget,
-            controller=widget.controller,
-            source=source,
-            image_layer=image_layer,
-        )
+        yield flow
     finally:
-        widget.close()
+        try:
+            flow.widget.close()
+        except RuntimeError:  # the test deleted the panel
+            pass
         napari_app.processEvents()
 
 
 def crop(flow):
     roi_layer = flow.viewer.layers["sample_ROI"]
     roi_layer.add(ROI_VERTICES, shape_type="rectangle")
-    flow.viewer.layers.selection.active = roi_layer
-    flow.controller.crop_to_roi_widget()
-    return flow.viewer.layers["sample_cropped"]
+    flow.viewer.layers.selection.active = flow.image_layer  # the ROI need not be selected
+    return flow.controller.crop_to_roi()
 
 
-def run_auto(flow, monkeypatch, cropped, **params):
-    generator = FakeMaskGenerator(cropped.data.shape[:2])
+def use_generator(flow, monkeypatch, generator):
     monkeypatch.setattr(flow.controller.sam2_models, "mask_generator", lambda **_: generator)
-    flow.viewer.layers.selection.active = cropped
-    flow.controller.run_sam2_auto_on_active_widget(**params)
     return generator
 
 
-def test_adding_an_image_creates_the_roi_layer(flow):
+def run_auto(flow, monkeypatch, cropped, **params):
+    from sam_particle_counter.segmentation import AutoParams
+
+    generator = use_generator(flow, monkeypatch, FakeMaskGenerator(cropped.data.shape[:2]))
+    flow.controller.run_segmentation(AutoParams(**params))
+    return generator
+
+
+def labels_of(flow):
+    return flow.viewer.layers["sample_cropped_sam2_auto_labels"]
+
+
+# --- 1. Image and 2. ROI ------------------------------------------------------
+
+
+def test_adding_an_image_creates_the_roi_layer_ready_for_drawing(flow):
     roi_layer = flow.viewer.layers["sample_ROI"]
     assert flow.viewer.layers.selection.active is roi_layer
     assert roi_layer.mode == "add_rectangle"
+    assert flow.controller.stage() == Stage.IMAGE
 
 
-def test_widget_opened_after_the_image_still_creates_the_roi_layer(napari_app):
+def test_panel_opened_after_the_image_still_uses_it(napari_app):
     from napari.components import ViewerModel
 
     from sam_particle_counter._widget import ParticleCounterWidget
@@ -126,71 +169,333 @@ def test_widget_opened_after_the_image_still_creates_the_roi_layer(napari_app):
     widget = ParticleCounterWidget(viewer)
     try:
         assert "early_ROI" in viewer.layers
+        assert widget.controller.names.image == "early"
     finally:
         widget.close()
 
 
-def test_crop_records_the_box(flow):
+def test_crop_lines_up_with_the_image_and_records_the_box(flow):
     cropped = crop(flow)
     assert np.array_equal(cropped.data, flow.source[5:25, 10:40])
+    assert tuple(cropped.translate) == (5, 10)
     assert cropped.metadata[METADATA_KEY]["crop_bbox_yx"] == CROP_BBOX
+    assert flow.controller.crop_bbox() == CROP_BBOX
+    assert flow.controller.stage() == Stage.CROPPED
 
 
-def test_crop_without_a_selected_layer_does_nothing(flow):
-    flow.viewer.layers.selection.clear()
-    flow.controller.crop_to_roi_widget()
+def test_crop_without_a_rectangle_explains_what_to_do(flow):
+    assert flow.controller.crop_to_roi() is None
     assert "sample_cropped" not in flow.viewer.layers
+    assert flow.warnings == ["Draw a rectangle on sample_ROI first."]
+
+
+def test_cropping_again_asks_before_discarding_the_labels(flow, monkeypatch):
+    run_auto(flow, monkeypatch, crop(flow))
+    flow.viewer.layers["sample_ROI"].add(ROI_VERTICES + 2, shape_type="rectangle")
+
+    flow.answer = False
+    assert flow.controller.crop_to_roi() is None
+    assert "sample_cropped_sam2_auto_labels" in flow.viewer.layers
+
+    flow.answer = True
+    cropped = flow.controller.crop_to_roi()
+    assert flow.questions == ["Crop again", "Crop again"]
+    assert cropped.metadata[METADATA_KEY]["crop_bbox_yx"] == [7, 27, 12, 42]
+    names = [layer.name for layer in flow.viewer.layers]
+    assert names == ["sample", "sample_ROI", "sample_cropped"]
+
+
+def test_another_image_does_not_replace_the_current_one(flow):
+    flow.viewer.add_image(np.zeros((8, 8, 3), dtype=np.uint8), name="other")
+    assert flow.controller.names.image == "sample"
+    assert "other_ROI" not in flow.viewer.layers
+    assert "Close Image first" in flow.infos[-1]
+
+
+def test_after_the_image_is_deleted_the_next_one_is_used(flow):
+    flow.viewer.layers.remove("sample")
+    assert flow.controller.stage() == Stage.NO_IMAGE
+    flow.viewer.add_image(np.zeros((8, 8, 3), dtype=np.uint8), name="next")
+    assert flow.controller.names.image == "next"
+    assert "next_ROI" in flow.viewer.layers
+
+
+@pytest.mark.parametrize("confirm", [True, False])
+def test_close_image_asks_first(flow, confirm):
+    crop(flow)
+    flow.answer = confirm
+    assert flow.controller.close_image() is confirm
+    assert flow.questions == ["Close image"]
+    if not confirm:
+        assert "sample_cropped" in flow.viewer.layers
+        return
+    assert len(flow.viewer.layers) == 0
+    assert flow.controller.stage() == Stage.NO_IMAGE
+    # The next image gets its ROI layer again.
+    flow.viewer.add_image(np.zeros((8, 8, 3), dtype=np.uint8), name="next")
+    assert "next_ROI" in flow.viewer.layers
+
+
+# --- 3. SAM2 ------------------------------------------------------------------
 
 
 def test_auto_segmentation_adds_deduplicated_labels(flow, monkeypatch):
     cropped = crop(flow)
-    generator = run_auto(flow, monkeypatch, cropped, output_mode="both")
+    generator = run_auto(flow, monkeypatch, cropped)
 
     assert np.array_equal(generator.images[0], flow.source[5:25, 10:40])
-    labels = flow.viewer.layers["sample_cropped_sam2_auto_labels"]
+    labels = labels_of(flow)
     original = flow.viewer.layers["sample_cropped_sam2_auto_labels_original"]
     # 4 masks, one inside another -> 3 labels, numbered top-left first.
     assert int(labels.data.max()) == 3
     assert labels.data[2, 2] == 1 and labels.data[3, 22] == 2 and labels.data[13, 20] == 3
     assert np.array_equal(original.data, labels.data)
-    assert not original.editable
+    assert not original.editable and not original.visible
+    assert tuple(labels.translate) == tuple(original.translate) == (5, 10)
+    assert labels.selected_label == 4  # ready for a new particle
     payload = labels.metadata[METADATA_KEY]
     assert payload["dedup_removed_count"] == 1
     assert payload["sam2_params"]["points_per_side"] == 56
-    assert "sample_cropped_sam2_auto" in flow.viewer.layers  # shapes output
-    assert len(flow.viewer.layers["sample_cropped_sam2_auto_ids"].data) == 3
+    ids = flow.viewer.layers["sample_cropped_sam2_auto_ids"]
+    assert ids.features["id"].tolist() == ["1", "2", "3"]
+    assert flow.viewer.layers.selection.active is labels
+    assert flow.controller.particle_counts() == (3, 3)
 
 
-def test_point_prompt_adds_polygons(flow, monkeypatch):
+def test_running_again_asks_before_discarding_fixes(flow, monkeypatch):
+    run_auto(flow, monkeypatch, crop(flow))
+    labels = labels_of(flow)
+    labels.data = np.where(labels.data == 2, 0, labels.data)
+
+    flow.answer = False
+    assert flow.controller.run_segmentation() is None
+    assert labels_of(flow) is labels and labels.data.max() == 3
+    assert flow.controller.particle_counts() == (2, 3)
+
+    flow.answer = True
+    assert flow.controller.run_segmentation() is not None
+    assert flow.questions == ["Run SAM2 again", "Run SAM2 again"]
+    assert flow.controller.particle_counts() == (3, 3)
+
+
+def test_sam2_runs_in_the_background_with_progress(flow, monkeypatch):
     cropped = crop(flow)
-    predictor = FakePredictor(cropped.data.shape[:2])
-    monkeypatch.setattr(flow.controller.sam2_models, "image_predictor", lambda: predictor)
-    flow.viewer.layers.selection.active = cropped
-    flow.controller.create_prompt_points_layer_widget()
-    flow.viewer.layers["sample_cropped_prompts_fg"].add([[10.0, 14.0]])
-    flow.viewer.layers["sample_cropped_prompts_bg"].add([[1.0, 1.0]])
+    generator = use_generator(flow, monkeypatch, GatedGenerator(cropped.data.shape[:2]))
+    controls = flow.controls
 
-    flow.controller.run_sam2_point_prompt_widget()
+    assert flow.widget.run_sam2()
+    wait_until(flow.app, lambda: flow.widget._job.total == 5)
+    # While it runs, only Cancel can be pressed and the panel shows how far it is.
+    assert not controls.run_button.isEnabled()
+    assert not controls.crop_button.isEnabled()
+    assert not controls.open_image_button.isEnabled()
+    assert not controls.cancel_button.isHidden() and controls.cancel_button.isEnabled()
+    assert not controls.progress_bar.isHidden()
+    assert controls.progress_bar.maximum() == 5
+    assert controls.progress_label.text().startswith("Finding particles... 0:0")
+    assert not flow.widget.run_sam2()  # already running
 
-    coords, point_labels, multimask = predictor.calls[0]
-    assert coords.tolist() == [[14.0, 10.0], [1.0, 1.0]]  # (x, y)
-    assert point_labels.tolist() == [1, 0]
-    assert multimask is True
-    shapes = flow.viewer.layers["sample_cropped_sam2_points"]
-    assert len(shapes.data) == 3
-    assert shapes.metadata[METADATA_KEY]["best_score"] == pytest.approx(0.9)
+    generator.gate.set()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+
+    assert int(labels_of(flow).data.max()) == 3
+    assert controls.progress_bar.isHidden() and controls.cancel_button.isHidden()
+    assert controls.progress_label.text().startswith(
+        "3 particles found (1 duplicates removed) in 0:0"
+    )
+    assert controls.run_button.isEnabled()
+    assert flow.warnings == []
 
 
-def test_export_writes_fixed_labels(flow, monkeypatch, tmp_path):
+def test_canceling_sam2_keeps_what_was_there(flow, monkeypatch):
+    cropped = crop(flow)
+    generator = use_generator(flow, monkeypatch, GatedGenerator(cropped.data.shape[:2]))
+
+    flow.widget.run_sam2()
+    wait_until(flow.app, lambda: flow.widget._job.total == 5)
+    flow.controls.cancel_button.click()
+    assert flow.controls.progress_label.text() == "Stopping..."
+    assert not flow.controls.cancel_button.isEnabled()
+    generator.gate.set()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+
+    assert "sample_cropped_sam2_auto_labels" not in flow.viewer.layers
+    assert flow.controls.progress_label.text() == "Canceled."
+    assert "_process_batch" not in vars(generator)
+    assert flow.warnings == []
+
+
+def test_sam2_errors_are_shown(flow, monkeypatch):
+    import sam_particle_counter._widget as widget_module
+
+    crop(flow)
+    shown = []
+    monkeypatch.setattr(widget_module, "show_warning", shown.append)
+
+    def broken(**_):
+        raise RuntimeError("CUDA out of memory")
+
+    monkeypatch.setattr(flow.controller.sam2_models, "mask_generator", broken)
+    flow.widget.run_sam2()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+
+    assert shown == ["SAM2 failed: CUDA out of memory"]
+    assert flow.controls.progress_label.text() == "SAM2 stopped with an error."
+    assert flow.controls.run_button.isEnabled()
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_labels_cannot_be_edited_while_sam2_runs_again(flow, monkeypatch, cancel):
     cropped = crop(flow)
     run_auto(flow, monkeypatch, cropped)
-    labels = flow.viewer.layers["sample_cropped_sam2_auto_labels"]
-    labels.data = np.where(labels.data == 2, 0, labels.data)  # a manual fix
-    flow.viewer.layers.selection.active = labels
+    labels = labels_of(flow)
+    labels.mode = "paint"
+    generator = use_generator(flow, monkeypatch, GatedGenerator(cropped.data.shape[:2]))
 
-    flow.controller.export_segmentation_artifacts_widget(output_dir=tmp_path / "out")
+    flow.widget.run_sam2()
+    wait_until(flow.app, lambda: flow.widget._job.total == 5)
+    # A brush stroke now would be lost when the new result replaces the labels.
+    assert not labels.editable and labels.mode == "pan_zoom"
+    assert flow.controls.fix_hint.text().startswith("Editing is paused while SAM2 runs.")
+    if cancel:
+        flow.controls.cancel_button.click()
+    generator.gate.set()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+
+    if cancel:
+        assert labels_of(flow) is labels
+    else:
+        assert labels_of(flow) is not labels
+    assert labels_of(flow).editable
+    assert flow.controls.fix_hint.text().startswith("Edit the sample_cropped_sam2_auto_labels")
+
+
+def test_closing_the_panel_while_sam2_runs_unlocks_the_labels(flow, monkeypatch):
+    cropped = crop(flow)
+    run_auto(flow, monkeypatch, cropped)
+    generator = use_generator(flow, monkeypatch, GatedGenerator(cropped.data.shape[:2]))
+    flow.widget.run_sam2()
+    wait_until(flow.app, lambda: flow.widget._job.total == 5)
+    assert not labels_of(flow).editable
+    job = flow.widget._job
+
+    from qtpy.QtCore import QCoreApplication, QEvent
+
+    flow.widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert job.cancel.is_set()
+    assert labels_of(flow).editable
+    generator.gate.set()
+    job.thread.join(10)
+    assert not job.thread.is_alive()
+
+
+def test_a_result_for_a_closed_image_is_not_used(flow, monkeypatch):
+    cropped = crop(flow)
+    generator = use_generator(flow, monkeypatch, GatedGenerator(cropped.data.shape[:2]))
+    flow.widget.run_sam2()
+    wait_until(flow.app, lambda: flow.widget._job.total == 5)
+    flow.viewer.layers.clear()  # e.g. deleted in napari's layer list
+    generator.gate.set()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+
+    assert len(flow.viewer.layers) == 0
+    assert "closed or cropped again" in flow.warnings[-1]
+
+
+# --- The panel follows the workflow ---------------------------------------------
+
+
+def test_panel_enables_and_opens_the_next_step(flow, monkeypatch):
+    controls, sections = flow.controls, flow.controls.sections
+
+    def opened():
+        return [key for key, section in sections.items() if section.is_expanded()]
+
+    flow.widget.refresh()
+    assert opened() == ["roi"]
+    assert controls.crop_button.isEnabled() and not controls.run_button.isEnabled()
+    assert not controls.export_button.isEnabled()
+    assert controls.image_label.text() == "sample (50 × 40 px)"
+    assert "sample_ROI" in controls.roi_hint.text()
+
+    cropped = crop(flow)
+    flow.widget.refresh()
+    assert opened() == ["segment"]
+    assert controls.run_button.isEnabled() and not controls.export_button.isEnabled()
+
+    run_auto(flow, monkeypatch, cropped)
+    flow.widget.refresh()
+    assert opened() == ["fix", "export"]
+    assert controls.export_button.isEnabled()
+    assert controls.count_label.text() == "Particles: 3 (SAM2 found 3)"
+    assert "sample_cropped_sam2_auto_labels" in controls.fix_hint.text()
+
+    # A fix by hand updates the count, soon after (not on every pixel).
+    labels = labels_of(flow)
+    labels.data = np.where(labels.data == 2, 0, labels.data)
+    wait_until(flow.app, lambda: controls.count_label.text() == "Particles: 2 (SAM2 found 3)")
+    assert opened() == ["fix", "export"]  # sections stay as the user left them
+
+
+def test_parameters_reach_sam2_and_reset(flow, monkeypatch):
+    from sam_particle_counter.segmentation import AutoParams
+
+    parameters = flow.controls.parameters
+    parameters.inputs["points_per_side"].setValue(32)
+    parameters.inputs["crop_n_layers"].setValue(0)
+    parameters.inputs["deduplicate_masks"].setChecked(False)
+    assert not parameters.inputs["iou_thresh"].isEnabled()
+    assert parameters.value() == AutoParams(
+        points_per_side=32, crop_n_layers=0, deduplicate_masks=False
+    )
+
+    cropped = crop(flow)
+    calls = []
+    generator = FakeMaskGenerator(cropped.data.shape[:2])
+    monkeypatch.setattr(
+        flow.controller.sam2_models, "mask_generator", lambda **p: calls.append(p) or generator
+    )
+    flow.widget.run_sam2()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+    assert calls[0]["points_per_side"] == 32 and calls[0]["crop_n_layers"] == 0
+    payload = labels_of(flow).metadata[METADATA_KEY]
+    assert payload["sam2_params"]["deduplicate_masks"] is False
+    assert payload["dedup_removed_count"] == 0
+
+    parameters.reset_button.click()
+    assert parameters.value() == AutoParams()
+
+
+def test_panel_is_in_japanese_on_a_japanese_computer(napari_app, monkeypatch):
+    from napari.components import ViewerModel
+
+    from sam_particle_counter import i18n
+    from sam_particle_counter._widget import ParticleCounterWidget
+
+    monkeypatch.setenv(i18n.LANGUAGE_ENV, "ja")
+    widget = ParticleCounterWidget(ViewerModel())
+    try:
+        assert widget.controls.run_button.text() == "SAM2 を実行"
+        assert widget.controls.sections["image"].button.text() == "1. 画像"
+    finally:
+        widget.close()
+        i18n.set_language("en")
+
+
+# --- 5. Export ----------------------------------------------------------------
+
+
+def test_export_writes_the_fixed_labels(flow, monkeypatch, tmp_path):
+    run_auto(flow, monkeypatch, crop(flow))
+    labels = labels_of(flow)
+    labels.data = np.where(labels.data == 2, 0, labels.data)  # a manual fix
+    flow.viewer.layers.selection.active = flow.image_layer  # the labels need not be selected
+
+    result = flow.controller.export(tmp_path / "out")
 
     export_dir = tmp_path / "out" / "sample"
+    assert result.folder == export_dir
     assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["particle_counts.csv", "sample"]
     metadata = yaml.safe_load((export_dir / "metadata.yaml").read_text(encoding="utf-8"))
     assert metadata["roi"]["bbox_yx"] == CROP_BBOX
@@ -202,7 +507,8 @@ def test_export_writes_fixed_labels(flow, monkeypatch, tmp_path):
         "sam2_layer": "sample_cropped_sam2_auto_labels_original",
         "final_layer": "sample_cropped_sam2_auto_labels",
     }
-    assert metadata["sam2"]["auto_params"]["output_mode"] == "labels"
+    assert metadata["sam2"]["auto_params"]["points_per_side"] == 56
+    assert "output_mode" not in metadata["sam2"]["auto_params"]
     assert metadata["sam2"]["model"] == "facebook/sam2.1-hiera-large"
     assert metadata["sam2"]["run_at"]
 
@@ -213,6 +519,29 @@ def test_export_writes_fixed_labels(flow, monkeypatch, tmp_path):
     # Global coordinates are in the source image: crop offset x=10, y=5.
     assert float(rows[0]["centroid_global_x"]) == pytest.approx(float(rows[0]["centroid_x"]) + 10)
     assert float(rows[0]["centroid_global_y"]) == pytest.approx(float(rows[0]["centroid_y"]) + 5)
+    assert flow.infos[-1].startswith(f"Exported to {export_dir} (SAM2 3, final 2)")
+
+
+def test_export_button_uses_the_folder_and_mark_in_the_panel(flow, monkeypatch, tmp_path):
+    run_auto(flow, monkeypatch, crop(flow))
+    flow.controls.output_dir_input.setText(str(tmp_path / "chosen"))
+    flow.controls.reviewed_checkbox.setChecked(True)
+    wait_until(flow.app, flow.controls.export_button.isEnabled)
+    flow.controls.export_button.click()
+    metadata = yaml.safe_load(
+        (tmp_path / "chosen" / "sample" / "metadata.yaml").read_text(encoding="utf-8")
+    )
+    assert metadata["reviewed"] is True
+
+
+def test_export_before_sam2_explains_what_to_do(flow, tmp_path):
+    crop(flow)
+    assert flow.controller.export(tmp_path / "out") is None
+    assert flow.warnings == ["Run SAM2 first."]
+    assert not (tmp_path / "out").exists()
+
+
+# --- Images opened from files, exported and reopened ------------------------------
 
 
 @pytest.fixture
@@ -221,47 +550,29 @@ def from_file(napari_app, monkeypatch, tmp_path):
     from napari.components import ViewerModel
     from napari.plugins import _initialize_plugins
 
-    import sam_particle_counter.controller as controller_module
-    from sam_particle_counter._widget import ParticleCounterWidget
-
     _initialize_plugins()  # napari.Viewer does this; the built-in image reader needs it
-    monkeypatch.chdir(tmp_path)
-    warnings = []
-    monkeypatch.setattr(controller_module, "show_warning", warnings.append)
-    monkeypatch.setattr(
-        controller_module.QMessageBox,
-        "question",
-        lambda *a: controller_module.QMessageBox.StandardButton.Ok,
-    )
-    source = np.random.default_rng(0).integers(0, 256, (40, 50, 3), dtype=np.uint8)
-    image = tmp_path / "images" / "sample.png"
-    image.parent.mkdir()
-    cv2.imwrite(str(image), cv2.cvtColor(source, cv2.COLOR_RGB2BGR))
-
-    viewer = ViewerModel()
-    widget = ParticleCounterWidget(viewer)
-    viewer.open(str(image), plugin="napari")
+    flow = make_flow(napari_app, monkeypatch, tmp_path, ViewerModel())
+    flow.source = np.random.default_rng(0).integers(0, 256, (40, 50, 3), dtype=np.uint8)
+    flow.image = tmp_path / "images" / "sample.png"
+    flow.image.parent.mkdir()
+    cv2.imwrite(str(flow.image), cv2.cvtColor(flow.source, cv2.COLOR_RGB2BGR))
+    assert flow.controller.open_image(flow.image)
     napari_app.processEvents()
-    flow = SimpleNamespace(
-        app=napari_app,
-        viewer=viewer,
-        widget=widget,
-        controller=widget.controller,
-        source=source,
-        image=image,
-        warnings=warnings,
-        out=tmp_path / "out",
-    )
+    flow.image_layer = flow.viewer.layers["sample"]
+    flow.out = tmp_path / "out"
     run_auto(flow, monkeypatch, crop(flow))
-    labels = viewer.layers["sample_cropped_sam2_auto_labels"]
+    labels = labels_of(flow)
     labels.data = np.where(labels.data == 2, 0, labels.data)  # a manual fix
-    viewer.layers.selection.active = labels
-    flow.controller.export_segmentation_artifacts_widget(output_dir=flow.out)
+    flow.controller.export(flow.out)
     flow.export_dir = flow.out / "sample"
+    flow.widget.refresh()  # as the panel does right after these steps
     try:
         yield flow
     finally:
-        widget.close()
+        try:
+            flow.widget.close()
+        except RuntimeError:  # the test deleted the panel
+            pass
         napari_app.processEvents()
 
 
@@ -271,11 +582,28 @@ def test_export_records_the_source_file(from_file):
     assert len(metadata["input"]["sha256"]) == 64
 
 
+def test_opening_an_image_asks_to_replace_the_open_one(from_file, tmp_path):
+    other = tmp_path / "images" / "other.png"
+    cv2.imwrite(str(other), np.zeros((12, 16, 3), dtype=np.uint8))
+
+    from_file.answer = False
+    assert not from_file.controller.open_image(other)
+    assert "sample_cropped" in from_file.viewer.layers
+
+    from_file.answer = True
+    assert from_file.controller.open_image(other)
+    assert from_file.questions == ["Replace the open image", "Replace the open image"]
+    assert [layer.name for layer in from_file.viewer.layers] == ["other", "other_ROI"]
+    assert from_file.controller.names.image == "other"
+
+
 def test_reopened_analysis_can_be_edited_and_exported_again(from_file):
-    from_file.controller.reopen_exported_analysis_widget(export_folder=from_file.export_dir)
+    from_file.controls.output_dir_input.setText("somewhere else")
+    assert from_file.widget.reopen(from_file.export_dir)
     from_file.app.processEvents()
 
     layers = from_file.viewer.layers
+    assert from_file.questions == ["Replace the open image"]
     assert layers.selection.active is layers["sample_cropped_sam2_auto_labels"]
     assert [layer.name for layer in layers] == [
         "sample",
@@ -295,13 +623,12 @@ def test_reopened_analysis_can_be_edited_and_exported_again(from_file):
     assert sorted(np.unique(original.data)) == [0, 1, 2, 3]
     assert not original.editable
     assert final.metadata[METADATA_KEY]["dedup_removed_count"] == 1
-    assert from_file.controller.export_segmentation_artifacts_widget.output_dir.value == from_file.out
+    assert from_file.controls.output_dir_input.text() == str(from_file.out)
     assert from_file.warnings == []
 
-    # Another fix, then export again: the same folder is overwritten.
+    # Another fix, then export again from the panel: the same folder is overwritten.
     final.data = np.where(final.data == 3, 0, final.data)
-    from_file.viewer.layers.selection.active = final
-    from_file.controller.export_segmentation_artifacts_widget()
+    from_file.controls.export_button.click()
     assert sorted(p.name for p in from_file.out.iterdir()) == ["particle_counts.csv", "sample"]
     metadata = yaml.safe_load((from_file.export_dir / "metadata.yaml").read_text(encoding="utf-8"))
     assert metadata["counts"]["final_count"] == 1
@@ -314,28 +641,33 @@ def test_reopened_analysis_can_be_edited_and_exported_again(from_file):
 
 
 def test_reviewed_mark_is_kept_and_feeds_the_ml_dataset(from_file):
-    import json
-
-    export_widget = from_file.controller.export_segmentation_artifacts_widget
-    assert export_widget.reviewed.value is False
-    from_file.controller.build_ml_dataset_widget(exports_dir=from_file.out)
+    controls = from_file.controls
+    controls.output_dir_input.setText(str(from_file.out))
+    assert controls.reviewed_checkbox.isChecked() is False
+    controls.dataset_button.click()
     assert "No usable reviewed exports" in from_file.warnings[-1]
 
-    export_widget(output_dir=from_file.out, reviewed=True)
+    controls.reviewed_checkbox.setChecked(True)
+    controls.export_button.click()
     metadata = yaml.safe_load((from_file.export_dir / "metadata.yaml").read_text(encoding="utf-8"))
     assert metadata["reviewed"] is True
     with (from_file.out / "particle_counts.csv").open(encoding="utf-8-sig") as f:
         (row,) = list(csv.DictReader(f))
     assert row["reviewed"] == "True"
 
-    export_widget.reviewed.value = False
-    assert from_file.controller.reopen_export(from_file.export_dir)
-    assert export_widget.reviewed.value is True
+    # Closing the image clears the mark; reopening brings it back.
+    assert from_file.controller.close_image()
+    from_file.widget.refresh()
+    assert controls.reviewed_checkbox.isChecked() is False
+    assert from_file.widget.reopen(from_file.export_dir)
+    from_file.widget.refresh()
+    assert controls.reviewed_checkbox.isChecked() is True
 
-    from_file.controller.build_ml_dataset_widget(exports_dir=from_file.out)
+    controls.dataset_button.click()
     coco = json.loads((from_file.out / "ml_dataset" / "annotations.json").read_text(encoding="utf-8"))
     assert [image["file_name"] for image in coco["images"]] == ["sample.png"]
     assert [a["label_id"] for a in coco["annotations"]] == [1, 3]  # label 2 was erased by hand
+    assert from_file.infos[-1].startswith("ML dataset: 1 images, 2 particles")
 
 
 def test_reopening_asks_for_a_moved_image_and_checks_it(from_file, monkeypatch, tmp_path):
@@ -347,18 +679,18 @@ def test_reopening_asks_for_a_moved_image_and_checks_it(from_file, monkeypatch, 
         asked.append(analysis.image_name)
         return pick.answer
 
-    monkeypatch.setattr(from_file.controller, "_ask_for_source_image", pick)
+    monkeypatch.setattr(from_file.controller, "ask_source_image", pick)
 
     pick.answer = None  # canceled
-    assert not from_file.controller.reopen_export(from_file.export_dir)
+    assert from_file.controller.reopen(from_file.export_dir) is None
     pick.answer = tmp_path / "images" / "unrelated.png"
     cv2.imwrite(str(pick.answer), np.zeros((40, 50, 3), dtype=np.uint8))
-    assert not from_file.controller.reopen_export(from_file.export_dir)
+    assert from_file.controller.reopen(from_file.export_dir) is None
     assert "SHA-256" in from_file.warnings[-1]
     assert "sample_cropped" in from_file.viewer.layers  # nothing was replaced
 
     pick.answer = moved
-    assert from_file.controller.reopen_export(from_file.export_dir)
+    assert from_file.controller.reopen(from_file.export_dir) is not None
     assert asked == ["sample", "sample", "sample"]
     assert np.array_equal(from_file.viewer.layers["sample"].data, from_file.source)
 
@@ -367,35 +699,8 @@ def test_reopening_an_old_export_explains_why_it_cannot(from_file, tmp_path):
     old = tmp_path / "sample_20260421T094932Z"
     old.mkdir()
     (old / "run_metadata.json").write_text("{}", encoding="utf-8")
-    assert not from_file.controller.reopen_export(old)
+    assert from_file.controller.reopen(old) is None
     assert "older version" in from_file.warnings[-1]
-
-
-@pytest.mark.parametrize("confirm", [True, False])
-def test_delete_all_layers_asks_first(flow, monkeypatch, confirm):
-    from qtpy.QtWidgets import QMessageBox
-
-    import sam_particle_counter.controller as controller_module
-
-    answer = QMessageBox.StandardButton.Ok if confirm else QMessageBox.StandardButton.Cancel
-    asked = []
-
-    def fake_question(parent, *args):
-        asked.append(parent)
-        return answer
-
-    monkeypatch.setattr(controller_module.QMessageBox, "question", fake_question)
-    crop(flow)
-    flow.controller.clear_current_image_layers_widget()
-
-    assert asked == [flow.widget]
-    if not confirm:
-        assert "sample_cropped" in flow.viewer.layers
-        return
-    assert len(flow.viewer.layers) == 0
-    # The next image gets its ROI layer again.
-    flow.viewer.add_image(np.zeros((8, 8, 3), dtype=np.uint8), name="next")
-    assert "next_ROI" in flow.viewer.layers
 
 
 def test_plugin_manifest_points_to_the_widget():

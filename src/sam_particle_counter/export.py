@@ -393,8 +393,12 @@ def write_label_artifacts(path_stem: Path, labels: np.ndarray) -> None:
 
 
 def count_positive_labels(labels: np.ndarray) -> int:
-    unique_labels = np.unique(np.asarray(labels, dtype=np.int32))
-    return int(np.count_nonzero(unique_labels > 0))
+    """Number of distinct positive label IDs (fast enough to run after each brush stroke)."""
+    values = np.asarray(labels).ravel()
+    positive = values[values > 0]
+    if positive.size == 0:
+        return 0
+    return int(np.count_nonzero(np.bincount(positive.astype(np.int64, copy=False))))
 
 
 def count_summary(

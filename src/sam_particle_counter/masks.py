@@ -2,12 +2,11 @@
 
 SAM2 returns one dict per mask (``segmentation``, ``predicted_iou``, ``bbox``
 and so on). These functions order those masks, drop duplicates and turn them
-into a label image or polygons.
+into a label image.
 """
 
 from __future__ import annotations
 
-import cv2
 import numpy as np
 
 
@@ -53,36 +52,6 @@ def masks_to_label_image(masks: list[dict], image_shape: tuple[int, int]) -> np.
             continue
         label_image[np.asarray(mask, dtype=bool)] = idx
     return label_image
-
-
-def mask_polygons_yx(mask: np.ndarray) -> list[np.ndarray]:
-    """Outer contours of a binary mask as (y, x) polygons with 3 or more points."""
-    contours, _ = cv2.findContours(
-        np.asarray(mask).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-    )
-    polygons: list[np.ndarray] = []
-    for contour in contours:
-        if contour.shape[0] < 3:
-            continue
-        contour_xy = contour[:, 0, :]
-        polygons.append(contour_xy[:, [1, 0]])
-    return polygons
-
-
-def masks_to_polygons(masks: list[dict]) -> tuple[list[np.ndarray], list[float]]:
-    """Polygons of all masks, each with the ``predicted_iou`` of its mask."""
-    polygons: list[np.ndarray] = []
-    polygon_scores: list[float] = []
-    for ann in masks:
-        mask = ann.get("segmentation")
-        if mask is None:
-            continue
-
-        score = float(ann.get("predicted_iou", np.nan))
-        for polygon in mask_polygons_yx(mask):
-            polygons.append(polygon)
-            polygon_scores.append(score)
-    return polygons, polygon_scores
 
 
 def sort_masks_by_position(masks: list[dict], method: str) -> list[dict]:
@@ -135,6 +104,43 @@ def mask_overlap_stats(mask_a: np.ndarray, mask_b: np.ndarray) -> dict[str, floa
     }
 
 
+def _bounding_box(mask: np.ndarray) -> tuple[int, int, int, int] | None:
+    """(y0, y1, x0, x1) around the mask's pixels (end exclusive), or None if it is empty."""
+    rows = np.flatnonzero(mask.any(axis=1))
+    if rows.size == 0:
+        return None
+    cols = np.flatnonzero(mask.any(axis=0))
+    return int(rows[0]), int(rows[-1]) + 1, int(cols[0]), int(cols[-1]) + 1
+
+
+def _overlap_stats(
+    mask_a: np.ndarray,
+    mask_b: np.ndarray,
+    box_a: tuple[int, int, int, int] | None,
+    box_b: tuple[int, int, int, int] | None,
+    area_a: float,
+    area_b: float,
+) -> dict[str, float]:
+    """mask_overlap_stats, computed only where the masks can have pixels."""
+    inter = union = 0.0
+    if box_a is not None and box_b is not None:
+        y0, y1 = max(box_a[0], box_b[0]), min(box_a[1], box_b[1])
+        x0, x1 = max(box_a[2], box_b[2]), min(box_a[3], box_b[3])
+        if y0 < y1 and x0 < x1:
+            inter = float(np.logical_and(mask_a[y0:y1, x0:x1], mask_b[y0:y1, x0:x1]).sum())
+    union = area_a + area_b - inter
+    iou = inter / union if union > 0 else 0.0
+    smaller = min(area_a, area_b)
+    contain = inter / smaller if smaller > 0 else 0.0
+    return {
+        "intersection": inter,
+        "area_a": area_a,
+        "area_b": area_b,
+        "iou": iou,
+        "contain": contain,
+    }
+
+
 def deduplicate_masks(
     masks: list[dict],
     contain_thresh: float = 0.9,
@@ -161,12 +167,21 @@ def deduplicate_masks(
     n_masks = len(masks)
     removed: set[int] = set()
     removed_pairs: list[tuple[int, int, dict[str, float]]] = []
+    segmentations = [
+        None if m.get("segmentation") is None else np.asarray(m["segmentation"], dtype=bool)
+        for m in masks
+    ]
+    # Each mask is compared only inside the box around both masks (outside it
+    # both are empty), and masks whose boxes do not touch never overlap. The
+    # numbers are the same as mask_overlap_stats on the whole masks.
+    boxes = [None if seg is None else _bounding_box(seg) for seg in segmentations]
+    areas = [0.0 if seg is None else float(seg.sum()) for seg in segmentations]
 
     for i in range(n_masks):
         if i in removed:
             continue
 
-        mask_i = masks[i].get("segmentation")
+        mask_i = segmentations[i]
         if mask_i is None:
             continue
 
@@ -174,11 +189,11 @@ def deduplicate_masks(
             if j in removed:
                 continue
 
-            mask_j = masks[j].get("segmentation")
+            mask_j = segmentations[j]
             if mask_j is None:
                 continue
 
-            stats = mask_overlap_stats(mask_i, mask_j)
+            stats = _overlap_stats(mask_i, mask_j, boxes[i], boxes[j], areas[i], areas[j])
             if stats["contain"] < contain_thresh and stats["iou"] < iou_thresh:
                 continue
 
