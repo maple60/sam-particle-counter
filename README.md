@@ -101,11 +101,13 @@ This is the typical operation flow for particle counting in [napari](https://nap
 4. **Run SAM2 auto segmentation**  
    Select the `<image_name>_cropped` image layer, then execute **`Run SAM2 auto segmentation`** in the right dock. Adjust parameters such as `Output mode` as needed.
 5. **Check particle counts and export**  
-   After reviewing segmentation results, execute **`Export segmentation artifacts`** in the right dock. In the completion message, `sam2=...` and `final=...` indicate particle counts.
+   After reviewing segmentation results, execute **`Export segmentation artifacts`** in the right dock. In the completion message, `sam2=...` and `final=...` indicate particle counts. The results go to `outputs/<image name>/`, and `outputs/particle_counts.csv` lists the counts of all images.
+6. **Reopen later if needed**  
+   Choose an export folder and execute **`Reopen exported analysis`** to continue editing it; exporting again updates the same folder.
 
 ## Development
 
-The code is in `src/sam_particle_counter/`. The image and mask processing (`masks.py`, `export.py`, `roi.py`), the SAM2 loading (`sam2_model.py`) and the GPU check (`environment.py`) do not import napari; the napari widgets are in `controller.py` and `_widget.py`.
+The code is in `src/sam_particle_counter/`. The image and mask processing (`masks.py`, `export.py`, `roi.py`), the analysis record and reopening (`provenance.py`, `resume.py`), the SAM2 loading (`sam2_model.py`) and the GPU check (`environment.py`) do not import napari; the napari widgets are in `controller.py` and `_widget.py`.
 
 Without the launcher, `uv run sam-particle-counter` starts the app. Run the tests with:
 
