@@ -56,3 +56,14 @@ def test_environment_variable_overrides_the_computer_language(monkeypatch):
     assert i18n.system_language() == "ja"
     monkeypatch.setenv(i18n.LANGUAGE_ENV, "EN")
     assert i18n.system_language() == "en"
+
+
+def test_settings_language_is_used_unless_the_environment_forces_one(monkeypatch):
+    monkeypatch.delenv(i18n.LANGUAGE_ENV, raising=False)
+    monkeypatch.setattr(i18n, "system_language", lambda: "en")
+    assert i18n.choose_language("ja") == "ja"
+    assert i18n.choose_language(i18n.LANGUAGE_AUTO) == "en"
+    assert i18n.choose_language("fr") == "en"  # not available: the computer's
+
+    monkeypatch.setenv(i18n.LANGUAGE_ENV, "en")
+    assert i18n.choose_language("ja") == "en"

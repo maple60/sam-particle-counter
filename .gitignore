@@ -15,3 +15,7 @@ outputs/
 **/*.quarto_ipynb
 # Left over from the old setup script (setup/setup_sam2.*)
 sam2_repo/
+
+# Everyone's own settings (the example is committed)
+/sam_particle_counter.yaml
+/sam_particle_counter.yaml.bak

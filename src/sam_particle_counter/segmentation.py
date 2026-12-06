@@ -63,6 +63,33 @@ class AutoParams:
         return [f.name for f in fields(cls)]
 
 
+# Values the panel and the settings file accept: (minimum, maximum, step).
+# An integer step means an integer parameter.
+PARAMETER_RANGES: dict[str, tuple[float, float, float]] = {
+    "points_per_side": (8, 128, 1),
+    "pred_iou_thresh": (0.0, 1.0, 0.01),
+    "stability_score_thresh": (0.0, 1.0, 0.01),
+    "crop_n_layers": (0, 3, 1),
+    "crop_n_points_downscale_factor": (1, 4, 1),
+    "max_area_fraction": (0.01, 1.0, 0.01),
+    "contain_thresh": (0.0, 1.0, 0.01),
+    "iou_thresh": (0.0, 1.0, 0.01),
+}
+# Shown in the panel and written in the settings file, in this order;
+# score_key stays at its default.
+PARAMETER_NAMES = (
+    "points_per_side",
+    "pred_iou_thresh",
+    "stability_score_thresh",
+    "crop_n_layers",
+    "crop_n_points_downscale_factor",
+    "max_area_fraction",
+    "deduplicate_masks",
+    "contain_thresh",
+    "iou_thresh",
+)
+
+
 class Cancelled(Exception):
     """The run was canceled before it finished."""
 
