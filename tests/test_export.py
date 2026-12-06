@@ -1,13 +1,16 @@
 import csv
-import json
 import math
+import shutil
+from datetime import datetime, timezone
+from pathlib import Path
 
 import cv2
 import numpy as np
 import pytest
 import tifffile
+import yaml
 
-from sam_particle_counter import export
+from sam_particle_counter import __version__, export, provenance
 
 
 def blobs_by_id(labels, roi_bbox_yx=None):
@@ -220,32 +223,36 @@ def test_roi_overlay_draws_only_when_a_box_is_given():
     assert drawn[10, 25].tolist() == [255, 140, 0]
 
 
-def test_export_dir_name_is_sanitized(tmp_path):
-    folder = export.ensure_export_dir(tmp_path, "plot 3/a")
-    assert folder.is_dir()
-    assert folder.parent == tmp_path
-    assert folder.name.startswith("plot_3_a_")
+def test_folder_names_are_sanitized():
+    assert export.safe_name("plot 3/a") == "plot_3_a"
+    assert export.safe_name("..") == "image"
 
 
-def test_metadata_counts():
+def test_metadata_counts_and_record():
     sam2 = np.zeros((5, 5), dtype=np.int32)
     sam2[0, 0], sam2[1, 1], sam2[2, 2] = 1, 2, 3
     final = sam2.copy()
     final[final == 2] = 0
-    metadata = export.build_export_metadata(
+    metadata = export.build_metadata(
         image_name="img",
+        source_path=Path("data/img.png"),
+        source_sha256="ab" * 32,
         source_shape_hw=(50, 60),
         cropped_layer_name="img_cropped",
         cropped_shape_hw=(5, 5),
-        sam2_layer_name="sam2",
-        final_layer_name="final",
-        sam2_params={"points_per_side": 56},
-        dedup_removed_count=4,
+        roi_bbox_yx=[1, 6, 2, 7],
+        sam2_model={"model": "m", "checkpoint": "c.pt", "config": "cfg.yaml"},
+        sam2_run={
+            "sam2_params": {"points_per_side": 56},
+            "dedup_removed_count": 4,
+            "device": "cuda",
+            "run_at": "2026-12-06T20:00:00+09:00",
+        },
         sam2_labels=sam2,
         final_labels=final,
-        roi_bbox_yx=[1, 6, 2, 7],
-        output_files=["a.png"],
-        sam2_checkpoint_and_cfg=("ckpt.pt", "cfg.yaml"),
+        sam2_layer_name="sam2",
+        final_layer_name="final",
+        exported_at=datetime(2026, 12, 6, 11, 5, tzinfo=timezone.utc),
     )
     assert metadata["counts"] == {
         "sam2_raw_count_before_dedup": 7,
@@ -256,22 +263,39 @@ def test_metadata_counts():
         "manual_added_estimated": 0,
         "manual_removed_estimated": 1,
     }
-    assert metadata["sam2_model"]["checkpoint_and_cfg"] == ["ckpt.pt", "cfg.yaml"]
+    assert metadata["exported_at"] == "2026-12-06T11:05:00+00:00"
+    assert metadata["input"] == {
+        "image_name": "img",
+        "path": str(Path("data/img.png")),
+        "sha256": "ab" * 32,
+        "height_px": 50,
+        "width_px": 60,
+    }
+    assert metadata["roi"]["bbox_yx"] == [1, 6, 2, 7]
+    assert metadata["sam2"] == {
+        "model": "m",
+        "checkpoint": "c.pt",
+        "config": "cfg.yaml",
+        "device": "cuda",
+        "run_at": "2026-12-06T20:00:00+09:00",
+        "auto_params": {"points_per_side": 56},
+    }
+    assert metadata["hand_edits"] == {"changed_pixels": 1, "changed_fraction": 0.04}
+    assert metadata["software"]["sam-particle-counter"] == __version__
     assert list(metadata) == [
-        "run_timestamp_utc",
-        "input_image_layer",
-        "source_image_shape_hw",
-        "cropped_layer_name",
-        "cropped_shape_hw",
-        "roi_bbox_yx",
-        "sam2_model",
+        "metadata_version",
+        "exported_at",
+        "input",
+        "roi",
+        "cropped",
+        "sam2",
         "counts",
+        "hand_edits",
         "layers_used",
-        "randomness",
-        "runtime_environment",
-        "output_files",
+        "files",
+        "software",
     ]
-    json.dumps(metadata)  # must be serializable as is
+    assert yaml.safe_load(yaml.safe_dump(metadata)) == metadata
 
 
 EXPORT_FILES = [
@@ -280,7 +304,7 @@ EXPORT_FILES = [
     "final_labels.npy",
     "final_labels.tif",
     "final_overlay.png",
-    "run_metadata.json",
+    "metadata.yaml",
     "sam2_blobs.csv",
     "sam2_labels.npy",
     "sam2_labels.tif",
@@ -289,44 +313,139 @@ EXPORT_FILES = [
 ]
 
 
-def test_write_export_creates_every_file(tmp_path):
+@pytest.fixture
+def sample():
     rng = np.random.default_rng(1)
     source = rng.integers(0, 256, (40, 50, 3), dtype=np.uint8)
-    bbox = [5, 25, 10, 40]
-    cropped = source[5:25, 10:40]
-    sam2 = np.zeros(cropped.shape[:2], dtype=np.int32)
+    sam2 = np.zeros((20, 30), dtype=np.int32)
     sam2[2:6, 2:6], sam2[10:14, 10:14], sam2[15:18, 20:28] = 1, 2, 3
     final = sam2.copy()
     final[final == 2] = 0
+    return {"source": source, "bbox": [5, 25, 10, 40], "sam2": sam2, "final": final}
 
-    metadata = export.write_export(
-        tmp_path,
-        image_name="sample",
-        source_rgb=source,
-        cropped_rgb=cropped,
-        cropped_layer_name="sample_cropped",
-        sam2_labels=sam2,
-        final_labels=final,
-        sam2_layer_name="sample_cropped_sam2_auto_labels_original",
-        final_layer_name="sample_cropped_sam2_auto_labels",
-        roi_bbox_yx=bbox,
-        sam2_params={"points_per_side": 56},
-        dedup_removed_count=1,
-        sam2_checkpoint_and_cfg=("ckpt.pt", "cfg.yaml"),
+
+def export_sample(output_dir, sample, source_path=None, image_name="sample"):
+    ymin, ymax, xmin, xmax = sample["bbox"]
+    return export.write_export(
+        output_dir,
+        image_name=image_name,
+        source_path=source_path,
+        source_rgb=sample["source"],
+        cropped_rgb=sample["source"][ymin:ymax, xmin:xmax],
+        cropped_layer_name=f"{image_name}_cropped",
+        sam2_labels=sample["sam2"],
+        final_labels=sample["final"],
+        sam2_layer_name=f"{image_name}_sam2_auto_labels_original",
+        final_layer_name=f"{image_name}_sam2_auto_labels",
+        roi_bbox_yx=sample["bbox"],
+        sam2_model={"model": "m", "checkpoint": "c.pt", "config": "cfg.yaml"},
+        sam2_run={"sam2_params": {"points_per_side": 56}, "dedup_removed_count": 1},
     )
 
-    assert sorted(p.name for p in tmp_path.iterdir()) == EXPORT_FILES
-    assert metadata["output_files"] == EXPORT_FILES
-    saved = json.loads((tmp_path / "run_metadata.json").read_text(encoding="utf-8"))
-    assert saved["counts"]["final_count"] == 2
-    assert saved["roi_bbox_yx"] == bbox
-    assert saved["source_image_shape_hw"] == [40, 50]
-    assert saved["cropped_shape_hw"] == [20, 30]
 
-    png = cv2.cvtColor(cv2.imread(str(tmp_path / "cropped_image.png")), cv2.COLOR_BGR2RGB)
-    assert np.array_equal(png, cropped)
-    assert np.array_equal(np.load(tmp_path / "sam2_labels.npy"), sam2)
-    with (tmp_path / "final_blobs.csv").open(encoding="utf-8") as f:
+def write_image(path, image):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    assert cv2.imwrite(str(path), cv2.cvtColor(image, cv2.COLOR_RGB2BGR))
+    return path
+
+
+def summary(output_dir):
+    return export.read_summary_rows(output_dir / export.SUMMARY_CSV_NAME)
+
+
+def test_write_export_creates_every_file(tmp_path, sample):
+    result = export_sample(tmp_path, sample)
+
+    folder = tmp_path / "sample"
+    assert (result.folder, result.output_name) == (folder, "sample")
+    assert sorted(p.name for p in folder.iterdir()) == EXPORT_FILES
+    saved = yaml.safe_load((folder / "metadata.yaml").read_text(encoding="utf-8"))
+    assert saved == result.metadata
+    assert saved["files"] == EXPORT_FILES
+    assert saved["counts"]["final_count"] == 2
+    assert saved["roi"]["bbox_yx"] == sample["bbox"]
+    assert saved["input"]["path"] is None and saved["input"]["sha256"] is None
+    assert (saved["input"]["height_px"], saved["input"]["width_px"]) == (40, 50)
+    assert (saved["cropped"]["height_px"], saved["cropped"]["width_px"]) == (20, 30)
+
+    png = cv2.cvtColor(cv2.imread(str(folder / "cropped_image.png")), cv2.COLOR_BGR2RGB)
+    assert np.array_equal(png, sample["source"][5:25, 10:40])
+    assert np.array_equal(np.load(folder / "sam2_labels.npy"), sample["sam2"])
+    with (folder / "final_blobs.csv").open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     assert [row["id"] for row in rows] == ["1", "3"]
     assert float(rows[0]["centroid_global_x"]) == pytest.approx(3.5 + 10)
+
+    columns, rows = summary(tmp_path)
+    assert columns == export.SUMMARY_COLUMNS
+    assert [(r["output_name"], r["final_count"], r["sam2_count"]) for r in rows] == [
+        ("sample", "2", "3")
+    ]
+    assert rows[0]["sam2_raw_count"] == "4" and rows[0]["points_per_side"] == "56"
+
+    # An image that was not opened from a file is matched by its folder name.
+    assert export_sample(tmp_path, sample).folder == folder
+    assert len(summary(tmp_path)[1]) == 1
+
+
+def test_exporting_the_same_image_again_overwrites_its_folder(tmp_path, sample):
+    image = write_image(tmp_path / "images" / "sample.png", sample["source"])
+    out = tmp_path / "out"
+    first = export_sample(out, sample, source_path=image)
+    assert first.metadata["input"]["sha256"] == provenance.file_sha256(image)
+    assert first.metadata["input"]["path"] == str(image.resolve())
+
+    # Moved and renamed, but the same file: same folder, same row, new counts.
+    moved = tmp_path / "moved" / "renamed.png"
+    moved.parent.mkdir()
+    shutil.copy(image, moved)
+    sample["final"] = sample["sam2"]
+    second = export_sample(out, sample, source_path=moved, image_name="renamed")
+
+    assert second.folder == first.folder == out / "sample"
+    assert sorted(p.name for p in out.iterdir()) == ["particle_counts.csv", "sample"]
+    (row,) = summary(out)[1]
+    assert row["final_count"] == "3"
+    assert row["file_path"] == str(moved.resolve())
+    assert row["file_sha256"] == provenance.file_sha256(image)
+
+
+def test_a_different_image_with_the_same_name_gets_its_own_folder(tmp_path, sample):
+    first_image = write_image(tmp_path / "a" / "sample.png", sample["source"])
+    second_image = write_image(tmp_path / "b" / "sample.png", 255 - sample["source"])
+    out = tmp_path / "out"
+    export_sample(out, sample, source_path=first_image)
+    second = export_sample(out, sample, source_path=second_image)
+
+    sha = provenance.file_sha256(second_image)
+    assert second.folder == out / f"sample_{sha[:8]}"
+    assert [row["output_name"] for row in summary(out)[1]] == ["sample", f"sample_{sha[:8]}"]
+
+
+def test_summary_csv_keeps_added_columns_and_is_not_broken_by_a_failed_write(
+    tmp_path, sample, monkeypatch
+):
+    csv_path = tmp_path / export.SUMMARY_CSV_NAME
+    export_sample(tmp_path, sample, image_name="other")
+    columns, rows = summary(tmp_path)
+    rows[0]["note"] = "checked"
+    with csv_path.open("w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.DictWriter(f, fieldnames=[*columns, "note"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+    export_sample(tmp_path, sample)
+    columns, rows = summary(tmp_path)
+    assert columns[-1] == "note"
+    assert [(r["output_name"], r["note"]) for r in rows] == [("other", "checked"), ("sample", "")]
+
+    before = csv_path.read_bytes()
+
+    def locked(*_args):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(export.os, "replace", locked)
+    with pytest.raises(PermissionError, match="Close it"):
+        export_sample(tmp_path, sample, image_name="third")
+    assert csv_path.read_bytes() == before
+    assert not list(tmp_path.glob(".particle_counts-*"))
