@@ -10,9 +10,11 @@ from typing import Any
 
 from qtpy.QtCore import Qt, Signal
 from qtpy.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QDoubleSpinBox,
     QFormLayout,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -51,6 +53,7 @@ PARAMETER_RANGES: dict[str, tuple[float, float, float]] = {
     "stability_score_thresh": (0.0, 1.0, 0.01),
     "crop_n_layers": (0, 3, 1),
     "crop_n_points_downscale_factor": (1, 4, 1),
+    "max_area_fraction": (0.01, 1.0, 0.01),
     "contain_thresh": (0.0, 1.0, 0.01),
     "iou_thresh": (0.0, 1.0, 0.01),
 }
@@ -61,10 +64,17 @@ PARAMETER_NAMES = (
     "stability_score_thresh",
     "crop_n_layers",
     "crop_n_points_downscale_factor",
+    "max_area_fraction",
     "deduplicate_masks",
     "contain_thresh",
     "iou_thresh",
 )
+
+# napari's modes of the labels layer, as buttons in "4. Fix by hand" (two rows).
+FIX_TOOLS = ("pan_zoom", "paint", "polygon", "fill", "erase", "pick")
+FIX_TOOL_COLUMNS = 3
+DEFAULT_BRUSH_SIZE = 10  # napari's default
+MAX_LABEL = 2**31 - 1  # the labels are int32
 
 # Narrower than this, the hints wrap into tall columns.
 MIN_DOCK_WIDTH = 340
@@ -194,6 +204,26 @@ class PanelControls:
         self.parameters_section = CollapsibleSection(tr("section.parameters"), self.parameters)
         # 4. Fix
         self.fix_hint = hint()
+        self.tool_buttons = {mode: QPushButton(tr(f"tool.{mode}")) for mode in FIX_TOOLS}
+        # Exclusive: one tool at a time, like napari's mode buttons.
+        self.tool_group = QButtonGroup()
+        for mode, button in self.tool_buttons.items():
+            button.setCheckable(True)
+            button.setToolTip(tr(f"tool.{mode}.tip"))
+            self.tool_group.addButton(button)
+        self.label_spinbox = QSpinBox()
+        self.label_spinbox.setRange(0, MAX_LABEL)
+        self.label_spinbox.setToolTip(tr("fix.label.tip"))
+        self.new_particle_button = QPushButton(tr("fix.new_particle"))
+        self.new_particle_button.setToolTip(tr("fix.new_particle.tip"))
+        self.brush_spinbox = QSpinBox()
+        self.brush_spinbox.setRange(1, 200)
+        self.brush_spinbox.setSuffix(" px")
+        self.brush_spinbox.setValue(DEFAULT_BRUSH_SIZE)
+        self.undo_button = QPushButton(tr("fix.undo"))
+        self.undo_button.setToolTip(tr("fix.undo.tip"))
+        self.redo_button = QPushButton(tr("fix.redo"))
+        self.redo_button.setToolTip(tr("fix.redo.tip"))
         self.count_label = QLabel()
         # 5. Export
         self.output_dir_input = QLineEdit()
@@ -234,6 +264,23 @@ class PanelControls:
         fix = QWidget()
         fix_layout = QVBoxLayout(fix)
         fix_layout.addWidget(self.fix_hint)
+        tools = QGridLayout()
+        for index, button in enumerate(self.tool_buttons.values()):
+            tools.addWidget(button, index // FIX_TOOL_COLUMNS, index % FIX_TOOL_COLUMNS)
+        fix_layout.addLayout(tools)
+        form = QFormLayout()
+        label_row = QHBoxLayout()
+        label_row.addWidget(self.label_spinbox, stretch=1)
+        label_row.addWidget(self.new_particle_button)
+        label_text = QLabel(tr("fix.label"))
+        label_text.setToolTip(tr("fix.label.tip"))
+        form.addRow(label_text, label_row)
+        form.addRow(tr("fix.brush"), self.brush_spinbox)
+        fix_layout.addLayout(form)
+        history_row = QHBoxLayout()
+        history_row.addWidget(self.undo_button)
+        history_row.addWidget(self.redo_button)
+        fix_layout.addLayout(history_row)
         fix_layout.addWidget(self.count_label)
 
         export = QWidget()
@@ -297,6 +344,33 @@ class PanelControls:
         self.cancel_button.setVisible(busy)
         self.export_button.setEnabled(idle and stage >= Stage.SEGMENTED)
         self.dataset_button.setEnabled(idle)
+        fixing = idle and stage >= Stage.SEGMENTED
+        for widget in (
+            *self.tool_buttons.values(),
+            self.label_spinbox,
+            self.new_particle_button,
+            self.brush_spinbox,
+            self.undo_button,
+            self.redo_button,
+        ):
+            widget.setEnabled(fixing)
+
+    def set_tool(self, mode: str) -> None:
+        """Show ``mode`` as the chosen tool; no button for a mode without one."""
+        button = self.tool_buttons.get(mode)
+        if button is not None:
+            button.setChecked(True)
+            return
+        self.tool_group.setExclusive(False)  # an exclusive group cannot be all unchecked
+        for other in self.tool_buttons.values():
+            other.setChecked(False)
+        self.tool_group.setExclusive(True)
+
+    def chosen_tool(self) -> str | None:
+        for mode, button in self.tool_buttons.items():
+            if button.isChecked():
+                return mode
+        return None
 
     def set_image(self, name: str | None, shape_hw: tuple[int, ...] | None = None) -> None:
         if name is None:

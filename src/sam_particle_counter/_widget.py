@@ -30,6 +30,7 @@ from .controller import Stage, WorkflowController, image_filter
 from .i18n import set_language, system_language, tr
 from .sam2_model import Sam2Models
 from .widgets.controls import STAGE_SECTIONS, PanelControls
+from .widgets.fix import FixTools
 
 DEFAULT_OUTPUT_DIR = "outputs"
 # How often the elapsed time is redrawn while SAM2 runs (ms).
@@ -102,6 +103,7 @@ class ParticleCounterWidget(QWidget):
             dialog_parent=self,
             on_change=self.schedule_refresh,
         )
+        self.fix = FixTools(self.controller, self.controls)
         self._connect()
         self.refresh()
 
@@ -116,9 +118,9 @@ class ParticleCounterWidget(QWidget):
         c.browse_button.clicked.connect(self.choose_output_dir)
         c.export_button.clicked.connect(self.export)
         c.dataset_button.clicked.connect(self.build_dataset)
-        controller, job = self.controller, lambda: self._job
+        controller, fix, job = self.controller, self.fix, lambda: self._job
         # Python callables, so they still run after Qt has deleted the widget.
-        self.destroyed.connect(lambda *_: _shut_down(controller, job()))
+        self.destroyed.connect(lambda *_: _shut_down(controller, fix, job()))
 
     # --- Panel state ------------------------------------------------------------
 
@@ -154,6 +156,8 @@ class ParticleCounterWidget(QWidget):
             c.fix_hint.setText(tr("fix.locked"))
         else:
             c.fix_hint.setText(tr("fix.hint", layer=names.labels if names else "labels"))
+        self.fix.attach()
+        controller.refresh_ids()
         c.set_counts(controller.particle_counts())
         if stage != self._shown_stage:
             self._shown_stage = stage
@@ -290,8 +294,11 @@ class ParticleCounterWidget(QWidget):
                     "progress.done",
                     count=result.count,
                     removed=result.removed_count,
+                    large=result.large_removed_count,
                     elapsed=format_seconds(result.seconds),
                 )
+                # Section 3 folds away now that the labels are there.
+                show_info(text)
             self.controls.show_progress(None, text=text)
         # The old labels if SAM2 was cancelled, failed or its result was not used.
         self.controller.lock_labels(False)
@@ -317,8 +324,9 @@ class ParticleCounterWidget(QWidget):
         return self.controller.build_dataset(self._output_dir())
 
 
-def _shut_down(controller: WorkflowController, job: _Sam2Job | None) -> None:
+def _shut_down(controller: WorkflowController, fix: FixTools, job: _Sam2Job | None) -> None:
     """The panel was closed: stop SAM2 and stop listening to the viewer."""
+    fix.detach()  # its buttons are gone
     if job is not None:
         job.cancel.set()
         try:

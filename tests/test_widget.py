@@ -35,6 +35,9 @@ class FakeMaskGenerator:
             {"segmentation": box_mask(shape, 1, 1, 5, 5), "predicted_iou": 0.93},
             {"segmentation": box_mask(shape, 2, 2, 4, 4), "predicted_iou": 0.80},  # inside the 2nd
             {"segmentation": box_mask(shape, 1, 20, 6, 28), "predicted_iou": 0.90},
+            # The paper: the whole crop, with the best score. Unless it is dropped
+            # first as too large, deduplication would remove every particle in it.
+            {"segmentation": np.ones(shape, dtype=bool), "predicted_iou": 0.99},
         ]
 
     def generate(self, image):
@@ -279,6 +282,10 @@ def test_running_again_asks_before_discarding_fixes(flow, monkeypatch):
 
 
 def test_sam2_runs_in_the_background_with_progress(flow, monkeypatch):
+    import sam_particle_counter._widget as widget_module
+
+    shown = []
+    monkeypatch.setattr(widget_module, "show_info", shown.append)
     cropped = crop(flow)
     generator = use_generator(flow, monkeypatch, GatedGenerator(cropped.data.shape[:2]))
     controls = flow.controls
@@ -300,9 +307,12 @@ def test_sam2_runs_in_the_background_with_progress(flow, monkeypatch):
 
     assert int(labels_of(flow).data.max()) == 3
     assert controls.progress_bar.isHidden() and controls.cancel_button.isHidden()
-    assert controls.progress_label.text().startswith(
-        "3 particles found (1 duplicates removed) in 0:0"
+    assert controls.progress_label.text().startswith("3 particles found in 0:0")
+    assert controls.progress_label.text().endswith(
+        "Masks removed as too large: 1; as duplicates: 1."
     )
+    # Also as a notification: section 3 closes when the labels arrive.
+    assert shown[-1] == controls.progress_label.text()
     assert controls.run_button.isEnabled()
     assert flow.warnings == []
 
@@ -367,7 +377,9 @@ def test_labels_cannot_be_edited_while_sam2_runs_again(flow, monkeypatch, cancel
     else:
         assert labels_of(flow) is not labels
     assert labels_of(flow).editable
-    assert flow.controls.fix_hint.text().startswith("Edit the sample_cropped_sam2_auto_labels")
+    assert flow.controls.fix_hint.text().startswith(
+        "Choose a tool, then fix the sample_cropped_sam2_auto_labels layer"
+    )
 
 
 def test_closing_the_panel_while_sam2_runs_unlocks_the_labels(flow, monkeypatch):
@@ -436,6 +448,134 @@ def test_panel_enables_and_opens_the_next_step(flow, monkeypatch):
     labels.data = np.where(labels.data == 2, 0, labels.data)
     wait_until(flow.app, lambda: controls.count_label.text() == "Particles: 2 (SAM2 found 3)")
     assert opened() == ["fix", "export"]  # sections stay as the user left them
+
+
+# --- 4. Fix by hand ----------------------------------------------------------------
+
+
+@pytest.fixture
+def fixing(flow, monkeypatch):
+    """The flow after SAM2, with the panel refreshed."""
+    run_auto(flow, monkeypatch, crop(flow))
+    flow.widget.refresh()
+    flow.labels = labels_of(flow)
+    return flow
+
+
+def ids_shown(flow):
+    return flow.viewer.layers["sample_cropped_sam2_auto_ids"].features["id"].tolist()
+
+
+def test_fix_tools_wait_for_labels(flow):
+    flow.widget.refresh()
+    controls = flow.controls
+    for widget in (*controls.tool_buttons.values(), controls.new_particle_button, controls.undo_button):
+        assert not widget.isEnabled()
+
+
+def test_tool_buttons_set_the_mode_and_follow_napari(fixing):
+    controls, labels = fixing.controls, fixing.labels
+    assert all(button.isEnabled() for button in controls.tool_buttons.values())
+    assert controls.chosen_tool() == "pan_zoom"
+
+    fixing.viewer.layers.selection.active = fixing.viewer.layers["sample"]
+    labels.visible = False
+    controls.tool_buttons["paint"].click()
+    # napari only paints on the selected, visible layer.
+    assert labels.mode == "paint" and labels.visible
+    assert fixing.viewer.layers.selection.active is labels
+
+    labels.mode = "erase"  # e.g. napari's own button or the E key
+    assert controls.chosen_tool() == "erase"
+    labels.mode = "transform"  # no button for it
+    assert controls.chosen_tool() is None
+    controls.tool_buttons["fill"].click()
+    assert labels.mode == "fill" and controls.chosen_tool() == "fill"
+
+    labels.visible = False  # to look at the image under the labels
+    controls.tool_buttons["pan_zoom"].click()
+    assert labels.mode == "pan_zoom" and not labels.visible
+
+
+def test_label_number_and_brush_size_go_both_ways(fixing):
+    controls, labels = fixing.controls, fixing.labels
+    assert controls.label_spinbox.value() == labels.selected_label == 4
+
+    controls.label_spinbox.setValue(2)
+    assert labels.selected_label == 2
+    labels.selected_label = 7  # e.g. picked from a particle
+    assert controls.label_spinbox.value() == 7
+
+    controls.brush_spinbox.setValue(25)
+    assert labels.brush_size == 25
+    labels.brush_size = 5
+    assert controls.brush_spinbox.value() == 5
+
+
+def test_new_particle_takes_an_unused_number_and_paints(fixing):
+    controls, labels = fixing.controls, fixing.labels
+    labels.paint((15, 5), 9)  # a number past the others is in use now
+    assert fixing.widget.fix.new_particle() == 10
+    assert labels.selected_label == 10 and controls.label_spinbox.value() == 10
+    assert labels.mode == "paint"
+
+    controls.tool_buttons["polygon"].click()
+    controls.new_particle_button.click()
+    assert labels.mode == "polygon"  # a painting tool is kept
+
+
+def test_edits_update_the_count_and_the_numbers_and_can_be_undone(fixing):
+    controls, labels = fixing.controls, fixing.labels
+    assert ids_shown(fixing) == ["1", "2", "3"]
+
+    labels.fill((3, 22), 0)  # removes particle 2
+    wait_until(fixing.app, lambda: controls.count_label.text() == "Particles: 2 (SAM2 found 3)")
+    assert ids_shown(fixing) == ["1", "3"]
+
+    controls.undo_button.click()
+    wait_until(fixing.app, lambda: controls.count_label.text() == "Particles: 3 (SAM2 found 3)")
+    assert ids_shown(fixing) == ["1", "2", "3"]
+    controls.redo_button.click()
+    wait_until(fixing.app, lambda: ids_shown(fixing) == ["1", "3"])
+
+    labels.paint((15, 5), 4)
+    wait_until(fixing.app, lambda: ids_shown(fixing) == ["1", "3", "4"])
+    ids = fixing.viewer.layers["sample_cropped_sam2_auto_ids"]
+    # The new number sits on the new particle and is no more visible than the others.
+    assert np.allclose(ids.data[-1], (15, 5), atol=1)
+    assert np.allclose(ids.face_color, 0) and np.allclose(ids.border_color, 0)
+
+
+def test_tools_move_to_the_new_labels_after_sam2_runs_again(fixing, monkeypatch):
+    old = fixing.labels
+    fixing.controls.brush_spinbox.setValue(30)
+    assert fixing.controller.run_segmentation() is not None
+    fixing.widget.refresh()
+
+    new = labels_of(fixing)
+    assert new is not old
+    assert new.brush_size == 30
+    fixing.controls.tool_buttons["paint"].click()
+    assert new.mode == "paint" and old.mode != "paint"
+    old.mode = "erase"  # the old layer no longer moves the buttons
+    assert fixing.controls.chosen_tool() == "paint"
+
+
+def test_closing_the_panel_lets_go_of_the_labels(fixing):
+    from qtpy.QtCore import QCoreApplication, QEvent
+
+    labels, fix = fixing.labels, fixing.widget.fix
+
+    def listening(emitter):
+        # napari keeps (weak reference, method name) for a bound method.
+        return any(isinstance(cb, tuple) and cb[0]() is fix for cb in emitter.callbacks)
+
+    assert listening(labels.events.mode)
+    fixing.widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    # Otherwise changing the layer would reach the deleted buttons.
+    for emitter in (labels.events.mode, labels.events.selected_label, labels.events.brush_size):
+        assert not listening(emitter)
 
 
 def test_parameters_reach_sam2_and_reset(flow, monkeypatch):

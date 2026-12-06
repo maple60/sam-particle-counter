@@ -87,6 +87,7 @@ SUMMARY_PARAM_COLUMNS = [
     "stability_score_thresh",
     "crop_n_layers",
     "crop_n_points_downscale_factor",
+    "max_area_fraction",
     "deduplicate_masks",
     "contain_thresh",
     "iou_thresh",
@@ -102,6 +103,7 @@ SUMMARY_COLUMNS = [
     "sam2_count",
     "sam2_raw_count",
     "dedup_removed_count",
+    "large_removed_count",
     "roi_y_min",
     "roi_y_max",
     "roi_x_min",
@@ -263,6 +265,18 @@ def _compute_convex_area_px(
     return max(convex_area, area)
 
 
+def label_centers(labels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The positive label IDs in ascending order and the mean (y, x) of each one's pixels."""
+    labels = np.asarray(labels)
+    ys, xs = np.nonzero(labels > 0)
+    ids, inverse, counts = np.unique(labels[ys, xs], return_inverse=True, return_counts=True)
+    centers = np.empty((ids.size, 2), dtype=np.float32)
+    if ids.size:
+        centers[:, 0] = np.bincount(inverse, weights=ys) / counts
+        centers[:, 1] = np.bincount(inverse, weights=xs) / counts
+    return ids, centers
+
+
 def iter_label_pixels(labels: np.ndarray) -> Iterator[tuple[int, np.ndarray, np.ndarray]]:
     """Yield (label_id, ys, xs) for each positive label in ascending ID order.
 
@@ -402,9 +416,16 @@ def count_positive_labels(labels: np.ndarray) -> int:
 
 
 def count_summary(
-    sam2_labels: np.ndarray, final_labels: np.ndarray, dedup_removed_count: int
+    sam2_labels: np.ndarray,
+    final_labels: np.ndarray,
+    dedup_removed_count: int,
+    large_removed_count: int = 0,
 ) -> dict[str, int]:
-    """Particle counts before and after deduplication and manual fixes."""
+    """Particle counts before and after deduplication and manual fixes.
+
+    ``sam2_raw_count_before_dedup`` counts the masks left after the too
+    large ones (``large_removed_count``) were dropped.
+    """
     dedup_removed = int(dedup_removed_count)
     sam2_after_dedup = count_positive_labels(sam2_labels)
     final_count = count_positive_labels(final_labels)
@@ -413,6 +434,7 @@ def count_summary(
         "sam2_raw_count_before_dedup": sam2_after_dedup + dedup_removed,
         "sam2_after_dedup_count": sam2_after_dedup,
         "dedup_removed_count": dedup_removed,
+        "large_removed_count": int(large_removed_count),
         "final_count": final_count,
         "manual_delta_count_net": manual_net,
         "manual_added_estimated": max(0, manual_net),
@@ -475,7 +497,10 @@ def build_metadata(
             "auto_params": dict(sam2_run.get("sam2_params") or {}),
         },
         "counts": count_summary(
-            sam2_labels, final_labels, int(sam2_run.get("dedup_removed_count", 0))
+            sam2_labels,
+            final_labels,
+            int(sam2_run.get("dedup_removed_count", 0)),
+            int(sam2_run.get("large_removed_count", 0)),
         ),
         "hand_edits": {
             # Pixels whose label differs between the SAM2 result and the final one.
@@ -601,6 +626,8 @@ def summary_row(metadata: Mapping[str, Any], output_name: str) -> dict[str, Any]
         "sam2_count": counts["sam2_after_dedup_count"],
         "sam2_raw_count": counts["sam2_raw_count_before_dedup"],
         "dedup_removed_count": counts["dedup_removed_count"],
+        # Not in exports made before 4b.
+        "large_removed_count": counts.get("large_removed_count", ""),
         "roi_y_min": roi[0],
         "roi_y_max": roi[1],
         "roi_x_min": roi[2],

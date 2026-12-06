@@ -134,6 +134,8 @@ class WorkflowController:
         self.on_change = on_change or (lambda: None)
         self.names: LayerNames | None = None
         self._zoom_handler: Callable | None = None
+        # The particle numbers are moved after edits, once per panel refresh.
+        self._ids_stale = False
         viewer.layers.events.inserted.connect(self._on_layer_inserted)
         viewer.layers.events.removed.connect(self._on_layer_removed)
         # An image opened before the panel (Plugins > SAM Particle Counter).
@@ -500,31 +502,46 @@ class WorkflowController:
         original_layer.editable = False
         labels_layer.selected_label = int(np.max(labels)) + 1  # a free number for a new particle
         self._add_id_layer(labels_layer)
-        labels_layer.events.paint.connect(self._on_labels_edited)
-        labels_layer.events.data.connect(self._on_labels_edited)
+        # Painting and filling, replacing the data, and undo/redo (set_data).
+        events = labels_layer.events
+        for event in (events.paint, events.data, events.set_data):
+            event.connect(self._on_labels_edited)
         self.viewer.layers.selection.select_only(labels_layer)
         self.on_change()
         return labels_layer
 
     def _on_labels_edited(self, _event: Any = None) -> None:
+        self._ids_stale = True
         self.on_change()
 
-    def _add_id_layer(self, labels_layer: Labels) -> None:
-        """Particle numbers at the particles' centers (they are not updated by edits)."""
-        centers, ids = [], []
-        for label_id, ys, xs in export.iter_label_pixels(labels_layer.data):
-            centers.append((float(ys.mean()), float(xs.mean())))
-            ids.append(str(label_id))
-        if not centers:
+    def id_layer(self) -> Points | None:
+        return self._layer(self.names.ids if self.names else None, Points)
+
+    def refresh_ids(self) -> None:
+        """Move the particle numbers to where the particles are after edits."""
+        if not self._ids_stale:
             return
-        transparent = np.zeros((len(centers), 4), dtype=np.float32)
+        self._ids_stale = False
+        labels, id_layer = self.labels_layer(), self.id_layer()
+        if labels is None or id_layer is None:
+            return
+        ids, centers = export.label_centers(labels.data)
+        id_layer.data = centers
+        id_layer.features = {"id": ids.astype(str).astype(object)}
+        # Points added by the new data get napari's default colors.
+        id_layer.face_color = "transparent"
+        id_layer.border_color = "transparent"
+
+    def _add_id_layer(self, labels_layer: Labels) -> None:
+        """Particle numbers at the particles' centers (moved after edits by refresh_ids)."""
+        ids, centers = export.label_centers(labels_layer.data)
         id_layer = self.viewer.add_points(
-            np.asarray(centers, dtype=np.float32),
+            centers,
             name=self.names.ids,
-            features={"id": np.asarray(ids, dtype=object)},
+            features={"id": ids.astype(str).astype(object)},
             size=0.1,
-            face_color=transparent,
-            border_color=transparent,
+            face_color="transparent",
+            border_color="transparent",
             text={"string": "{id}", "color": "black", "size": self._id_text_size()},
             translate=labels_layer.translate,
             metadata=_metadata(ROLE_IDS),

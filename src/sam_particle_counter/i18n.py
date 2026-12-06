@@ -75,8 +75,10 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "progress.cancelling": {"en": "Stopping...", "ja": "止めています..."},
     "progress.done": {
-        "en": "{count} particles found ({removed} duplicates removed) in {elapsed}.",
-        "ja": "{count} 個の粒が見つかりました（重複 {removed} 個を除外、{elapsed}）。",
+        "en": "{count} particles found in {elapsed}. Masks removed as too large: {large}; "
+        "as duplicates: {removed}.",
+        "ja": "{count} 個の粒が見つかりました（{elapsed}）。除いたマスク: 大きすぎる {large} 個、"
+        "重複 {removed} 個。",
     },
     "progress.cancelled": {"en": "Canceled.", "ja": "中止しました。"},
     "progress.failed": {"en": "SAM2 stopped with an error.", "ja": "SAM2 がエラーで止まりました。"},
@@ -114,6 +116,17 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Divide the points per side by this on each crop layer.",
         "ja": "分割した段ごとに、1 辺の点の数をこの数で割ります。",
     },
+    "param.max_area_fraction": {
+        "en": "Largest mask (share of the crop)",
+        "ja": "マスクの大きさの上限（範囲に対する割合）",
+    },
+    "param.max_area_fraction.tip": {
+        "en": "Masks covering more than this share of the cropped image are dropped first: "
+        "SAM2 often returns the paper background as one big mask. 1.00 keeps every mask.",
+        "ja": "切り抜いた画像のうち、この割合より広いマスクを最初に除きます。"
+        "SAM2 は背景の紙を 1 つの大きなマスクとして返すことが多いためです。"
+        "1.00 にすると、どのマスクも残します。",
+    },
     "param.deduplicate_masks": {"en": "Remove duplicate masks", "ja": "重なったマスクを除く"},
     "param.deduplicate_masks.tip": {
         "en": "Drop a mask that lies inside, or mostly over, a better one.",
@@ -137,10 +150,60 @@ TEXTS: dict[str, dict[str, str]] = {
         "中止すると今のまま残ります。",
     },
     "fix.hint": {
-        "en": "Edit the {layer} layer with napari's tools in the layer controls (top left): "
-        "paint, erase and fill. Give a new particle a label number that is not used yet.",
-        "ja": "左上のレイヤーの操作パネルにある napari の道具（塗る・消す・塗りつぶし）で "
-        "{layer} レイヤーを直します。新しい粒には、まだ使っていないラベル番号を使ってください。",
+        "en": "Choose a tool, then fix the {layer} layer on the image. Each particle has "
+        "its own label number; New Particle picks one that is not used yet.",
+        "ja": "道具を選んで、画像の上で {layer} レイヤーを直します。粒ごとにラベル番号が"
+        "違います。「新しい粒」を押すと、まだ使っていない番号になります。",
+    },
+    "tool.pan_zoom": {"en": "Move", "ja": "移動"},
+    "tool.pan_zoom.tip": {
+        "en": "Move and zoom the image without changing the labels.",
+        "ja": "ラベルを変えずに、画像を動かしたり拡大したりします。",
+    },
+    "tool.paint": {"en": "Paint", "ja": "塗る"},
+    "tool.paint.tip": {
+        "en": "Paint with the label number.",
+        "ja": "ラベル番号で塗ります。",
+    },
+    "tool.polygon": {"en": "Polygon", "ja": "多角形"},
+    "tool.polygon.tip": {
+        "en": "Click around a particle, then double-click to fill the outline with the "
+        "label number.",
+        "ja": "粒の周りを順にクリックし、最後にダブルクリックすると、囲んだ所をラベル番号で塗ります。",
+    },
+    "tool.fill": {"en": "Fill", "ja": "塗りつぶし"},
+    "tool.fill.tip": {
+        "en": "Click a particle to change all of it to the label number. "
+        "With label 0, the particle is removed.",
+        "ja": "クリックした粒を、まるごとラベル番号に変えます。番号が 0 なら、その粒が消えます。",
+    },
+    "tool.erase": {"en": "Erase", "ja": "消す"},
+    "tool.erase.tip": {
+        "en": "Erase what you brush over back to background (0).",
+        "ja": "なぞった所を背景（0）に戻します。",
+    },
+    "tool.pick": {"en": "Pick", "ja": "スポイト"},
+    "tool.pick.tip": {
+        "en": "Click a particle to paint with its label number.",
+        "ja": "クリックした粒のラベル番号で塗れるようにします。",
+    },
+    "fix.label": {"en": "Label number", "ja": "ラベル番号"},
+    "fix.label.tip": {
+        "en": "The number to paint with. 0 is the background.",
+        "ja": "塗るときの番号です。0 は背景です。",
+    },
+    "fix.new_particle": {"en": "New Particle", "ja": "新しい粒"},
+    "fix.new_particle.tip": {
+        "en": "Switch to a label number no particle has yet, ready to paint.",
+        "ja": "まだどの粒にも使っていない番号に変えて、塗れるようにします。",
+    },
+    "fix.brush": {"en": "Brush size", "ja": "ブラシの太さ"},
+    "fix.undo": {"en": "Undo", "ja": "元に戻す"},
+    "fix.undo.tip": {"en": "Undo the last edit (Ctrl+Z).", "ja": "最後の編集を取り消します（Ctrl+Z）。"},
+    "fix.redo": {"en": "Redo", "ja": "やり直す"},
+    "fix.redo.tip": {
+        "en": "Redo the edit you undid (Ctrl+Shift+Z).",
+        "ja": "取り消した編集をもう一度行います（Ctrl+Shift+Z）。",
     },
     "fix.count": {
         "en": "Particles: {count} (SAM2 found {sam2})",
