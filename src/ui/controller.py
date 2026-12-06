@@ -661,8 +661,10 @@ class RoiController:
                 if not isinstance(source_layer, Image):
                     raise ValueError(f"{layer_names.image} is not an image layer.")
                 source_rgb = self.sam2_service.prepare_rgb_image(source_layer)
-                roi_bbox_yx = None
-                if layer_names.roi in self.viewer.layers:
+                # Prefer the box the crop was actually made from; the ROI layer
+                # may have been redrawn after cropping.
+                roi_bbox_yx = self._crop_bbox_from_metadata(cropped_layer)
+                if roi_bbox_yx is None and layer_names.roi in self.viewer.layers:
                     roi_bbox_yx = self.export_service.extract_latest_roi_bbox(
                         self.viewer.layers[layer_names.roi], source_rgb.shape[:2]
                     )
@@ -772,6 +774,19 @@ class RoiController:
             show_info(f"Deleted {len(target_layer_names)} layers.")
 
         self.clear_current_image_layers_widget = clear_current_image_layers
+
+    def _crop_bbox_from_metadata(self, cropped_layer: Image) -> list[int] | None:
+        """Return the [ymin, ymax, xmin, xmax] recorded by Crop to ROI, if valid."""
+        payload = dict(getattr(cropped_layer, "metadata", {}) or {}).get(
+            "male_flower_count", {}
+        )
+        bbox = payload.get("crop_bbox_yx") if isinstance(payload, dict) else None
+        if bbox is None or len(bbox) != 4:
+            return None
+        ymin, ymax, xmin, xmax = (int(v) for v in bbox)
+        if (ymax - ymin, xmax - xmin) != tuple(cropped_layer.data.shape[:2]):
+            return None
+        return [ymin, ymax, xmin, xmax]
 
     def _attach_metadata(self, layer, payload: dict) -> None:
         existing = dict(getattr(layer, "metadata", {}) or {})
