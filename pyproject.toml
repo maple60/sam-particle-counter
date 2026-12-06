@@ -16,12 +16,15 @@ classifiers = [
     "Programming Language :: Python :: 3",
 ]
 dependencies = [
-    "joblib>=1.5.3",
-    "matplotlib>=3.10.8",
+    "huggingface-hub",
     "napari[all]>=0.7.0",
     "opencv-python>=4.13.0.92",
-    "openpyxl>=3.1.5",
-    "torch>=2.10.0",
+    # SAM2 is not on PyPI (the "sam2" package there is not Meta's), so it is
+    # taken from GitHub at a fixed commit. This also keeps the package off PyPI.
+    "sam-2 @ https://github.com/facebookresearch/sam2/archive/2b90b9f5ceec907a1c18123530e92e794ad901a4.zip",
+    # One tested torch release on every platform; raise both together.
+    "torch==2.10.*",
+    "torchvision==0.25.*",
 ]
 
 [project.scripts]
@@ -33,6 +36,18 @@ sam-particle-counter = "sam_particle_counter:napari.yaml"
 [dependency-groups]
 dev = ["pytest"]
 
+# On Windows and Linux, torch and torchvision come from PyTorch's CUDA 12.8
+# index, so NVIDIA GPUs work out of the box; without a GPU they run on the
+# CPU. macOS uses the PyPI wheels, which support Apple GPUs (MPS).
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'win32' or sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cu128", marker = "sys_platform == 'win32' or sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
 [tool.setuptools]
 include-package-data = true
 
@@ -43,7 +58,7 @@ where = ["src"]
 sam_particle_counter = ["napari.yaml"]
 
 [tool.pytest.ini_options]
-addopts = ["-p", "no:napari"]
+addopts = ["-p", "no:napari", "-p", "no:anyio"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 filterwarnings = [

@@ -32,16 +32,16 @@ SAM Particle Counter は、[napari](https://napari.org/stable/) ベースのデ�
 
 ### 環境セットアップ
 
-詳細なセットアップ手順は [`README.md`](https://github.com/maple60/sam-particle-counter) を参照してください。
-最低限、次を満たしてください。
+詳細なセットアップ手順は [`README_ja.md`](https://github.com/maple60/sam-particle-counter/blob/main/README_ja.md) を参照してください。
+アプリをダウンロードしたら、OS に合った起動用スクリプトで起動します。
 
-- `uv` で依存関係をインストール済み
-- OS に対応した SAM2 セットアップスクリプトを実行済み
-- 次のコマンドでアプリが起動できる
+| OS | 起動のしかた |
+|---|---|
+| Windows | `setup\run_windows.bat` をダブルクリック |
+| macOS | `setup/run_macos.command` をダブルクリック |
+| Linux | ターミナルで `./setup/run.sh` を実行 |
 
-```{.bash filename="Terminal"}
-uv run main.py
-```
+起動用スクリプトが必要なものをすべて入れ、更新があれば知らせ、SAM Particle Counter のパネルを付けた napari を開きます。初回は SAM2 のチェックポイントを含めて数 GB をダウンロードします。SAM2 を GPU と CPU のどちらで動かすかは、ターミナルの画面に出ます。
 
 ::: {.callout-note}
 ## 入力画像の推奨条件
@@ -367,7 +367,7 @@ Step 1 に戻って、次の画像を読み込んでください。
 
 ### SAM2 自動セグメンテーションが失敗する
 
-- SAM2 セットアップとモデル配置を再確認
+- 起動用スクリプトに `--check` を付けて実行し（例: `setup\run_windows.bat --check`）、GPU とチェックポイントの行を確認
 - ROI を小さくして再試行
 - `points_per_side` を下げて再試行
 
