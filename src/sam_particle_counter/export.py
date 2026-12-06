@@ -510,9 +510,13 @@ def same_image(row: Mapping[str, Any], *, sha256: str, file_path: str, output_na
 
 
 def _folder_belongs_to_other_image(folder: Path, sha256: str) -> bool:
-    """Whether ``folder`` holds the export of a different image."""
+    """Whether ``folder`` holds the export of a different image.
+
+    Only a recorded SHA-256 proves that; an image that did not come from a
+    file (``sha256`` empty) never matches one.
+    """
     metadata_path = folder / METADATA_FILENAME
-    if not sha256 or not metadata_path.is_file():
+    if not metadata_path.is_file():
         return False
     try:
         record = yaml.safe_load(metadata_path.read_text(encoding="utf-8")) or {}
@@ -545,14 +549,21 @@ def choose_output_name(
         for row in rows
         if not same_image(row, sha256=sha256, file_path=file_path, output_name=base)
     }
-    if base.casefold() not in used and not _folder_belongs_to_other_image(
-        Path(output_dir) / base, sha256
-    ):
-        return base
+
+    def available(name: str) -> bool:
+        return name.casefold() not in used and not _folder_belongs_to_other_image(
+            Path(output_dir) / name, sha256
+        )
+
+    candidates = [base]
     if sha256:
-        return f"{base}_{sha256[:8]}"
+        # The full SHA-256 only when another image already took the short form.
+        candidates += [f"{base}_{sha256[:8]}", f"{base}_{sha256}"]
+    for name in candidates:
+        if available(name):
+            return name
     number = 2
-    while f"{base}_{number}".casefold() in used:
+    while not available(f"{base}_{number}"):
         number += 1
     return f"{base}_{number}"
 
@@ -588,7 +599,8 @@ def summary_row(metadata: Mapping[str, Any], output_name: str) -> dict[str, Any]
 def upsert_summary_csv(csv_path: Path, row: Mapping[str, Any]) -> Path:
     """Add ``row`` to the summary CSV, replacing the row of the same export.
 
-    Columns a user added to the CSV are kept. The CSV is written to a
+    Columns a user added to the CSV are kept, and so are their values in
+    the replaced row; the row keeps its place. The CSV is written to a
     temporary file first, so a failure (for example, the CSV is open in
     Excel) leaves the existing CSV as it was.
     """
@@ -596,12 +608,15 @@ def upsert_summary_csv(csv_path: Path, row: Mapping[str, Any]) -> Path:
     existing_columns, existing_rows = read_summary_rows(csv_path)
     columns = list(SUMMARY_COLUMNS)
     columns += [name for name in existing_columns if name not in columns]
-    rows = [
-        existing
-        for existing in existing_rows
-        if (existing.get("output_name") or "").casefold() != str(row["output_name"]).casefold()
-    ]
-    rows.append(dict(row))
+    key = str(row["output_name"]).casefold()
+    rows = list(existing_rows)
+    for index, existing in enumerate(rows):
+        if (existing.get("output_name") or "").casefold() == key:
+            added = {name: value for name, value in existing.items() if name not in SUMMARY_COLUMNS}
+            rows[index] = {**added, **row}
+            break
+    else:
+        rows.append(dict(row))
 
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     handle, temp_name = tempfile.mkstemp(

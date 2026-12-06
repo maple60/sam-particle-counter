@@ -422,6 +422,27 @@ def test_a_different_image_with_the_same_name_gets_its_own_folder(tmp_path, samp
     assert [row["output_name"] for row in summary(out)[1]] == ["sample", f"sample_{sha[:8]}"]
 
 
+def test_a_taken_suffixed_name_is_not_overwritten(tmp_path, sample):
+    first = write_image(tmp_path / "a" / "sample.png", sample["source"])
+    third = write_image(tmp_path / "c" / "sample.png", 255 - sample["source"])
+    third_sha = provenance.file_sha256(third)
+    # Another image happens to be named like the third one's short suffix.
+    second = write_image(tmp_path / "b" / "other.png", sample["source"][::-1].copy())
+    out = tmp_path / "out"
+    export_sample(out, sample, source_path=first)
+    taken = export_sample(out, sample, source_path=second, image_name=f"sample_{third_sha[:8]}")
+    result = export_sample(out, sample, source_path=third)
+
+    assert result.folder == out / f"sample_{third_sha}"
+    record = yaml.safe_load((taken.folder / "metadata.yaml").read_text(encoding="utf-8"))
+    assert record["input"]["sha256"] == provenance.file_sha256(second)
+    assert len(summary(out)[1]) == 3
+
+    # Without a file there is no SHA-256: a folder of a file-based image is not reused.
+    (out / export.SUMMARY_CSV_NAME).unlink()
+    assert export_sample(out, sample).folder == out / "sample_2"
+
+
 def test_summary_csv_keeps_added_columns_and_is_not_broken_by_a_failed_write(
     tmp_path, sample, monkeypatch
 ):
@@ -438,6 +459,15 @@ def test_summary_csv_keeps_added_columns_and_is_not_broken_by_a_failed_write(
     columns, rows = summary(tmp_path)
     assert columns[-1] == "note"
     assert [(r["output_name"], r["note"]) for r in rows] == [("other", "checked"), ("sample", "")]
+
+    # Exporting "other" again keeps its note and its place.
+    sample["final"] = sample["sam2"]
+    export_sample(tmp_path, sample, image_name="other")
+    rows = summary(tmp_path)[1]
+    assert [(r["output_name"], r["note"], r["final_count"]) for r in rows] == [
+        ("other", "checked", "3"),
+        ("sample", "", "2"),
+    ]
 
     before = csv_path.read_bytes()
 
