@@ -1,41 +1,317 @@
 """The dock widget napari opens (Plugins > SAM Particle Counter).
 
-It stacks the controller's magicgui widgets in one scrollable dock. The
-standalone launcher (``sam-particle-counter``) uses the same widget.
+It builds the panel (:mod:`.widgets.controls`), connects its buttons to the
+controller (:mod:`.controller`) and runs SAM2 in a background thread, so
+the window stays responsive and shows how far SAM2 has got. To find what a
+button does, start at :meth:`ParticleCounterWidget._connect`.
+
+SAM2 runs in a new Python thread for each run. Running it from Qt's thread
+pool (superqt's ``create_worker``) crashed the second run on Windows with a
+heap corruption (0xc0000374), even without touching any layer.
+
+The standalone launcher (``sam-particle-counter``) uses the same widget.
 """
 
 from __future__ import annotations
 
-from qtpy.QtWidgets import QScrollArea, QVBoxLayout, QWidget
+import threading
+import time
+import traceback
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
 
-from .controller import RoiController
+from napari.utils.notifications import show_info, show_warning
+from qtpy.QtCore import QObject, QTimer, Signal
+from qtpy.QtWidgets import QFileDialog, QWidget
+
+from . import segmentation
+from .controller import Stage, WorkflowController, image_filter
+from .i18n import set_language, system_language, tr
+from .sam2_model import Sam2Models
+from .widgets.controls import STAGE_SECTIONS, PanelControls
+
+DEFAULT_OUTPUT_DIR = "outputs"
+# How often the elapsed time is redrawn while SAM2 runs (ms).
+TICK_MS = 500
+# The remaining time is guessed once this share of the work is done.
+MIN_FRACTION_FOR_ESTIMATE = 0.05
+
+
+class _Relay(QObject):
+    """Carries calls from the SAM2 thread to the main thread (Qt queues them)."""
+
+    message = Signal(str)
+    progress = Signal(int, int)
+    # The job, and the SegmentationResult or the exception.
+    done = Signal(object, object, object)
+
+
+def _emit(signal: Any, *args: Any) -> None:
+    """Emit from the SAM2 thread; the panel may have been closed meanwhile."""
+    try:
+        signal.emit(*args)
+    except RuntimeError:  # the relay was deleted with the panel
+        pass
+
+
+@dataclass
+class _Sam2Job:
+    image_name: str
+    started: float = field(default_factory=time.monotonic)
+    cancel: threading.Event = field(default_factory=threading.Event)
+    done: int = 0
+    total: int = 0
+    # When the amount of work became known (the model had loaded).
+    steps_started: float | None = None
+    thread: threading.Thread | None = None
+
+
+def format_seconds(seconds: float) -> str:
+    seconds = max(0, int(round(seconds)))
+    return f"{seconds // 60}:{seconds % 60:02d}"
 
 
 class ParticleCounterWidget(QWidget):
-    def __init__(self, napari_viewer, parent: QWidget | None = None):
+    def __init__(self, napari_viewer: Any, parent: QWidget | None = None):
         super().__init__(parent)
+        # Before any text is created.
+        set_language(system_language())
         self.viewer = napari_viewer
-        self.controller = RoiController(napari_viewer, dialog_parent=self)
+        self._relay = _Relay(self)
+        self._relay.message.connect(show_info)
+        self._relay.progress.connect(self._on_progress)
+        self._relay.done.connect(self._on_sam2_done)
+        self._job: _Sam2Job | None = None
+        self._shown_stage: Stage | None = None
+        self._shown_image: str | None = None
+        self._refresh_timer = QTimer(self)
+        self._refresh_timer.setSingleShot(True)
+        self._refresh_timer.setInterval(100)
+        self._refresh_timer.timeout.connect(self.refresh)
+        self._tick_timer = QTimer(self)
+        self._tick_timer.setInterval(TICK_MS)
+        self._tick_timer.timeout.connect(self._show_job)
 
-        sections = QWidget()
-        sections_layout = QVBoxLayout(sections)
-        for magic_widget in (
-            self.controller.crop_to_roi_widget,
-            self.controller.run_sam2_auto_on_active_widget,
-            self.controller.create_prompt_points_layer_widget,
-            self.controller.run_sam2_point_prompt_widget,
-            self.controller.export_segmentation_artifacts_widget,
-            self.controller.clear_current_image_layers_widget,
-            self.controller.reopen_exported_analysis_widget,
-            self.controller.build_ml_dataset_widget,
-        ):
-            sections_layout.addWidget(magic_widget.native)
-        sections_layout.addStretch(1)
+        self.controls = PanelControls()
+        self.setLayout(self.controls.create_layout())
+        self.controls.output_dir_input.setText(str(Path(DEFAULT_OUTPUT_DIR).resolve()))
+        self.controller = WorkflowController(
+            napari_viewer,
+            Sam2Models(notify=self._relay.message.emit),
+            dialog_parent=self,
+            on_change=self.schedule_refresh,
+        )
+        self._connect()
+        self.refresh()
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(sections)
+    def _connect(self) -> None:
+        c = self.controls
+        c.open_image_button.clicked.connect(self.choose_image)
+        c.reopen_button.clicked.connect(self.choose_analysis)
+        c.close_image_button.clicked.connect(self.controller.close_image)
+        c.crop_button.clicked.connect(self.controller.crop_to_roi)
+        c.run_button.clicked.connect(self.run_sam2)
+        c.cancel_button.clicked.connect(self.cancel_sam2)
+        c.browse_button.clicked.connect(self.choose_output_dir)
+        c.export_button.clicked.connect(self.export)
+        c.dataset_button.clicked.connect(self.build_dataset)
+        controller, job = self.controller, lambda: self._job
+        # Python callables, so they still run after Qt has deleted the widget.
+        self.destroyed.connect(lambda *_: _shut_down(controller, job()))
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(scroll)
+    # --- Panel state ------------------------------------------------------------
+
+    def schedule_refresh(self) -> None:
+        """Refresh soon; many layer events arrive together."""
+        try:
+            self._follow_image()
+            self._refresh_timer.start()
+        except RuntimeError:  # the widget has been deleted
+            pass
+
+    def _follow_image(self) -> None:
+        """Clear the reviewed mark as soon as another image is opened (it is not reviewed yet)."""
+        controller = getattr(self, "controller", None)
+        if controller is None:  # still being built; __init__ refreshes at the end
+            return
+        names = controller.names
+        image_name = names.image if names else None
+        if image_name != self._shown_image:
+            self._shown_image = image_name
+            self.controls.reviewed_checkbox.setChecked(False)
+
+    def refresh(self) -> None:
+        c, controller = self.controls, self.controller
+        stage = controller.stage()
+        c.set_stage(stage, busy=self._job is not None)
+        self._follow_image()
+        image = controller.image_layer()
+        names = controller.names
+        c.set_image(image.name if image else None, image.data.shape if image else None)
+        c.roi_hint.setText(tr("roi.hint", layer=names.roi if names else "<image>_ROI"))
+        c.fix_hint.setText(tr("fix.hint", layer=names.labels if names else "labels"))
+        c.set_counts(controller.particle_counts())
+        if stage != self._shown_stage:
+            self._shown_stage = stage
+            c.open_sections(*STAGE_SECTIONS[stage])
+
+    # --- 1. Image -----------------------------------------------------------------
+
+    def _start_dir(self) -> str:
+        output_dir = Path(self.controls.output_dir_input.text())
+        return str(output_dir if output_dir.is_dir() else Path.cwd())
+
+    def choose_image(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, tr("dialog.open_image"), str(Path.cwd()), image_filter()
+        )
+        if path:
+            self.controller.open_image(path)
+
+    def choose_analysis(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, tr("dialog.reopen"), self._start_dir())
+        if folder:
+            self.reopen(folder)
+
+    def reopen(self, folder: str | Path) -> bool:
+        analysis = self.controller.reopen(folder)
+        if analysis is None:
+            return False
+        # Exporting again then updates the same folder.
+        self.controls.output_dir_input.setText(str(analysis.folder.parent))
+        self.controls.reviewed_checkbox.setChecked(analysis.reviewed)
+        return True
+
+    # --- 3. SAM2 ------------------------------------------------------------------
+
+    def run_sam2(self) -> bool:
+        """Start SAM2 on the crop in a background thread."""
+        if self._job is not None:
+            show_info(tr("msg.busy"))
+            return False
+        image_rgb = self.controller.prepare_segmentation()
+        if image_rgb is None:
+            return False
+        job = _Sam2Job(image_name=self.controller.names.image)
+        models, relay = self.controller.sam2_models, self._relay
+        params = self.controls.parameters.value()
+        image_rgb = image_rgb.copy()  # the thread's own pixels, not a view of the layer
+
+        def work() -> None:
+            result = error = None
+            try:
+                result = segmentation.segment(
+                    models,
+                    image_rgb,
+                    params,
+                    progress=lambda done, total: _emit(relay.progress, done, total),
+                    is_cancelled=job.cancel.is_set,
+                )
+            except BaseException as caught:  # noqa: BLE001 - reported in the main thread
+                error = caught
+            _emit(relay.done, job, result, error)
+
+        job.thread = threading.Thread(target=work, name="sam2", daemon=True)
+        self._job = job
+        self._show_job()
+        self._tick_timer.start()
+        self.refresh()
+        job.thread.start()
+        return True
+
+    def cancel_sam2(self) -> None:
+        if self._job is not None:
+            self._job.cancel.set()
+            self._show_job()
+
+    def is_running(self) -> bool:
+        return self._job is not None
+
+    def _on_progress(self, done: int, total: int) -> None:
+        job = self._job
+        if job is None:
+            return
+        if total and not job.total:
+            job.steps_started = time.monotonic()
+        job.done, job.total = done, total
+        self._show_job()
+
+    def _show_job(self) -> None:
+        job = self._job
+        if job is None:
+            return
+        now = time.monotonic()
+        elapsed = format_seconds(now - job.started)
+        if job.cancel.is_set():
+            text = tr("progress.cancelling")
+        elif not job.total:
+            text = tr("progress.loading")
+        elif job.done >= job.total:
+            text = tr("progress.finishing", elapsed=elapsed)
+        else:
+            fraction = job.done / job.total
+            text = tr("progress.running", elapsed=elapsed)
+            if fraction >= MIN_FRACTION_FOR_ESTIMATE and job.steps_started is not None:
+                spent = now - job.steps_started
+                remaining = spent * (1 - fraction) / fraction
+                text = tr(
+                    "progress.remaining", elapsed=elapsed, remaining=format_seconds(remaining)
+                )
+        self.controls.show_progress(job.done, job.total, text)
+        self.controls.cancel_button.setEnabled(not job.cancel.is_set())
+
+    def _on_sam2_done(
+        self,
+        job: _Sam2Job,
+        result: segmentation.SegmentationResult | None,
+        error: BaseException | None,
+    ) -> None:
+        if job is not self._job:
+            return
+        self._job = None
+        self._tick_timer.stop()
+        if isinstance(error, segmentation.Cancelled) or (error is None and job.cancel.is_set()):
+            self.controls.show_progress(None, text=tr("progress.cancelled"))
+        elif error is not None:
+            traceback.print_exception(type(error), error, error.__traceback__)
+            self.controls.show_progress(None, text=tr("progress.failed"))
+            show_warning(tr("msg.sam2_failed", error=error))
+        else:
+            labels = self.controller.apply_segmentation(result, job.image_name)
+            text = ""
+            if labels is not None:
+                text = tr(
+                    "progress.done",
+                    count=result.count,
+                    removed=result.removed_count,
+                    elapsed=format_seconds(result.seconds),
+                )
+            self.controls.show_progress(None, text=text)
+        self.refresh()
+
+    # --- 5. Export ----------------------------------------------------------------
+
+    def choose_output_dir(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, tr("dialog.output_dir"), self._start_dir())
+        if folder:
+            self.controls.output_dir_input.setText(folder)
+
+    def _output_dir(self) -> Path:
+        text = self.controls.output_dir_input.text().strip()
+        return Path(text or DEFAULT_OUTPUT_DIR).expanduser()
+
+    def export(self):
+        return self.controller.export(
+            self._output_dir(), reviewed=self.controls.reviewed_checkbox.isChecked()
+        )
+
+    def build_dataset(self):
+        return self.controller.build_dataset(self._output_dir())
+
+
+def _shut_down(controller: WorkflowController, job: _Sam2Job | None) -> None:
+    """The panel was closed: stop SAM2 and stop listening to the viewer."""
+    if job is not None:
+        job.cancel.set()
+    controller.disconnect()

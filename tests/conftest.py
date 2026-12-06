@@ -10,3 +10,5 @@ os.environ.setdefault(
     "NAPARI_CONFIG",
     os.path.join(tempfile.mkdtemp(prefix="napari-settings-"), "settings.yaml"),
 )
+# The panel follows the computer's language; test it in English everywhere.
+os.environ["SAM_PARTICLE_COUNTER_LANGUAGE"] = "en"
