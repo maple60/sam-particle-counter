@@ -1,36 +1,10 @@
-import napari
+"""Kept so that ``uv run main.py`` keeps working.
 
-from src.services.export_service import ExportService
-from src.services.sam2_service import Sam2Service
-from src.ui.controller import RoiController
+The launcher now lives in the package: ``uv run sam-particle-counter``
+does the same thing.
+"""
 
-
-def main() -> None:
-    viewer = napari.Viewer()
-    roi_controller = RoiController(
-        viewer=viewer,
-        sam2_service=Sam2Service(),
-        export_service=ExportService(),
-    )
-
-    viewer.window.add_dock_widget(roi_controller.crop_to_roi_widget, area="right")
-    viewer.window.add_dock_widget(
-        roi_controller.run_sam2_auto_on_active_widget, area="right"
-    )
-    viewer.window.add_dock_widget(
-        roi_controller.create_prompt_points_layer_widget, area="right"
-    )
-    viewer.window.add_dock_widget(
-        roi_controller.run_sam2_point_prompt_widget, area="right"
-    )
-    viewer.window.add_dock_widget(
-        roi_controller.export_segmentation_artifacts_widget, area="right"
-    )
-    viewer.window.add_dock_widget(
-        roi_controller.clear_current_image_layers_widget, area="right"
-    )
-    napari.run()
-
+from sam_particle_counter.__main__ import main
 
 if __name__ == "__main__":
     main()
