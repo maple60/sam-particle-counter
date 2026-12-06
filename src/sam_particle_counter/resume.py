@@ -46,6 +46,11 @@ class SavedAnalysis:
     final_labels: np.ndarray  # the result as exported, with manual fixes
 
     @property
+    def reviewed(self) -> bool:
+        """Whether the user marked the result as checked when exporting it."""
+        return bool(self.record.get("reviewed", False))
+
+    @property
     def sam2_run(self) -> dict[str, Any]:
         """What the SAM2 run recorded, in the form the layers keep it."""
         sam2 = self.record.get("sam2") or {}

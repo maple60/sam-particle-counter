@@ -282,9 +282,11 @@ def test_metadata_counts_and_record():
     }
     assert metadata["hand_edits"] == {"changed_pixels": 1, "changed_fraction": 0.04}
     assert metadata["software"]["sam-particle-counter"] == __version__
+    assert metadata["reviewed"] is False
     assert list(metadata) == [
         "metadata_version",
         "exported_at",
+        "reviewed",
         "input",
         "roi",
         "cropped",
@@ -324,7 +326,7 @@ def sample():
     return {"source": source, "bbox": [5, 25, 10, 40], "sam2": sam2, "final": final}
 
 
-def export_sample(output_dir, sample, source_path=None, image_name="sample"):
+def export_sample(output_dir, sample, source_path=None, image_name="sample", reviewed=False):
     ymin, ymax, xmin, xmax = sample["bbox"]
     return export.write_export(
         output_dir,
@@ -340,6 +342,7 @@ def export_sample(output_dir, sample, source_path=None, image_name="sample"):
         roi_bbox_yx=sample["bbox"],
         sam2_model={"model": "m", "checkpoint": "c.pt", "config": "cfg.yaml"},
         sam2_run={"sam2_params": {"points_per_side": 56}, "dedup_removed_count": 1},
+        reviewed=reviewed,
     )
 
 
@@ -437,6 +440,9 @@ def test_a_taken_suffixed_name_is_not_overwritten(tmp_path, sample):
     record = yaml.safe_load((taken.folder / "metadata.yaml").read_text(encoding="utf-8"))
     assert record["input"]["sha256"] == provenance.file_sha256(second)
     assert len(summary(out)[1]) == 3
+
+    # The dataset folder name is never used for an image.
+    assert export_sample(out, sample, image_name="ML_dataset").folder == out / "ML_dataset_2"
 
     # Without a file there is no SHA-256: a folder of a file-based image is not reused.
     (out / export.SUMMARY_CSV_NAME).unlink()

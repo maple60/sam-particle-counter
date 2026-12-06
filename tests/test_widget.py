@@ -313,6 +313,31 @@ def test_reopened_analysis_can_be_edited_and_exported_again(from_file):
     assert row["final_count"] == "1"
 
 
+def test_reviewed_mark_is_kept_and_feeds_the_ml_dataset(from_file):
+    import json
+
+    export_widget = from_file.controller.export_segmentation_artifacts_widget
+    assert export_widget.reviewed.value is False
+    from_file.controller.build_ml_dataset_widget(exports_dir=from_file.out)
+    assert "No usable reviewed exports" in from_file.warnings[-1]
+
+    export_widget(output_dir=from_file.out, reviewed=True)
+    metadata = yaml.safe_load((from_file.export_dir / "metadata.yaml").read_text(encoding="utf-8"))
+    assert metadata["reviewed"] is True
+    with (from_file.out / "particle_counts.csv").open(encoding="utf-8-sig") as f:
+        (row,) = list(csv.DictReader(f))
+    assert row["reviewed"] == "True"
+
+    export_widget.reviewed.value = False
+    assert from_file.controller.reopen_export(from_file.export_dir)
+    assert export_widget.reviewed.value is True
+
+    from_file.controller.build_ml_dataset_widget(exports_dir=from_file.out)
+    coco = json.loads((from_file.out / "ml_dataset" / "annotations.json").read_text(encoding="utf-8"))
+    assert [image["file_name"] for image in coco["images"]] == ["sample.png"]
+    assert [a["label_id"] for a in coco["annotations"]] == [1, 3]  # label 2 was erased by hand
+
+
 def test_reopening_asks_for_a_moved_image_and_checks_it(from_file, monkeypatch, tmp_path):
     moved = tmp_path / "moved.png"
     from_file.image.rename(moved)

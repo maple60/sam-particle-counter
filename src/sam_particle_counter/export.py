@@ -66,6 +66,9 @@ METADATA_VERSION = 1
 # Written by versions before 0.2 (timestamped folders, no source image path).
 LEGACY_METADATA_FILENAME = "run_metadata.json"
 SUMMARY_CSV_NAME = "particle_counts.csv"
+# Folder that "Build ML dataset" writes into (dataset.py); no image export may use it.
+DATASET_DIR_NAME = "ml_dataset"
+RESERVED_NAMES = {DATASET_DIR_NAME}
 EXPORT_FILES = (
     "cropped_image.png",
     "source_with_roi.png",
@@ -94,6 +97,7 @@ SUMMARY_COLUMNS = [
     "file_path",
     "file_sha256",
     "exported_at",
+    "reviewed",
     "final_count",
     "sam2_count",
     "sam2_raw_count",
@@ -428,12 +432,18 @@ def build_metadata(
     sam2_layer_name: str,
     final_layer_name: str,
     exported_at: datetime,
+    reviewed: bool = False,
 ) -> dict[str, Any]:
-    """Contents of metadata.yaml (see the module docstring)."""
+    """Contents of metadata.yaml (see the module docstring).
+
+    ``reviewed`` marks a result the user has checked; only those go into
+    the machine-learning dataset (dataset.py).
+    """
     changed = int(np.count_nonzero(np.asarray(sam2_labels) != np.asarray(final_labels)))
     return {
         "metadata_version": METADATA_VERSION,
         "exported_at": exported_at.isoformat(timespec="seconds"),
+        "reviewed": bool(reviewed),
         "input": {
             "image_name": image_name,
             # None when the image was not opened from a file.
@@ -549,6 +559,7 @@ def choose_output_name(
         for row in rows
         if not same_image(row, sha256=sha256, file_path=file_path, output_name=base)
     }
+    used |= {name.casefold() for name in RESERVED_NAMES}
 
     def available(name: str) -> bool:
         return name.casefold() not in used and not _folder_belongs_to_other_image(
@@ -581,6 +592,7 @@ def summary_row(metadata: Mapping[str, Any], output_name: str) -> dict[str, Any]
         "file_path": source["path"] or "",
         "file_sha256": source["sha256"] or "",
         "exported_at": metadata["exported_at"],
+        "reviewed": bool(metadata.get("reviewed", False)),
         "final_count": counts["final_count"],
         "sam2_count": counts["sam2_after_dedup_count"],
         "sam2_raw_count": counts["sam2_raw_count_before_dedup"],
@@ -668,6 +680,7 @@ def write_export(
     roi_bbox_yx: list[int] | None,
     sam2_model: Mapping[str, Any],
     sam2_run: Mapping[str, Any],
+    reviewed: bool = False,
 ) -> ExportResult:
     """Write one image's export folder and its row of the summary CSV.
 
@@ -720,6 +733,7 @@ def write_export(
         sam2_layer_name=sam2_layer_name,
         final_layer_name=final_layer_name,
         exported_at=datetime.now().astimezone(),
+        reviewed=reviewed,
     )
     (folder / METADATA_FILENAME).write_text(
         yaml.safe_dump(metadata, sort_keys=False, allow_unicode=True), encoding="utf-8"
