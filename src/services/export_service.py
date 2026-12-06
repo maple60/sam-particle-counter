@@ -1,15 +1,19 @@
+from __future__ import annotations
+
 import csv
 import platform
 import random
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable, Iterator, Sequence
 
 import cv2
 import numpy as np
 import glasbey
-from napari.layers import Image, Labels
+
+if TYPE_CHECKING:
+    from napari.layers import Image, Labels
 
 
 class ExportService:
@@ -42,16 +46,19 @@ class ExportService:
     def _build_overlay_with_ids(
         self, image_rgb: np.ndarray, labels: np.ndarray
     ) -> np.ndarray:
-        overlay = image_rgb.copy()
         blended = image_rgb.copy()
-        unique_labels = [int(v) for v in np.unique(labels) if int(v) > 0]
-
-        for label_id in unique_labels:
-            mask = labels == label_id
-            if not np.any(mask):
-                continue
-            color = self._label_colormap(label_id)
-            blended[mask] = color
+        labels = np.asarray(labels)
+        foreground = labels > 0
+        if np.any(foreground):
+            # Color all labels at once through a per-ID lookup table.
+            unique_labels, inverse = np.unique(
+                labels[foreground], return_inverse=True
+            )
+            colors = np.asarray(
+                [self._label_colormap(int(v)) for v in unique_labels],
+                dtype=blended.dtype,
+            )
+            blended[foreground] = colors[inverse.ravel()]
 
         overlay = cv2.addWeighted(blended, 0.45, image_rgb, 0.55, 0.0)
 
@@ -100,21 +107,96 @@ class ExportService:
         )
         return canvas
 
-    def _compute_blob_metrics(self, labels: np.ndarray) -> list[dict[str, Any]]:
+    def _compute_axis_metrics(
+        self, xs: np.ndarray, ys: np.ndarray
+    ) -> tuple[float, float, float]:
+        if xs.size < 2:
+            return float("nan"), float("nan"), float("nan")
+
+        coords = np.column_stack((xs.astype(np.float64), ys.astype(np.float64)))
+        centered = coords - coords.mean(axis=0)
+        covariance = (centered.T @ centered) / coords.shape[0]
+        eigenvalues, eigenvectors = np.linalg.eigh(covariance)
+        order = np.argsort(eigenvalues)[::-1]
+        eigenvalues = np.maximum(eigenvalues[order], 0.0)
+        eigenvectors = eigenvectors[:, order]
+
+        major_axis_length = float(4.0 * np.sqrt(eigenvalues[0]))
+        minor_axis_length = float(4.0 * np.sqrt(eigenvalues[1]))
+        if major_axis_length == 0.0:
+            return major_axis_length, minor_axis_length, float("nan")
+
+        major_vector = eigenvectors[:, 0]
+        orientation = float(np.degrees(np.arctan2(major_vector[1], major_vector[0])))
+        orientation = orientation % 180.0
+        return major_axis_length, minor_axis_length, orientation
+
+    def _compute_convex_area_px(
+        self, local_mask: np.ndarray, contours: Sequence[np.ndarray], area: int
+    ) -> int:
+        """Pixel count of the filled convex hull of one blob.
+
+        The hull of the outer contour points equals the hull of all blob pixels,
+        and it is rasterized on the blob's local mask, so the cost scales with
+        the blob size instead of the whole image.
+        """
+        if not contours:
+            return area
+
+        points = np.concatenate([c.reshape(-1, 2) for c in contours])
+        if len(points) < 3:
+            return area
+
+        hull = cv2.convexHull(points.astype(np.int32).reshape(-1, 1, 2))
+        if hull is None or len(hull) < 3:
+            return area
+
+        convex_mask = np.zeros_like(local_mask, dtype=np.uint8)
+        cv2.fillConvexPoly(convex_mask, hull, 1)
+        convex_area = int(convex_mask.sum())
+        return max(convex_area, area)
+
+    def _iter_label_pixels(
+        self, labels: np.ndarray
+    ) -> Iterator[tuple[int, np.ndarray, np.ndarray]]:
+        """Yield (label_id, ys, xs) for each positive label in ascending ID order.
+
+        All foreground pixels are grouped by label in one pass, instead of
+        comparing the whole image with every label ID.
+        """
+        labels = np.asarray(labels)
+        ys, xs = np.nonzero(labels > 0)
+        if ys.size == 0:
+            return
+        ids = labels[ys, xs]
+        order = np.argsort(ids, kind="stable")
+        ids, ys, xs = ids[order], ys[order], xs[order]
+        starts = np.flatnonzero(np.r_[True, ids[1:] != ids[:-1]])
+        ends = np.r_[starts[1:], ids.size]
+        for start, end in zip(starts, ends):
+            yield int(ids[start]), ys[start:end], xs[start:end]
+
+    def _compute_blob_metrics(
+        self, labels: np.ndarray, roi_bbox_yx: list[int] | None = None
+    ) -> list[dict[str, Any]]:
         blobs: list[dict[str, Any]] = []
-        unique_labels = [int(v) for v in np.unique(labels) if int(v) > 0]
-        for label_id in unique_labels:
-            mask = (labels == label_id).astype(np.uint8)
-            area = int(mask.sum())
-            if area == 0:
-                continue
-            ys, xs = np.where(mask > 0)
+        label_height, label_width = labels.shape[:2]
+        global_x_offset = int(roi_bbox_yx[2]) if roi_bbox_yx is not None else 0
+        global_y_offset = int(roi_bbox_yx[0]) if roi_bbox_yx is not None else 0
+        for label_id, ys, xs in self._iter_label_pixels(labels):
+            area = int(ys.size)
             y_min = int(ys.min())
             y_max = int(ys.max())
             x_min = int(xs.min())
             x_max = int(xs.max())
+            bbox_width = x_max - x_min + 1
+            bbox_height = y_max - y_min + 1
+            # Draw the blob in its own bounding box with a 1 px empty border,
+            # so contours are traced the same way as on the full image.
+            local_mask = np.zeros((bbox_height + 2, bbox_width + 2), dtype=np.uint8)
+            local_mask[ys - y_min + 1, xs - x_min + 1] = 1
             contours, _ = cv2.findContours(
-                mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+                local_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
             )
             perimeter = float(sum(cv2.arcLength(cnt, True) for cnt in contours))
             circularity = (
@@ -122,13 +204,29 @@ class ExportService:
                 if perimeter > 0.0
                 else float("nan")
             )
-            moments = cv2.moments(mask)
-            if moments["m00"] == 0:
-                cx = float(xs.mean())
-                cy = float(ys.mean())
-            else:
-                cx = float(moments["m10"] / moments["m00"])
-                cy = float(moments["m01"] / moments["m00"])
+            cx = float(xs.mean())
+            cy = float(ys.mean())
+            bbox_area = bbox_width * bbox_height
+            major_axis_length, minor_axis_length, orientation = (
+                self._compute_axis_metrics(xs, ys)
+            )
+            aspect_ratio = (
+                float(major_axis_length / minor_axis_length)
+                if minor_axis_length > 0.0
+                else float("nan")
+            )
+            equivalent_diameter = float(np.sqrt((4.0 * area) / np.pi))
+            convex_area = self._compute_convex_area_px(local_mask, contours, area)
+            solidity = (
+                float(area / convex_area) if convex_area > 0 else float("nan")
+            )
+            extent = float(area / bbox_area) if bbox_area > 0 else float("nan")
+            touches_border = (
+                x_min == 0
+                or y_min == 0
+                or x_max == label_width - 1
+                or y_max == label_height - 1
+            )
 
             blobs.append(
                 {
@@ -140,16 +238,31 @@ class ExportService:
                     "bbox_y_min": y_min,
                     "bbox_x_max": x_max,
                     "bbox_y_max": y_max,
-                    "bbox_width": x_max - x_min + 1,
-                    "bbox_height": y_max - y_min + 1,
+                    "bbox_width": bbox_width,
+                    "bbox_height": bbox_height,
                     "perimeter_px": perimeter,
                     "circularity": circularity,
+                    "major_axis_length_px": major_axis_length,
+                    "minor_axis_length_px": minor_axis_length,
+                    "orientation_deg": orientation,
+                    "aspect_ratio": aspect_ratio,
+                    "equivalent_diameter_px": equivalent_diameter,
+                    "convex_area_px": convex_area,
+                    "solidity": solidity,
+                    "extent": extent,
+                    "touches_border": touches_border,
+                    "centroid_global_x": cx + global_x_offset,
+                    "centroid_global_y": cy + global_y_offset,
+                    "bbox_global_x_min": x_min + global_x_offset,
+                    "bbox_global_y_min": y_min + global_y_offset,
                 }
             )
         return blobs
 
-    def _write_blob_csv(self, path: Path, labels: np.ndarray) -> None:
-        rows = self._compute_blob_metrics(labels)
+    def _write_blob_csv(
+        self, path: Path, labels: np.ndarray, roi_bbox_yx: list[int] | None = None
+    ) -> None:
+        rows = self._compute_blob_metrics(labels, roi_bbox_yx=roi_bbox_yx)
         fieldnames = [
             "id",
             "area_px",
@@ -163,12 +276,35 @@ class ExportService:
             "bbox_height",
             "perimeter_px",
             "circularity",
+            "major_axis_length_px",
+            "minor_axis_length_px",
+            "orientation_deg",
+            "aspect_ratio",
+            "equivalent_diameter_px",
+            "convex_area_px",
+            "solidity",
+            "extent",
+            "touches_border",
+            "centroid_global_x",
+            "centroid_global_y",
+            "bbox_global_x_min",
+            "bbox_global_y_min",
         ]
         with path.open("w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writeheader()
             for row in rows:
                 writer.writerow(row)
+
+    def _write_label_artifacts(self, path_stem: Path, labels: np.ndarray) -> None:
+        labels = np.asarray(labels, dtype=np.int32)
+        np.save(path_stem.with_suffix(".npy"), labels)
+        tiff_path = path_stem.with_suffix(".tif")
+        # Deflate instead of OpenCV's default LZW: tifffile (used by napari and
+        # most Python tools) reads Deflate without the optional imagecodecs.
+        tiff_params = [cv2.IMWRITE_TIFF_COMPRESSION, 8]  # 8 = Adobe Deflate
+        if not cv2.imwrite(str(tiff_path), labels, tiff_params):
+            raise OSError(f"Failed to write label TIFF: {tiff_path}")
 
     def _count_positive_labels(self, labels: np.ndarray) -> int:
         unique_labels = np.unique(np.asarray(labels, dtype=np.int32))

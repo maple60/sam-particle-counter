@@ -17,7 +17,7 @@ SAM Particle Counter は、[napari](https://napari.org/stable/) ベースのデ�
 - 矩形 ROI（region of interest; 関心領域）の作成
 - [SAM2](https://ai.meta.com/research/sam2/) を用いた自動セグメンテーション
 - ポイントプロンプトやラベル編集による補正
-- オーバーレイ画像、CSV、実行メタデータの出力
+- オーバーレイ画像、ラベル画像、CSV、実行メタデータの出力
 
 典型的な流れは次のとおりです。
 
@@ -254,14 +254,88 @@ show selected にチェックを入れると、選択したラベル ID のマ�
 - - `final_overlay.png`
   - 最終的に採用したラベルのオーバーレイ画像
 
+- - `sam2_labels.tif`, `sam2_labels.npy`
+  - SAM2 の自動セグメンテーション結果のラベル画像
+
+- - `final_labels.tif`, `final_labels.npy`
+  - 最終的に採用したラベルのラベル画像
+
 - - `sam2_blobs.csv`
-  - SAM2 の自動セグメンテーション結果に基づく粒マスクのデータ
+  - SAM2 の自動セグメンテーション結果から求めた粒ごとの計測値
 
 - - `final_blobs.csv`
-  - 最終的に採用したラベルに基づく粒マスクのデータ
+  - 最終的に採用したラベルから求めた粒ごとの計測値
 
 - - `run_metadata.json`
   - 実行時のパラメータ、件数、環境情報などをまとめた JSON ファイル
+:::
+
+#### ラベル画像
+
+ラベル画像は `cropped_image.png` と同じ大きさで、各画素に粒の ID が 32 ビット整数で入っています。
+0 が背景、1 以上が粒です。
+ID は、`sam2_labels` なら `sam2_blobs.csv`、`final_labels` なら `final_blobs.csv` の `id` 列と対応しています。
+`.tif` は Deflate で圧縮してあり、`tifffile`（napari もこれで読み込みます）や OpenCV で読めます。
+`.npy` は同じ配列を NumPy の形式で保存したもので、`numpy.load` で読めます。
+`cropped_image.png` と組み合わせれば、粒ごとのマスクとして、セグメンテーションモデルの学習データなどに使えます。
+
+#### CSV の列
+
+`sam2_blobs.csv` と `final_blobs.csv` は、1 行が 1 粒です。
+列名に `global` が付いていない列の座標は、クロップした画像の画素座標です（x は右向き、y は下向き）。
+
+::: {.list-table}
+
+- - 列名
+  - 説明
+
+- - `id`
+  - 粒の ID。ラベル画像の値と同じ
+
+- - `area_px`
+  - 面積（画素数）
+
+- - `centroid_x`, `centroid_y`
+  - 重心
+
+- - `bbox_x_min`, `bbox_y_min`, `bbox_x_max`, `bbox_y_max`
+  - 外接矩形（max の画素も粒に含まれる）
+
+- - `bbox_width`, `bbox_height`
+  - 外接矩形の幅と高さ
+
+- - `perimeter_px`
+  - 外側の輪郭の長さ
+
+- - `circularity`
+  - 円形度。4π × 面積 / 周囲長²（真円で 1）
+
+- - `major_axis_length_px`, `minor_axis_length_px`
+  - 粒と同じ 2 次モーメントをもつ楕円の長軸と短軸の長さ
+
+- - `orientation_deg`
+  - x 軸から測った長軸の角度（0–180°）。y が下向きなので、画面上では時計回りに増える
+
+- - `aspect_ratio`
+  - 長軸の長さ / 短軸の長さ
+
+- - `equivalent_diameter_px`
+  - 面積が同じ円の直径
+
+- - `convex_area_px`
+  - 凸包の内側の画素数
+
+- - `solidity`
+  - 面積 / 凸包の面積。輪郭にくぼみがある粒ほど小さい
+
+- - `extent`
+  - 面積 / 外接矩形の面積
+
+- - `touches_border`
+  - クロップした画像の端に接している粒は `True`。ROI で切れている可能性がある
+
+- - `centroid_global_x`, `centroid_global_y`, `bbox_global_x_min`, `bbox_global_y_min`
+  - 元画像の画素座標で表した重心と外接矩形の左上（クロップの位置を足した値）
 :::
 
 ### Step 6. レイヤの消去
