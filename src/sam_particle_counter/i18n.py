@@ -130,6 +130,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "ja": "2 つのマスクがこれ以上重なっていれば、重複とみなします。",
     },
     # --- 4. Fix ------------------------------------------------------------
+    "fix.locked": {
+        "en": "Editing is paused while SAM2 runs. Its result will replace these labels; "
+        "if you cancel, they stay as they are.",
+        "ja": "SAM2 の実行中は編集できません。結果が出るとラベルは置き換わり、"
+        "中止すると今のまま残ります。",
+    },
     "fix.hint": {
         "en": "Edit the {layer} layer with napari's tools in the layer controls (top left): "
         "paint, erase and fill. Give a new particle a label number that is not used yet.",

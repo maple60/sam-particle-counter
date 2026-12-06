@@ -418,6 +418,15 @@ class WorkflowController:
             return None
         return image_rgb
 
+    def lock_labels(self, locked: bool) -> None:
+        """Stop hand edits while SAM2 runs (its result replaces the labels), or allow them again.
+
+        napari leaves the paint tools and switches to pan/zoom while a layer is locked.
+        """
+        labels = self.labels_layer()
+        if labels is not None:
+            labels.editable = not locked
+
     def apply_segmentation(
         self, result: segmentation.SegmentationResult, image_name: str
     ) -> Labels | None:

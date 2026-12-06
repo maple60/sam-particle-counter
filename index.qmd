@@ -120,6 +120,7 @@ With the default parameters, SAM2 took about 1 minute on the 1360 × 1221 pixel 
 
 Running SAM2 again replaces the labels.
 If you have fixed them by hand, you are asked first.
+While it runs, the labels cannot be edited, so no fix is lost; if you cancel, they stay as they were.
 
 #### SAM2 parameters
 

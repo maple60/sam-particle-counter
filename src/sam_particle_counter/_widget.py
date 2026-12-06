@@ -47,10 +47,10 @@ class _Relay(QObject):
     done = Signal(object, object, object)
 
 
-def _emit(signal: Any, *args: Any) -> None:
+def _emit(relay: _Relay, signal: str, *args: Any) -> None:
     """Emit from the SAM2 thread; the panel may have been closed meanwhile."""
     try:
-        signal.emit(*args)
+        getattr(relay, signal).emit(*args)
     except RuntimeError:  # the relay was deleted with the panel
         pass
 
@@ -143,14 +143,17 @@ class ParticleCounterWidget(QWidget):
 
     def refresh(self) -> None:
         c, controller = self.controls, self.controller
-        stage = controller.stage()
-        c.set_stage(stage, busy=self._job is not None)
+        stage, busy = controller.stage(), self._job is not None
+        c.set_stage(stage, busy=busy)
         self._follow_image()
         image = controller.image_layer()
         names = controller.names
         c.set_image(image.name if image else None, image.data.shape if image else None)
         c.roi_hint.setText(tr("roi.hint", layer=names.roi if names else "<image>_ROI"))
-        c.fix_hint.setText(tr("fix.hint", layer=names.labels if names else "labels"))
+        if busy and controller.labels_layer() is not None:
+            c.fix_hint.setText(tr("fix.locked"))
+        else:
+            c.fix_hint.setText(tr("fix.hint", layer=names.labels if names else "labels"))
         c.set_counts(controller.particle_counts())
         if stage != self._shown_stage:
             self._shown_stage = stage
@@ -205,15 +208,17 @@ class ParticleCounterWidget(QWidget):
                     models,
                     image_rgb,
                     params,
-                    progress=lambda done, total: _emit(relay.progress, done, total),
+                    progress=lambda done, total: _emit(relay, "progress", done, total),
                     is_cancelled=job.cancel.is_set,
                 )
             except BaseException as caught:  # noqa: BLE001 - reported in the main thread
                 error = caught
-            _emit(relay.done, job, result, error)
+            _emit(relay, "done", job, result, error)
 
         job.thread = threading.Thread(target=work, name="sam2", daemon=True)
         self._job = job
+        # Edits made now would be lost when the result replaces the labels.
+        self.controller.lock_labels(True)
         self._show_job()
         self._tick_timer.start()
         self.refresh()
@@ -288,6 +293,8 @@ class ParticleCounterWidget(QWidget):
                     elapsed=format_seconds(result.seconds),
                 )
             self.controls.show_progress(None, text=text)
+        # The old labels if SAM2 was cancelled, failed or its result was not used.
+        self.controller.lock_labels(False)
         self.refresh()
 
     # --- 5. Export ----------------------------------------------------------------
@@ -314,4 +321,8 @@ def _shut_down(controller: WorkflowController, job: _Sam2Job | None) -> None:
     """The panel was closed: stop SAM2 and stop listening to the viewer."""
     if job is not None:
         job.cancel.set()
+        try:
+            controller.lock_labels(False)
+        except RuntimeError:  # the viewer is closing too
+            pass
     controller.disconnect()

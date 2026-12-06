@@ -118,7 +118,10 @@ def flow(napari_app, monkeypatch, tmp_path):
     try:
         yield flow
     finally:
-        flow.widget.close()
+        try:
+            flow.widget.close()
+        except RuntimeError:  # the test deleted the panel
+            pass
         napari_app.processEvents()
 
 
@@ -341,6 +344,52 @@ def test_sam2_errors_are_shown(flow, monkeypatch):
     assert flow.controls.run_button.isEnabled()
 
 
+@pytest.mark.parametrize("cancel", [False, True])
+def test_labels_cannot_be_edited_while_sam2_runs_again(flow, monkeypatch, cancel):
+    cropped = crop(flow)
+    run_auto(flow, monkeypatch, cropped)
+    labels = labels_of(flow)
+    labels.mode = "paint"
+    generator = use_generator(flow, monkeypatch, GatedGenerator(cropped.data.shape[:2]))
+
+    flow.widget.run_sam2()
+    wait_until(flow.app, lambda: flow.widget._job.total == 5)
+    # A brush stroke now would be lost when the new result replaces the labels.
+    assert not labels.editable and labels.mode == "pan_zoom"
+    assert flow.controls.fix_hint.text().startswith("Editing is paused while SAM2 runs.")
+    if cancel:
+        flow.controls.cancel_button.click()
+    generator.gate.set()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+
+    if cancel:
+        assert labels_of(flow) is labels
+    else:
+        assert labels_of(flow) is not labels
+    assert labels_of(flow).editable
+    assert flow.controls.fix_hint.text().startswith("Edit the sample_cropped_sam2_auto_labels")
+
+
+def test_closing_the_panel_while_sam2_runs_unlocks_the_labels(flow, monkeypatch):
+    cropped = crop(flow)
+    run_auto(flow, monkeypatch, cropped)
+    generator = use_generator(flow, monkeypatch, GatedGenerator(cropped.data.shape[:2]))
+    flow.widget.run_sam2()
+    wait_until(flow.app, lambda: flow.widget._job.total == 5)
+    assert not labels_of(flow).editable
+    job = flow.widget._job
+
+    from qtpy.QtCore import QCoreApplication, QEvent
+
+    flow.widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert job.cancel.is_set()
+    assert labels_of(flow).editable
+    generator.gate.set()
+    job.thread.join(10)
+    assert not job.thread.is_alive()
+
+
 def test_a_result_for_a_closed_image_is_not_used(flow, monkeypatch):
     cropped = crop(flow)
     generator = use_generator(flow, monkeypatch, GatedGenerator(cropped.data.shape[:2]))
@@ -520,7 +569,10 @@ def from_file(napari_app, monkeypatch, tmp_path):
     try:
         yield flow
     finally:
-        flow.widget.close()
+        try:
+            flow.widget.close()
+        except RuntimeError:  # the test deleted the panel
+            pass
         napari_app.processEvents()
 
 
