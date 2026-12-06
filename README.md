@@ -105,9 +105,11 @@ This is the typical operation flow for particle counting in [napari](https://nap
 6. **Reopen later if needed**  
    Choose an export folder and execute **`Reopen exported analysis`** to continue editing it; exporting again updates the same folder.
 
+Exports marked **reviewed** can also be gathered into a dataset for training detection or segmentation models (COCO format plus label images) with **`Build ML dataset`**; see the [manual](https://maple60.github.io/sam-particle-counter/#make-a-machine-learning-dataset).
+
 ## Development
 
-The code is in `src/sam_particle_counter/`. The image and mask processing (`masks.py`, `export.py`, `roi.py`), the analysis record and reopening (`provenance.py`, `resume.py`), the SAM2 loading (`sam2_model.py`) and the GPU check (`environment.py`) do not import napari; the napari widgets are in `controller.py` and `_widget.py`.
+The code is in `src/sam_particle_counter/`. The image and mask processing (`masks.py`, `export.py`, `roi.py`), the analysis record and reopening (`provenance.py`, `resume.py`), the ML dataset (`dataset.py`), the SAM2 loading (`sam2_model.py`) and the GPU check (`environment.py`) do not import napari; the napari widgets are in `controller.py` and `_widget.py`.
 
 Without the launcher, `uv run sam-particle-counter` starts the app. Run the tests with:
 
