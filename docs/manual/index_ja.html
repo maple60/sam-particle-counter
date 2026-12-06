@@ -735,8 +735,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 ├─ annotations.json      COCO 形式。カテゴリは "particle" の 1 つ
 ├─ images/example_01.png クロップした画像
 └─ masks/example_01.tif  ラベル画像（0 が背景、1 以上が 1 粒ずつ）</code></pre>
-<p>使うのはクロップした画像だけです。ROI の外は確かめていないためです。 <code>annotations.json</code> は COCO 形式で、Detectron2、MMDetection、torchvision など多くのライブラリで読めます。Ultralytics を使えば YOLO 形式にも変換できます。 粒ごとに、輪郭のポリゴン、外接矩形、面積が入っています。<code>label_id</code> は、マスクと <code>final_blobs.csv</code> での粒の ID です。 <code>masks/</code> には粒の形が画素単位でそのまま残っているので、Cellpose や StarDist のようにラベル画像で学習するツールに使えます。 学習用と検証用には分けていません。分け方は、学習させるときに決めてください。</p>
-<p>もう一度作ると、データセットは作り直されます。確認済みの印を外した画像は、データセットから消えます。<code>ml_dataset</code> に自分で置いたファイルは残ります。 1 つの粒が画像の半分より広い場合は、背景を消したかを確かめる警告が出ます。SAM2 は背景の紙を 1 つのマスクとして返すことが多く、そのまま学習させると、背景を粒として覚えてしまいます。</p>
+<p>使うのはクロップした画像だけです。ROI の外は確かめていないためです。 <code>annotations.json</code> は COCO 形式で、Detectron2、MMDetection、torchvision など多くのライブラリで読めます。Ultralytics を使えば YOLO 形式にも変換できます。 粒ごとに、輪郭のポリゴン、外接矩形、面積が入っています。ポリゴンは画素の縁に沿っているので、塗りつぶすと粒の画素がそのまま戻ります。<code>label_id</code> は、マスクと <code>final_blobs.csv</code> での粒の ID です。 <code>masks/</code> には粒の形が画素単位でそのまま残っているので、Cellpose や StarDist のようにラベル画像で学習するツールに使えます。 学習用と検証用には分けていません。分け方は、学習させるときに決めてください。</p>
+<p>もう一度作ると、データセットは作り直されます。確認済みの印を外した画像は、データセットから消えます。<code>ml_dataset</code> に自分で置いたファイルは、<code>images</code> と <code>masks</code> の中のものも残ります。 1 つの粒が画像の半分より広い場合は、背景を消したかを確かめる警告が出ます。SAM2 は背景の紙を 1 つのマスクとして返すことが多く、そのまま学習させると、背景を粒として覚えてしまいます。</p>
 </section>
 <section id="qa-チェックリスト" class="level2">
 <h2 class="anchored" data-anchor-id="qa-チェックリスト">QA チェックリスト</h2>
@@ -1724,11 +1724,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-397"><a href="#cb3-397" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-398"><a href="#cb3-398" aria-hidden="true" tabindex="-1"></a>使うのはクロップした画像だけです。ROI の外は確かめていないためです。</span>
 <span id="cb3-399"><a href="#cb3-399" aria-hidden="true" tabindex="-1"></a><span class="in">`annotations.json`</span> は COCO 形式で、Detectron2、MMDetection、torchvision など多くのライブラリで読めます。Ultralytics を使えば YOLO 形式にも変換できます。</span>
-<span id="cb3-400"><a href="#cb3-400" aria-hidden="true" tabindex="-1"></a>粒ごとに、輪郭のポリゴン、外接矩形、面積が入っています。<span class="in">`label_id`</span> は、マスクと <span class="in">`final_blobs.csv`</span> での粒の ID です。</span>
+<span id="cb3-400"><a href="#cb3-400" aria-hidden="true" tabindex="-1"></a>粒ごとに、輪郭のポリゴン、外接矩形、面積が入っています。ポリゴンは画素の縁に沿っているので、塗りつぶすと粒の画素がそのまま戻ります。<span class="in">`label_id`</span> は、マスクと <span class="in">`final_blobs.csv`</span> での粒の ID です。</span>
 <span id="cb3-401"><a href="#cb3-401" aria-hidden="true" tabindex="-1"></a><span class="in">`masks/`</span> には粒の形が画素単位でそのまま残っているので、Cellpose や StarDist のようにラベル画像で学習するツールに使えます。</span>
 <span id="cb3-402"><a href="#cb3-402" aria-hidden="true" tabindex="-1"></a>学習用と検証用には分けていません。分け方は、学習させるときに決めてください。</span>
 <span id="cb3-403"><a href="#cb3-403" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-404"><a href="#cb3-404" aria-hidden="true" tabindex="-1"></a>もう一度作ると、データセットは作り直されます。確認済みの印を外した画像は、データセットから消えます。<span class="in">`ml_dataset`</span> に自分で置いたファイルは残ります。</span>
+<span id="cb3-404"><a href="#cb3-404" aria-hidden="true" tabindex="-1"></a>もう一度作ると、データセットは作り直されます。確認済みの印を外した画像は、データセットから消えます。<span class="in">`ml_dataset`</span> に自分で置いたファイルは、<span class="in">`images`</span> と <span class="in">`masks`</span> の中のものも残ります。</span>
 <span id="cb3-405"><a href="#cb3-405" aria-hidden="true" tabindex="-1"></a>1 つの粒が画像の半分より広い場合は、背景を消したかを確かめる警告が出ます。SAM2 は背景の紙を 1 つのマスクとして返すことが多く、そのまま学習させると、背景を粒として覚えてしまいます。</span>
 <span id="cb3-406"><a href="#cb3-406" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-407"><a href="#cb3-407" aria-hidden="true" tabindex="-1"></a><span class="fu">## QA チェックリスト</span></span>

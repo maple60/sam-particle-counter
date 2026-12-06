@@ -2,6 +2,7 @@
 
 import json
 
+import cv2
 import numpy as np
 import pytest
 import tifffile
@@ -27,15 +28,61 @@ def load_coco(folder):
     return json.loads((folder / "annotations.json").read_text(encoding="utf-8"))
 
 
-def test_polygons_follow_the_outline():
+def fill_polygons(polygons, shape):
+    """Fill COCO polygons the way COCO tools do: a pixel is in if its centre is."""
+    ys, xs = np.mgrid[0 : shape[0], 0 : shape[1]] + 0.5
+    filled = np.zeros(shape, dtype=bool)
+    for polygon in polygons:  # several polygons of one particle are joined
+        px, py = np.array(polygon[0::2]), np.array(polygon[1::2])
+        inside = np.zeros(shape, dtype=bool)
+        for x1, y1, x2, y2 in zip(px, py, np.roll(px, -1), np.roll(py, -1)):
+            if y1 != y2:
+                crosses = (y1 > ys) != (y2 > ys)
+                inside ^= crosses & (xs < x1 + (ys - y1) * (x2 - x1) / (y2 - y1))
+        filled |= inside
+    return filled
+
+
+def without_holes(mask):
+    filled = np.zeros(mask.shape, dtype=np.uint8)
+    contours, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    cv2.drawContours(filled, contours, -1, 1, thickness=-1)
+    return filled.astype(bool)
+
+
+def test_polygons_run_along_the_pixel_edges():
     mask = np.zeros((6, 6), dtype=bool)
     mask[1:5, 2:4] = True
-    (polygon,) = dataset.label_polygons(mask, x0=10, y0=20)
-    xs, ys = polygon[0::2], polygon[1::2]
-    assert (min(xs), max(xs), min(ys), max(ys)) == (12, 13, 21, 24)
+    assert dataset.label_polygons(mask, x0=10, y0=20) == [
+        [12.0, 21.0, 14.0, 21.0, 14.0, 25.0, 12.0, 25.0]
+    ]
+    two_by_two = np.ones((2, 2), dtype=bool)
+    assert dataset.label_polygons(two_by_two) == [[0.0, 0.0, 2.0, 0.0, 2.0, 2.0, 0.0, 2.0]]
 
 
-def test_tiny_particles_get_their_box_and_pieces_get_one_polygon_each(sample):
+def test_pixels_touching_at_a_corner_are_one_piece_and_holes_are_filled():
+    diagonal = np.eye(3, dtype=bool)
+    (polygon,) = dataset.label_polygons(diagonal)
+    assert fill_polygons([polygon], diagonal.shape).tolist() == diagonal.tolist()
+
+    ring = np.ones((5, 5), dtype=bool)
+    ring[2, 2] = False
+    assert dataset.label_polygons(ring) == [[0.0, 0.0, 5.0, 0.0, 5.0, 5.0, 0.0, 5.0]]
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_filling_the_polygons_gives_back_the_pixels(seed):
+    rng = np.random.default_rng(seed)
+    # Blobs of all sizes, with thin parts, diagonal steps, holes and pieces.
+    noise = cv2.GaussianBlur(rng.random((40, 50)), (0, 0), sigmaX=float(rng.uniform(0.6, 3)))
+    mask = noise > np.quantile(noise, rng.uniform(0.4, 0.8))
+    polygons = dataset.label_polygons(mask)
+    assert np.array_equal(fill_polygons(polygons, mask.shape), without_holes(mask))
+    pieces, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    assert len(polygons) == len(pieces)
+
+
+def test_tiny_particles_get_their_square_and_pieces_get_one_polygon_each(sample):
     annotations = {
         a["label_id"]: a for a in dataset.label_annotations(sample["final"], image_id=7, first_id=3)
     }
@@ -47,6 +94,10 @@ def test_tiny_particles_get_their_box_and_pieces_get_one_polygon_each(sample):
     assert annotations[2]["bbox"] == [10, 10, 1, 1]
     assert len(annotations[5]["segmentation"]) == 2
     assert annotations[5]["bbox"] == [20, 12, 8, 6]
+    for annotation in annotations.values():
+        filled = fill_polygons(annotation["segmentation"], sample["final"].shape)
+        assert np.array_equal(filled, sample["final"] == annotation["label_id"])
+        assert filled.sum() == annotation["area"]
 
 
 def test_only_reviewed_exports_are_used(tmp_path, sample):
@@ -77,12 +128,34 @@ def test_building_again_replaces_only_what_it_wrote(tmp_path, sample):
     note = tmp_path / "ml_dataset" / "training_notes.txt"
     note.write_text("mine", encoding="utf-8")
 
+    # Extra training data a user added next to the generated files.
+    (tmp_path / "ml_dataset" / "images" / "extra.png").write_bytes(b"image")
+    (tmp_path / "ml_dataset" / "masks" / "extra.tif").write_bytes(b"mask")
+
     export_sample(tmp_path, sample, image_name="b")  # no longer reviewed
     dataset.build_dataset(tmp_path)
     folder = tmp_path / "ml_dataset"
     assert [i["file_name"] for i in load_coco(folder)["images"]] == ["a.png"]
-    assert sorted(p.name for p in (folder / "masks").iterdir()) == ["a.tif"]
+    assert sorted(p.name for p in (folder / "images").iterdir()) == ["a.png", "extra.png"]
+    assert sorted(p.name for p in (folder / "masks").iterdir()) == ["a.tif", "extra.tif"]
     assert note.read_text(encoding="utf-8") == "mine"
+
+
+def test_a_tampered_annotations_file_never_removes_files_outside(tmp_path, sample):
+    export_sample(tmp_path, sample, image_name="a", reviewed=True)
+    dataset.build_dataset(tmp_path)
+    outside = tmp_path / "outside.png"
+    outside.write_bytes(b"keep")
+    coco_path = tmp_path / "ml_dataset" / "annotations.json"
+    coco = load_coco(tmp_path / "ml_dataset")
+    coco["images"].append({"file_name": "../../outside.png"})
+    coco_path.write_text(json.dumps(coco), encoding="utf-8")
+
+    dataset.build_dataset(tmp_path)
+    assert outside.read_bytes() == b"keep"
+    # An unreadable file only means nothing old is removed.
+    coco_path.write_text("not json", encoding="utf-8")
+    assert dataset.build_dataset(tmp_path).image_count == 1
 
 
 def test_nothing_reviewed_leaves_an_existing_dataset_alone(tmp_path, sample):
