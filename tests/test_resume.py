@@ -39,6 +39,7 @@ def exported(tmp_path):
         sam2_run={
             "sam2_params": {"points_per_side": 32},
             "dedup_removed_count": 3,
+            "large_removed_count": 2,
             "device": "cpu",
             "run_at": "2026-12-06T20:00:00+09:00",
         },
@@ -67,6 +68,7 @@ def test_reads_back_what_was_exported(exported):
         assert analysis.sam2_run == {
             "sam2_params": {"points_per_side": 32},
             "dedup_removed_count": 3,
+            "large_removed_count": 2,
             "device": "cpu",
             "run_at": "2026-12-06T20:00:00+09:00",
         }

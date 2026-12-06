@@ -165,6 +165,29 @@ def test_result_is_sorted_deduplicated_and_recorded():
     assert record["run_at"]
 
 
+def test_masks_too_large_are_dropped_before_deduplication():
+    shape = (20, 30)
+    paper = {"segmentation": np.ones(shape, dtype=bool), "predicted_iou": 0.99}
+    generator = PlainGenerator(shape)
+    generator.generate = lambda image: [*fake_masks(shape), paper]
+
+    result = segment(models_for(generator), IMAGE, AutoParams())
+    assert (result.large_removed_count, result.removed_count, result.count) == (1, 1, 3)
+    assert result.run_record()["large_removed_count"] == 1
+    assert result.run_record()["sam2_params"]["max_area_fraction"] == 0.30
+
+    # Kept, the paper wins deduplication and every particle inside it is lost.
+    kept = segment(models_for(generator), IMAGE, AutoParams(max_area_fraction=1.0))
+    assert kept.large_removed_count == 0 and kept.count == 1
+
+
+def test_large_masks_are_measured_by_their_area():
+    small = {"segmentation": np.ones((10, 10), dtype=bool), "area": 10}
+    measured = {"segmentation": np.ones((10, 10), dtype=bool)}  # 100 pixels
+    kept, dropped = segmentation.masks.drop_large_masks([small, measured], max_area=50)
+    assert kept == [small] and dropped == [measured]
+
+
 def test_without_deduplication_every_mask_is_kept():
     result = segment(
         models_for(PlainGenerator((20, 30))), IMAGE, AutoParams(deduplicate_masks=False)
