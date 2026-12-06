@@ -13,3 +13,5 @@ outputs/
 !examples/outputs/
 /.quarto/
 **/*.quarto_ipynb
+# Left over from the old setup script (setup/setup_sam2.*)
+sam2_repo/
