@@ -1,18 +1,29 @@
 cff-version: 1.2.0
 title: "SAM Particle Counter"
-message: "If you use this software, please cite it as below."
+message: "If you use this software, please cite the version you used, as below."
 type: software
 authors:
 - family-names: "Konrai"
   given-names: "Kaede"
   orcid: "https://orcid.org/0009-0005-4555-8424"
 repository-code: "https://github.com/maple60/sam-particle-counter"
+url: "https://maple60.github.io/sam-particle-counter/"
 license: "BSD-3-Clause"
-url: "https://github.com/maple60/sam-particle-counter"
-version: "v0.1.0"
-date-released: 2026-04-21
-doi: 10.5281/zenodo.19678863
-abstract: "SAM Particle Counter is a desktop application for particle counting from image data using SAM2-assisted segmentation and napari-based visualization."
-identifiers:
-- type: swh
-  value: swh:1:dir:d59ad1e3ff4ff3b87f64d35df746305a1a4d8fc0;origin=https://doi.org/10.5281/zenodo.19678862;visit=swh:1:snp:065a584560e09e5186a9d0afadd19f819aec9ac7;anchor=swh:1:rel:58e3c7010ecb6d1404e70dca4be653ccc48a0469;path=maple60-sam-particle-counter-6af413e
+version: "0.2.0"
+date-released: 2026-12-08
+# The concept DOI: it leads to the latest version on Zenodo, which lists the
+# DOI of each version.
+doi: 10.5281/zenodo.19678862
+abstract: >-
+  SAM Particle Counter is a napari plugin for counting particles in images.
+  SAM2 finds the particles in a rectangular region, the result is checked and
+  fixed by hand, and the app exports the count, per-particle measurements,
+  label images and a record of each analysis (source image SHA-256, SAM2
+  parameters and software versions). Exported analyses can be reopened, and
+  reviewed results can be gathered into a COCO dataset for training models.
+keywords:
+  - napari
+  - particle counting
+  - image segmentation
+  - SAM2
+  - image analysis
