@@ -1,0 +1,83 @@
+---
+title: 導入と起動
+---
+
+## 必要なもの
+
+- **OS**: Windows、macOS、Linux で動きます。
+- **GPU（なくても可）**: NVIDIA の GPU（Windows、Linux）か Apple シリコンの Mac があると、SAM2 がずっと速く動きます。GPU がなければ CPU で動きますが、時間がかかります。NVIDIA の GPU を使う場合は[ドライバ](https://www.nvidia.com/Download/index.aspx)を新しくしておいてください。CUDA を別に入れる必要はありません。
+- **ディスクの空き**: Windows と Linux では約 7 GB 使います（CUDA 対応の PyTorch が大きいため）。macOS ではもっと少なく済みます。
+- **git（推奨）**: アプリのダウンロードと、更新の確認に使います。
+
+Python と [uv](https://docs.astral.sh/uv/) を自分で入れておく必要はありません。
+uv は起動用スクリプトが確認したうえで入れ、Python 3.12 とパッケージは uv が入れます。
+
+## アプリをダウンロードする
+
+```bash
+git clone https://github.com/maple60/sam-particle-counter.git
+```
+
+[GitHub](https://github.com/maple60/sam-particle-counter) の `Code > Download ZIP` からダウンロードしても動きます。
+ただし ZIP で取ってきた場合は、更新の確認ができません。
+
+## アプリを起動する
+
+| OS | 起動のしかた |
+|---|---|
+| Windows | `setup\run_windows.bat` をダブルクリック |
+| macOS | `setup/run_macos.command` をダブルクリック |
+| Linux | ターミナルで `./setup/run.sh` を実行 |
+
+起動用スクリプトは、次の順に進みます。
+
+1. uv がなければ、確認してからインストールする。
+2. git でクローンしたフォルダなら、GitHub に新しい版があるかを調べ、更新するかを聞く。
+3. Python、PyTorch、SAM2 などを `uv.lock` に書かれた版で入れて、アプリを起動する。
+
+初回の起動では数 GB（Windows で約 3.5 GB）をダウンロードするので、数分かかります。
+大半は PyTorch と、[Hugging Face](https://huggingface.co/facebook/sam2.1-hiera-large) から取ってくる SAM2 のチェックポイント（898 MB）です。
+2 回目からはダウンロードしません。
+
+起動すると、SAM2 をどこで動かすかがターミナルの画面に出ます。
+
+```text
+SAM2 runs on the GPU: NVIDIA GeForce RTX 4060 Ti (CUDA 12.8).
+```
+
+NVIDIA の GPU があるのに CPU で動く場合は、ドライバが古いなど、その理由も続けて出ます。
+
+右側に SAM Particle Counter のパネルを付けた napari が開きます。
+すでに開いている napari では、`Plugins > SAM Particle Counter` からパネルを開けます。
+続きは[1 枚の画像で粒を数える](workflow.qmd)を見てください。
+
+## セットアップを確かめる
+
+アプリを起動せずに、各ソフトの版、GPU、チェックポイントの場所を確かめるには、起動用スクリプトに `--check` を付けて実行します。
+
+```powershell
+setup\run_windows.bat --check
+```
+
+```bash
+./setup/run.sh --check
+```
+
+```text
+SAM Particle Counter 0.2.0
+PyTorch: 2.10.0+cu128 (CUDA build: 12.8)
+NVIDIA GPU: NVIDIA GeForce RTX 4060 Ti, driver 610.88
+SAM2 runs on the GPU: NVIDIA GeForce RTX 4060 Ti (CUDA 12.8).
+SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.pt
+```
+
+## 0.1.0 から移る場合
+
+`setup_sam2.bat` と `setup_sam2.sh` はなくなり、SAM2 はほかのパッケージと同じように入るようになりました。
+起動用スクリプトを初めて使うときに、いまある `.venv` を決まった版にそろえるので、PyTorch をもう一度ダウンロードします。
+
+`sam2_repo` フォルダはもう使いません。
+フォルダが残っているあいだは `sam2_repo/checkpoints/` のチェックポイントをそのまま使い、消したあとは Hugging Face から一度だけダウンロードします。
+
+結果は、画像ごとに 1 つのフォルダに出力するようになり、`run_metadata.json` の代わりに `metadata.yaml` を書きます（[出力](outputs.qmd)を参照）。
+0.1.0 で出力したフォルダはそのまま残りますが、元の画像を記録していないため、[開き直す](resume.qmd)ことはできません。

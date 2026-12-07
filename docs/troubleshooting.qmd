@@ -1,0 +1,35 @@
+---
+title: Troubleshooting
+---
+
+## Crop to ROI does not crop
+
+- Confirm a rectangle has been drawn on the `*_ROI` layer and that it overlaps the image
+- The message at the bottom right of the window says what is missing
+
+## The paper background is counted as a particle
+
+- Lower **Largest mask (share of the crop)** in **SAM2 parameters** and run SAM2 again
+- Or remove it by hand: set **Label number** to 0 and click it with **Fill**
+
+## The guide box covers the image
+
+- Drag the box somewhere else
+- Or untick **Show guide** at the top of the panel. To keep it hidden next time, click **Save Current Values as Defaults** in **6. Settings**
+
+## SAM2 fails or is slow
+
+- Run the launcher with `--check` (for example `setup\run_windows.bat --check`) and confirm the GPU and checkpoint lines (see [Getting started](getting-started.qmd#check-the-setup))
+- Retry with a smaller ROI
+- Retry with a lower **Points per side**, or with **Crop layers** set to 0
+
+## Export fails
+
+- **Export** is grayed out until SAM2 has run on the cropped image
+- Confirm write permission for the output folder
+- If `particle_counts.csv` is open in another program such as Excel, close it and export again
+
+## An exported folder cannot be reopened
+
+- Choose the folder of one image (with `metadata.yaml` in it), not the output folder above it
+- Folders exported by version 0.1.0 (with `run_metadata.json`) cannot be reopened; see [Reopen an analysis](resume.qmd)

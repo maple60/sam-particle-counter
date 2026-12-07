@@ -1,0 +1,82 @@
+---
+title: Getting started
+---
+
+## What you need
+
+- **OS**: Windows, macOS or Linux.
+- **GPU (optional)**: SAM2 is much faster on an NVIDIA GPU (Windows, Linux) or an Apple silicon Mac. Without one it runs on the CPU, which works but is slow. For an NVIDIA GPU, keep the [driver](https://www.nvidia.com/Download/index.aspx) up to date; you do not need to install CUDA.
+- **Disk space**: about 7 GB on Windows and Linux (PyTorch with CUDA support is large), less on macOS.
+- **git (recommended)**: used to download the app and to check for updates.
+
+You do not need to install Python or [uv](https://docs.astral.sh/uv/) yourself.
+The launcher installs uv (after asking), and uv installs Python 3.12 and the packages.
+
+## Download the app
+
+```bash
+git clone https://github.com/maple60/sam-particle-counter.git
+```
+
+You can also use `Code > Download ZIP` on [GitHub](https://github.com/maple60/sam-particle-counter).
+A ZIP copy works the same, but it cannot check for updates.
+
+## Start the app
+
+| OS | How to start |
+|---|---|
+| Windows | Double-click `setup\run_windows.bat` |
+| macOS | Double-click `setup/run_macos.command` |
+| Linux | Run `./setup/run.sh` in a terminal |
+
+The launcher then:
+
+1. installs uv if it is missing (it asks first);
+2. in a git clone, checks GitHub for a newer version and asks whether to update;
+3. installs Python, PyTorch, SAM2 and the other packages at the versions fixed in `uv.lock`, and starts the app.
+
+The first start downloads several GB (about 3.5 GB on Windows), mostly PyTorch and the 898 MB SAM2 checkpoint from [Hugging Face](https://huggingface.co/facebook/sam2.1-hiera-large), and can take several minutes.
+Later starts skip the downloads.
+
+When the app starts, the terminal window says where SAM2 runs:
+
+```text
+SAM2 runs on the GPU: NVIDIA GeForce RTX 4060 Ti (CUDA 12.8).
+```
+
+If you have an NVIDIA GPU but SAM2 runs on the CPU, the message also says why, for example that the driver is too old.
+
+napari opens with the SAM Particle Counter panel on the right.
+In a napari window you already have open, use `Plugins > SAM Particle Counter` instead.
+Then go on to [Count particles in an image](workflow.qmd).
+
+## Check the setup
+
+To see the versions, the GPU and the checkpoint without starting the app, run the launcher with `--check`:
+
+```powershell
+setup\run_windows.bat --check
+```
+
+```bash
+./setup/run.sh --check
+```
+
+```text
+SAM Particle Counter 0.2.0
+PyTorch: 2.10.0+cu128 (CUDA build: 12.8)
+NVIDIA GPU: NVIDIA GeForce RTX 4060 Ti, driver 610.88
+SAM2 runs on the GPU: NVIDIA GeForce RTX 4060 Ti (CUDA 12.8).
+SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.pt
+```
+
+## Coming from version 0.1.0
+
+`setup_sam2.bat` and `setup_sam2.sh` are gone; SAM2 is now installed like any other package.
+On its first start, the launcher brings your existing `.venv` to the fixed versions, which downloads PyTorch again.
+
+The `sam2_repo` folder is no longer needed.
+The app still uses the checkpoint in `sam2_repo/checkpoints/` while it is there; after you delete the folder, the checkpoint is downloaded once from Hugging Face.
+
+The results are now written to one folder per image, with `metadata.yaml` instead of `run_metadata.json` (see [Outputs](outputs.qmd)).
+Folders exported by 0.1.0 stay as they are, but they cannot be [reopened](resume.qmd), because they do not record the original image.
