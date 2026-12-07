@@ -1,0 +1,224 @@
+---
+title: Outputs
+---
+
+**Export** in **5. Export** writes the results of the image to the **Output folder** (`outputs` in the app folder unless you choose another):
+
+```text
+outputs/
+├─ particle_counts.csv    one row per image
+└─ example_01/            one folder per image
+   ├─ metadata.yaml
+   └─ ...
+```
+
+## One folder per image
+
+The folder is named after the image, and exporting the same image again overwrites it.
+The image is recognized by its contents (SHA-256), so this also holds after it has been moved or renamed.
+If a different image with the same name was exported before, the first 8 characters of the SHA-256 are added to the folder name (for example `example_01_30de3312`).
+
+The folder of each image includes the following files:
+
+::: {.list-table}
+
+- - Filename
+  - Description
+
+- - `source_with_roi.png`
+  - Source image with ROI box overlay
+
+- - `cropped_image.png`
+  - Cropped analysis region image
+
+- - `sam2_only_overlay.png`
+  - Overlay image of SAM2 auto segmentation result
+
+- - `final_overlay.png`
+  - Overlay image of the final adopted labels
+
+- - `sam2_labels.tif`, `sam2_labels.npy`
+  - Label image of the SAM2 auto segmentation result
+
+- - `final_labels.tif`, `final_labels.npy`
+  - Label image of the final adopted labels
+
+- - `sam2_blobs.csv`
+  - Per-particle measurements based on SAM2 auto segmentation result
+
+- - `final_blobs.csv`
+  - Per-particle measurements based on the final adopted labels
+
+- - `metadata.yaml`
+  - [Record of the analysis](#metadata.yaml); **Reopen Analysis...** reads it
+:::
+
+## Particle counts of all images
+
+`particle_counts.csv` in the output folder has one row per image: the folder name (`output_name`), the image name, path and SHA-256, the export time, whether it was marked reviewed (`reviewed`), the counts (`final_count`, `sam2_count`, `sam2_raw_count`, `dedup_removed_count`, `large_removed_count`), the ROI, the SAM2 parameters, the model, the device and the app version (`software_version`).
+Exporting an image again replaces its row. Columns you add yourself are kept.
+If the CSV is open in another program such as Excel, the export stops with a message; close the CSV and export again.
+
+## Label images
+
+The label images have the same size as `cropped_image.png`.
+Each pixel holds a particle ID (32-bit integer): 0 is background, and 1 or more is a particle.
+The IDs match the `id` column of `sam2_blobs.csv` (for `sam2_labels`) and `final_blobs.csv` (for `final_labels`).
+The `.tif` file uses Deflate compression and can be read with `tifffile` (also used by napari) or OpenCV.
+The `.npy` file holds the same array and can be read with `numpy.load`.
+Together with `cropped_image.png`, these files can be used as instance masks, for example as training data for segmentation models. To collect them from many images at once, see [Machine-learning dataset](dataset.qmd).
+
+## CSV columns
+
+Each row of `sam2_blobs.csv` and `final_blobs.csv` is one particle.
+Unless the column name contains `global`, coordinates are pixels of the cropped image (x to the right, y downward).
+
+::: {.list-table}
+
+- - Column
+  - Description
+
+- - `id`
+  - Particle ID, the same value as in the label image
+
+- - `area_px`
+  - Area (number of pixels)
+
+- - `centroid_x`, `centroid_y`
+  - Centroid
+
+- - `bbox_x_min`, `bbox_y_min`, `bbox_x_max`, `bbox_y_max`
+  - Bounding box (the max values are included in the particle)
+
+- - `bbox_width`, `bbox_height`
+  - Width and height of the bounding box
+
+- - `perimeter_px`
+  - Length of the outer contour
+
+- - `circularity`
+  - 4π × area / perimeter² (1 for a perfect circle)
+
+- - `major_axis_length_px`, `minor_axis_length_px`
+  - Major and minor axis lengths of the ellipse with the same second moments as the particle
+
+- - `orientation_deg`
+  - Angle of the major axis from the x axis, 0–180°. Because y points downward, angles increase clockwise on screen
+
+- - `aspect_ratio`
+  - Major axis length / minor axis length
+
+- - `equivalent_diameter_px`
+  - Diameter of a circle with the same area
+
+- - `convex_area_px`
+  - Number of pixels inside the convex hull
+
+- - `solidity`
+  - Area / convex area (smaller for particles with concave outlines)
+
+- - `extent`
+  - Area / bounding box area
+
+- - `touches_border`
+  - `True` if the particle touches the edge of the cropped image, so it may be cut off by the ROI
+
+- - `centroid_global_x`, `centroid_global_y`, `bbox_global_x_min`, `bbox_global_y_min`
+  - Centroid and top-left corner of the bounding box in source image pixels (the crop position is added)
+:::
+
+## metadata.yaml {#metadata.yaml}
+
+`metadata.yaml` records how the image was analysed, so the result can be traced and [reopened](resume.qmd):
+
+- `input`: the source image (name, path, SHA-256 and size)
+- `reviewed`: whether **Reviewed (use for the ML dataset)** was ticked
+- `roi`, `cropped`: where the image was cropped
+- `sam2`: the model, the device, when SAM2 ran and the parameters
+- `counts`: the particles found by SAM2, removed as duplicates or as too large, and the final count
+- `hand_edits`: how many pixels were changed by hand
+- `software`: the versions of Python, the app and the packages that shape the result
+
+This is the record of the example image exported with the default parameters (the path is shortened):
+
+```yaml
+metadata_version: 1
+exported_at: '2026-12-07T05:48:04+09:00'
+reviewed: false
+input:
+  image_name: example_01
+  path: C:\Users\you\sam-particle-counter\examples\data\example_01.jpg
+  sha256: 30de33128fbf6990ae834414c6f20a8d77046b2dbfd7d25e1e55413df07d0033
+  height_px: 3024
+  width_px: 3024
+roi:
+  bbox_yx:
+  - 826
+  - 2047
+  - 845
+  - 2205
+  coordinates: '[y_min, y_max, x_min, x_max] in pixels of the input image; the max
+    values are exclusive, as in NumPy slices'
+cropped:
+  layer_name: example_01_cropped
+  height_px: 1221
+  width_px: 1360
+sam2:
+  model: facebook/sam2.1-hiera-large
+  checkpoint: sam2.1_hiera_large.pt
+  config: configs/sam2.1/sam2.1_hiera_l.yaml
+  device: cuda
+  run_at: '2026-12-07T05:47:11+09:00'
+  auto_params:
+    points_per_side: 56
+    pred_iou_thresh: 0.84
+    stability_score_thresh: 0.9
+    crop_n_layers: 1
+    crop_n_points_downscale_factor: 1
+    max_area_fraction: 0.3
+    deduplicate_masks: true
+    contain_thresh: 0.9
+    iou_thresh: 0.7
+    score_key: predicted_iou
+counts:
+  sam2_raw_count_before_dedup: 95
+  sam2_after_dedup_count: 82
+  dedup_removed_count: 13
+  large_removed_count: 1
+  final_count: 82
+  manual_delta_count_net: 0
+  manual_added_estimated: 0
+  manual_removed_estimated: 0
+hand_edits:
+  changed_pixels: 0
+  changed_fraction: 0.0
+layers_used:
+  sam2_layer: example_01_cropped_sam2_auto_labels_original
+  final_layer: example_01_cropped_sam2_auto_labels
+files:
+- cropped_image.png
+- final_blobs.csv
+- final_labels.npy
+- final_labels.tif
+- final_overlay.png
+- metadata.yaml
+- sam2_blobs.csv
+- sam2_labels.npy
+- sam2_labels.tif
+- sam2_only_overlay.png
+- source_with_roi.png
+software:
+  python: 3.12.11
+  platform: Windows-11-10.0.26300-SP0
+  sam-particle-counter: 0.2.0
+  napari: 0.7.0
+  numpy: 2.4.2
+  opencv-python: 4.13.0.92
+  torch: 2.10.0+cu128
+  torchvision: 0.25.0+cu128
+  SAM-2: 1.0 (https://github.com/facebookresearch/sam2/archive/2b90b9f5ceec907a1c18123530e92e794ad901a4.zip)
+  huggingface-hub: 2.6.0
+```
+
+`sam2_raw_count_before_dedup` counts the masks left after the ones that were too large were removed.
+`manual_added_estimated` and `manual_removed_estimated` compare the counts before and after fixing by hand, so a particle removed and another added count as no change.

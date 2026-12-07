@@ -1,0 +1,45 @@
+---
+title: SAM Particle Counter
+toc: false
+---
+
+SAM Particle Counter counts particles in images.
+[SAM2](https://ai.meta.com/research/sam2/) finds the particles in the area you choose, you check and fix its result in [napari](https://napari.org/stable/), and the app exports the count, measurements of every particle and a record of how the image was analysed.
+
+![The SAM Particle Counter panel (right) after SAM2 has found the particles](images/en/sam2_segmentation.webp)
+
+## The panel
+
+Every step is in the **SAM Particle Counter** panel on the right of the window.
+Its numbered sections follow the work:
+
+1. **Image**: open an image, or reopen an exported analysis
+2. **Area to count (ROI)**: draw a rectangle and crop the image to it
+3. **Find particles with SAM2**: run SAM2 on the cropped image
+4. **Fix by hand**: correct the labels
+5. **Export**: save the results
+6. **Settings**: keep your own starting values
+
+The section for the next step opens by itself, and buttons that cannot be used yet are grayed out.
+A yellow box over the image, **Next step**, says what to do next, and the button to press is outlined in blue.
+The panel is in Japanese on a computer set to Japanese and in English otherwise; the language can also be chosen in **6. Settings**.
+
+## Pages
+
+- [Getting started](getting-started.qmd): download the app, start it and check where SAM2 runs.
+- [Count particles in an image](workflow.qmd): one image from opening it to exporting the results.
+- [Outputs](outputs.qmd): the files written for each image and what their columns mean.
+- [Reopen an analysis](resume.qmd): check or fix an exported image later.
+- [Machine-learning dataset](dataset.qmd): gather the reviewed results for training models.
+- [Settings file](settings.qmd): change the values the panel starts with.
+- [Troubleshooting](troubleshooting.qmd)
+- [How duplicate masks are removed](methods/duplicate-masks.qmd)
+
+## How to cite
+
+If you use SAM Particle Counter in your research, please cite the version you used.
+The DOI [10.5281/zenodo.19678862](https://doi.org/10.5281/zenodo.19678862) leads to the latest version on Zenodo, where each version has its own DOI.
+The version that made an export is recorded in its `metadata.yaml` and in `particle_counts.csv` (see [Outputs](outputs.qmd)).
+Citation metadata is also in [`CITATION.cff`](https://github.com/maple60/sam-particle-counter/blob/main/CITATION.cff).
+
+SAM Particle Counter is open source under the [BSD 3-Clause License](https://github.com/maple60/sam-particle-counter/blob/main/LICENSE); the code is on [GitHub](https://github.com/maple60/sam-particle-counter).

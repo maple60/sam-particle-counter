@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sam-particle-counter"
-version = "0.1.0"
+version = "0.2.0"
 description = "Desktop workflow for counting particles from image data with SAM2-assisted segmentation and Napari visualization"
 readme = "README.md"
 license = "BSD-3-Clause"
@@ -29,6 +29,10 @@ dependencies = [
     "torch==2.10.*",
     "torchvision==0.25.*",
 ]
+
+[project.urls]
+Documentation = "https://maple60.github.io/sam-particle-counter/"
+Source = "https://github.com/maple60/sam-particle-counter"
 
 [project.scripts]
 sam-particle-counter = "sam_particle_counter.__main__:main"

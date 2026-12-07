@@ -1,0 +1,46 @@
+---
+title: Settings file
+---
+
+The values the panel starts with are kept in a settings file:
+the SAM2 parameters, the brush size, the output folder, whether the guide is shown, and the language.
+With your own values there, every image starts from them.
+
+![6. Settings](images/en/settings.webp)
+
+**6. Settings** has these buttons:
+
+- **Save Current Values as Defaults** writes the panel's SAM2 parameters, brush size, output folder and **Show guide** to the settings file. The panel starts with them from then on.
+- **Open Settings File** opens the file in a text editor. After saving it there, click **Reload** to use it in the panel.
+- **Reset to Recommended Values** writes the recommended values (the defaults in this manual) and uses them.
+- **Language** chooses the panel's language: automatic (the computer's language), English or 日本語. It takes effect when the panel is opened again.
+
+## The file
+
+The settings file is a YAML text file with a comment on every value.
+Only the values written in it are used, so lines you do not want to change can be deleted.
+A value that cannot be used, such as a number out of range or a misspelled name, is reported at the bottom right of the window, and the recommended value is used instead.
+When the panel writes the file, the previous one is kept with `.bak` added to its name.
+
+```yaml
+sam2:
+  points_per_side: 32
+  crop_n_layers: 0
+fix:
+  brush_size: 5
+export:
+  output_dir: D:/particle-counts
+display:
+  language: ja
+```
+
+The values used for each image are recorded in its [`metadata.yaml`](outputs.qmd#metadata.yaml), so how an image was analysed can be told without the settings file.
+
+## Where it is
+
+The path of the settings file is shown at the top of **6. Settings**.
+When the app is started with a launcher, it is `sam_particle_counter.yaml` in the app's folder, copied from `sam_particle_counter.example.yaml` on the first start.
+Updating the app does not change it.
+When napari is started in another folder and the panel is opened from its Plugins menu, the file is `config.yaml` in the user's settings folder (on Windows, for example, `C:\Users\<user>\AppData\Local\sam-particle-counter\config.yaml`); it is created when you save.
+
+The environment variable `SAM_PARTICLE_COUNTER_LANGUAGE`, set to `en` or `ja`, takes precedence over the language in the file.

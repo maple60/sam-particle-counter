@@ -1,0 +1,242 @@
+---
+title: Count particles in an image
+---
+
+This page follows one image from opening it to exporting the results.
+The yellow **Next step** box over the image says the same at each step, and the button to press next is outlined in blue.
+Drag the box to move it.
+Its × hides it; tick **Show guide** at the top of the panel to show it again.
+
+::: {.callout-note}
+## Recommended input images
+
+To stabilize segmentation quality, the following is recommended:
+
+- Images with sufficient contrast between particles and background
+- Images with minimal strong blur or compression noise
+:::
+
+## Step 1. Open an image
+
+Click **Open Image...** in **1. Image** and choose an image.
+You can also drag and drop an image onto the window, or use `File > Open...`.
+
+![Open Image... and the guide](images/en/open_image.webp)
+
+When the image opens, the ROI (region of interest) layer `<image_name>_ROI` is created, ready for drawing a rectangle.
+
+The panel works on one image at a time.
+Opening another image with **Open Image...** closes the layers that are open, after you confirm.
+
+::: {.callout-caution}
+## Do not rename layers
+
+This app finds its layers by their names.
+Please do not rename layers.
+:::
+
+## Step 2. Draw the ROI and crop
+
+1. When the image opens, the ROI layer (`<image_name>_ROI`) is selected and the Add Rectangles tool ![](images/icons/rectangle.svg){width="24"} is chosen
+2. Draw a rectangle around the area to count. If there are several rectangles, the **last one drawn** is used
+3. Click **Crop to ROI** in **2. Area to count (ROI)**
+4. An `<image_name>_cropped` layer is created over the image, where the rectangle is, and the view zooms to it
+
+![Draw the ROI and click Crop to ROI](images/en/crop_roi_01.webp)
+
+To change the area, draw a new rectangle and click **Crop to ROI** again.
+If SAM2 has already run, you are asked first, because the SAM2 result and your fixes are removed.
+
+::: {.callout-tip}
+## Practical tips
+
+- Leave a small margin so target particles are not missed
+- Exclude irrelevant regions as much as possible
+- If processing is heavy, start from a smaller ROI
+- You can pan the view by dragging while holding the space key
+:::
+
+## Step 3. Find particles with SAM2
+
+1. Click **Run SAM2** in **3. Find particles with SAM2**
+
+   ![The cropped image, ready for SAM2](images/en/crop_roi_02.webp)
+
+2. While SAM2 runs, the bar shows how far it has got, with the time so far and an estimate of the time left. **Cancel** stops the run and leaves the layers as they were.
+
+   ![SAM2 running](images/en/sam2_running.webp)
+
+3. When SAM2 has finished, its result is added as layers:
+   - `<image_name>_cropped_sam2_auto_labels` (the labels you edit)
+   - `<image_name>_cropped_sam2_auto_labels_original` (SAM2's result as it was; hidden and read-only, and the export compares the two)
+   - `<image_name>_cropped_sam2_auto_ids` (particle numbers; do not edit)
+
+![SAM2 result](images/en/sam2_segmentation.webp)
+
+SAM2 usually also returns the paper background as one big mask.
+Masks larger than **Largest mask (share of the crop)**, 30% of the cropped image by default, are removed first, so the background is not counted.
+When SAM2 finishes, a message at the bottom right of the window says how many particles were found and how many masks were removed as too large and as duplicates.
+
+The first run also loads the SAM2 model, which takes about 10 seconds more.
+With the default parameters, SAM2 took about 1 minute on the 1360 × 1221 pixel crop above with an NVIDIA GeForce RTX 4060 Ti; on a CPU it takes much longer.
+
+Running SAM2 again replaces the labels.
+If you have fixed them by hand, you are asked first.
+While it runs, the labels cannot be edited, so no fix is lost; if you cancel, they stay as they were.
+
+### SAM2 parameters
+
+The parameters are under **SAM2 parameters** in section 3.
+Point at a parameter to see what it does, and click **Reset to Defaults** to go back to the values in the settings file (the values below unless you have [changed the defaults](settings.qmd)).
+The values used are recorded in `metadata.yaml` and `particle_counts.csv` under the names in the second column.
+
+::: {.list-table}
+- - Parameter
+  - Recorded as
+  - Description
+  - Default
+
+- - Points per side
+  - `points_per_side`
+  - SAM2 looks for particles from a grid of points with this many points per side.
+    More points find smaller particles, but the time grows with the square of this value.
+  - **56**
+
+- - Predicted IoU threshold
+  - `pred_iou_thresh`
+  - Threshold for SAM2's own estimate of a mask's quality.
+    Higher values keep only more confident masks and tend to reduce false positives, but may increase missed detections.
+  - **0.84**
+
+- - Stability threshold
+  - `stability_score_thresh`
+  - Threshold for how stable a mask's outline is.
+    Higher values keep only masks with stable boundaries; particles with unclear outlines or very small particles may be dropped.
+  - **0.90**
+
+- - Crop layers
+  - `crop_n_layers`
+  - SAM2 also runs on the image cut into 2 × 2 tiles (and 4 × 4 with 2), which helps with small particles.
+    With 0 it runs on the whole image only, about 5 times faster.
+  - **1**
+
+- - Point reduction per layer
+  - `crop_n_points_downscale_factor`
+  - Divides the points per side by this value on each crop layer.
+    Higher values make the tiles faster, but may miss small particles.
+  - **1**
+
+- - Largest mask (share of the crop)
+  - `max_area_fraction`
+  - Masks covering more than this share of the cropped image are removed before duplicates are, so the paper background is not counted.
+    Raise it if a single particle can be that large; 1.00 keeps every mask.
+  - **0.30**
+
+- - Remove duplicate masks
+  - `deduplicate_masks`
+  - Removes masks that SAM2 returned more than once for the same particle.
+    Of two duplicates, the one with the higher `predicted_iou` is kept.
+    For details, see [How duplicate masks are removed](methods/duplicate-masks.qmd).
+  - **On**
+
+- - Containment threshold
+  - `contain_thresh`
+  - How much of a mask must lie inside another for the two to count as duplicates.
+    Lower values remove more masks.
+  - **0.90**
+
+- - Overlap (IoU) threshold
+  - `iou_thresh`
+  - IoU (Intersection over Union) at which two overlapping masks count as duplicates.
+    Lower values remove more partly overlapping masks.
+  - **0.70**
+:::
+
+## Step 4. Fix by hand (optional)
+
+Fix the labels as needed to make the count accurate.
+The tools are in **4. Fix by hand**, and they edit the `<image_name>_cropped_sam2_auto_labels` layer.
+
+![The fix tools, with a new particle number ready to paint](images/en/fix_tools.webp)
+
+- **Move**: move and zoom the image without changing the labels
+- **Paint**: paint with the label number; **Brush size** sets the width
+- **Polygon**: click around a particle, then double-click to fill the outline with the label number
+- **Fill**: click a particle to change all of it to the label number; with label number 0, the particle is removed
+- **Erase**: erase what you brush over back to the background
+- **Pick**: click a particle to paint with its number
+
+Each particle has its own **Label number**, and 0 is the background.
+**New Particle** switches to a number that no particle has yet and selects **Paint**.
+**Undo** and **Redo** (Ctrl+Z and Ctrl+Shift+Z) take back an edit or do it again.
+The particle count under the tools and the numbers on the image follow your edits.
+
+The same tools are in napari's layer controls at the top left (paint ![](images/icons/paint.svg){width="24"}, fill ![](images/icons/fill.svg){width="24"}, erase ![](images/icons/erase.svg){width="24"} and pick ![](images/icons/picker.svg){width="24"}, among others), and the panel follows whichever you use.
+For more on them, see the [official napari documentation](https://napari.org/stable/howtos/layers/labels.html#creating-deleting-merging-and-splitting-connected-components).
+
+::: {.callout-tip}
+## Tips for manual editing
+
+### Add a missed particle
+
+Click **New Particle** and paint the particle.
+Click **New Particle** again before the next one, so that each particle gets its own number.
+
+### Split particles that are joined
+
+Erase a line between them with **Erase**.
+Then click **New Particle**, choose **Fill** and click one of the parts: it gets the new number.
+
+### Remove dust and other false particles
+
+Set **Label number** to 0 and click the particle with **Fill**, or brush over it with **Erase**.
+
+### Join two masks of one particle
+
+Click one of them with **Pick**, then click the other with **Fill**.
+
+### Look at the particles one by one
+
+Turn on **show selected** in napari's layer controls: only the particle with the current label number is shown, and changing the number steps through them.
+:::
+
+## Step 5. Export the results
+
+1. After manual editing is complete, click **Export** in **5. Export**.
+   The **Output folder** is `outputs` in the app folder unless you choose another with **Browse...**; it is created if needed.
+   Tick **Reviewed (use for the ML dataset)** when you have checked and fixed the labels; only reviewed images go into the [machine-learning dataset](dataset.qmd).
+   The mark is cleared when another image is opened.
+
+   ![Export](images/en/export.webp)
+
+2. When export completes, the results are in a folder named after the image, such as `outputs/example_01/`, and `outputs/particle_counts.csv` has one row per image.
+   Exporting the same image again overwrites its folder and its row.
+
+What each file holds is described in [Outputs](outputs.qmd).
+To check or fix an exported image later, see [Reopen an analysis](resume.qmd).
+
+## Step 6. Go on to the next image
+
+Click **Open Image...** and choose the next image.
+The layers that are open are closed first, after you confirm; changes that were not exported are lost.
+To clear the window without opening another image, click **Close Image** in **1. Image**.
+Both remove **all layers in the viewer**, including ones that do not belong to the image.
+
+![Confirmation before closing](images/en/close_image.webp)
+
+## QA checklist
+
+Before accepting final results, check at least the following:
+
+- ROI includes required regions without major over/under coverage
+- Mask boundaries are reasonable at representative locations
+- Major merge/split errors have been corrected
+- Overlay display and CSV row counts are consistent
+- `metadata.yaml` is saved together with image artifacts
+
+## Icon credits
+
+Some interface icons used on this page (`fill.svg`, `paint.svg`, `erase.svg`, `picker.svg`, and `rectangle.svg`) are copied and/or adapted from the [napari](https://github.com/napari/napari) project.
+
+Canonical source: [`src/napari/resources/icons` @ `c3e6c4ab549eaeb67c6f98502851dd99e4804522`](https://github.com/napari/napari/tree/c3e6c4ab549eaeb67c6f98502851dd99e4804522/src/napari/resources/icons).
+These icon files are copyright (c) Napari and/or napari contributors and are redistributed under the [BSD 3-Clause License](https://github.com/napari/napari/blob/c3e6c4ab549eaeb67c6f98502851dd99e4804522/LICENSE). See [`LICENSES/napari-BSD-3-Clause.txt`](https://github.com/maple60/sam-particle-counter/blob/main/LICENSES/napari-BSD-3-Clause.txt) for the full license text.

@@ -1,0 +1,48 @@
+---
+title: SAM Particle Counter
+toc: false
+# The address of the Japanese manual before version 0.2.0.
+aliases:
+  - ../manual/index_ja.html
+---
+
+SAM Particle Counter は、画像の中の粒を数えるアプリです。
+選んだ範囲の粒を [SAM2](https://ai.meta.com/research/sam2/) が見つけ、その結果を [napari](https://napari.org/stable/) の上で確かめて直すと、粒の数、粒ごとの計測値、どのように解析したかの記録を出力します。
+
+![SAM2 が粒を見つけたあとの SAM Particle Counter のパネル（右）](../images/ja/sam2_segmentation.webp)
+
+## パネル
+
+作業はすべて、ウィンドウの右側にある **SAM Particle Counter** のパネルで行います。
+パネルは、作業の順に番号の付いたセクションに分かれています。
+
+1. **画像**: 画像を開く。出力した解析を開き直す
+2. **数える範囲（ROI）**: 長方形を描いて、その範囲を切り抜く
+3. **SAM2 で粒を見つける**: 切り抜いた画像で SAM2 を実行する
+4. **手で直す**: ラベルを直す
+5. **出力**: 結果を保存する
+6. **設定**: 自分で決めた初期値を残す
+
+次に使うセクションは自動で開き、まだ使えないボタンは灰色になります。
+画像の上の黄色い枠「次の操作」に次に何をするかが出て、次に押すボタンは青い線で囲まれます。
+パソコンの言語が日本語ならパネルは日本語で、それ以外なら英語で表示されます。言語は **6. 設定** でも選べます。
+
+## ページの案内
+
+- [導入と起動](getting-started.qmd): アプリをダウンロードして起動し、SAM2 がどこで動くかを確かめます。
+- [1 枚の画像で粒を数える](workflow.qmd): 画像を開いてから結果を出力するまでの手順です。
+- [出力](outputs.qmd): 画像ごとに書き出すファイルと、その列の意味です。
+- [解析を開き直す](resume.qmd): 出力した画像を、あとで確かめたり直したりします。
+- [機械学習用のデータセット](dataset.qmd): 確認済みの結果を、モデルの学習用にまとめます。
+- [設定ファイル](settings.qmd): パネルを開いたときの値を変えます。
+- [トラブルシューティング](troubleshooting.qmd)
+- [重複マスク削除の仕組み](methods/duplicate-masks.qmd)
+
+## 引用
+
+研究に SAM Particle Counter を使った場合は、使った版を引用してください。
+DOI [10.5281/zenodo.19678862](https://doi.org/10.5281/zenodo.19678862) は Zenodo の最新版のページにつながり、そこに版ごとの DOI が載っています。
+出力に使った版は、その `metadata.yaml` と `particle_counts.csv` に記録されています（[出力](outputs.qmd)を参照）。
+引用の情報は [`CITATION.cff`](https://github.com/maple60/sam-particle-counter/blob/main/CITATION.cff) にもあります。
+
+SAM Particle Counter は [BSD 3-Clause License](https://github.com/maple60/sam-particle-counter/blob/main/LICENSE) のオープンソースソフトウェアで、コードは [GitHub](https://github.com/maple60/sam-particle-counter) にあります。

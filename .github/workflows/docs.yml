@@ -1,0 +1,64 @@
+# Renders the documentation site (docs/) and publishes it on GitHub Pages.
+#
+# - On a pull request, the site is only rendered, so a broken page shows up
+#   before merging.
+# - On a push to main that changes docs/ (or this file), it is rendered and
+#   published. It can also be started by hand from the Actions tab.
+# - The rendered HTML (docs/_site) is not committed.
+# - The repository's Settings > Pages > Source must be "GitHub Actions".
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Publishing runs one at a time and is never cancelled halfway.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same Quarto as for rendering by hand.
+      - uses: quarto-dev/quarto-actions/setup@v2.2.0
+        with:
+          version: 1.11.9
+
+      # English pages at the top of the site, Japanese ones under ja/.
+      - name: Render
+        run: quarto render docs
+
+      - uses: actions/upload-pages-artifact@v5.0.0
+        if: github.event_name != 'pull_request'
+        with:
+          path: docs/_site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1

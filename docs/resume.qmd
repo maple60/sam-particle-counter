@@ -1,0 +1,14 @@
+---
+title: Reopen an analysis
+---
+
+To check or fix an analysis later, reopen its export folder.
+
+1. Click **Reopen Analysis...** in **1. Image** and choose the image's export folder (for example `outputs/example_01`).
+2. The original image opens again with the ROI, the cropped image and the labels as they were exported. The labels layer is selected, so you can continue editing. Layers that are open are closed first, after you confirm.
+3. If the original image has been moved, you are asked where it is. A file is accepted only if its contents (SHA-256) match the record, so a different image cannot be used by mistake.
+4. Export again when you are done. The output folder is set to the one the analysis came from, so the same folder and the same row of `particle_counts.csv` are updated.
+
+When reopened, **Reviewed** is set as it was at the last export.
+
+Folders exported by version 0.1.0 (named with a date and time, with `run_metadata.json`) cannot be reopened, because they do not record the original image.

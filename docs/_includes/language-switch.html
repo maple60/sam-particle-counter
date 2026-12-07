@@ -1,0 +1,22 @@
+<script>
+// The English pages are at the top of the site and the Japanese ones under ja/,
+// with the same file names. "English" and "日本語" in the navbar lead to this
+// page in that language, and the site title to the home page of this one.
+document.addEventListener("DOMContentLoaded", () => {
+  const offset = document.querySelector('meta[name="quarto:offset"]')?.content ?? "./";
+  const root = new URL(offset, window.location.href);
+  const page = window.location.pathname.slice(root.pathname.length);
+  const japanese = document.documentElement.lang === "ja";
+  const englishPage = (japanese ? page.slice("ja/".length) : page) || "index.html";
+  for (const link of document.querySelectorAll(".navbar .nav-link")) {
+    const language = { English: "en", 日本語: "ja" }[link.textContent.trim()];
+    if (!language) continue;
+    link.href = new URL((language === "ja" ? "ja/" : "") + englishPage, root);
+    link.lang = language;
+    link.hreflang = language;
+    link.classList.toggle("active", (language === "ja") === japanese);
+  }
+  const brand = document.querySelector(".navbar-brand");
+  if (brand) brand.href = new URL(japanese ? "ja/index.html" : "index.html", root);
+});
+</script>
