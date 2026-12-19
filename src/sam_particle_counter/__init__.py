@@ -1,4 +1,4 @@
-"""SAM Particle Counter: count particles with SAM2 and fix the result in napari."""
+"""SAM Particle Counter: count particles with SAM2 or SAM 3 and fix the result in napari."""
 
 from importlib.metadata import PackageNotFoundError, version
 

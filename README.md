@@ -13,7 +13,7 @@
   Left: original / Right: final overlay
 </p>
 
-SAM Particle Counter is a desktop application for counting particles from image data using [SAM2](https://ai.meta.com/research/sam2/)-assisted segmentation and [napari](https://napari.org/stable/)-based visualization.
+SAM Particle Counter is a desktop application for counting particles from image data using [SAM2](https://ai.meta.com/research/sam2/) or [SAM 3](https://huggingface.co/facebook/sam3) for segmentation and [napari](https://napari.org/stable/)-based visualization.
 
 [Online manual is available here](https://maple60.github.io/sam-particle-counter/) (also [in Japanese](https://maple60.github.io/sam-particle-counter/ja/))
 
@@ -32,6 +32,7 @@ You do not need to install Python or [uv](https://docs.astral.sh/uv/) yourself. 
 
 ```bash
 git clone https://github.com/maple60/sam-particle-counter.git
+cd sam-particle-counter
 ```
 
 You can also use `Code > Download ZIP` on GitHub. A ZIP copy works the same, but it cannot check for updates.
@@ -67,7 +68,7 @@ napari opens with the SAM Particle Counter panel on the right. In a napari windo
 To see the versions, the GPU and the checkpoint without starting the app, run the launcher with `--check`:
 
 ```powershell
-setup\run_windows.bat --check
+.\setup\run_windows.bat --check
 ```
 
 ```bash
@@ -80,6 +81,7 @@ PyTorch: 2.10.0+cu128 (CUDA build: 12.8)
 NVIDIA GPU: NVIDIA GeForce RTX 4060 Ti, driver 610.88
 SAM2 runs on the GPU: NVIDIA GeForce RTX 4060 Ti (CUDA 12.8).
 SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.pt
+SAM 3 checkpoint (facebook/sam3): not downloaded or incomplete (optional)
 ```
 
 ### Coming from version 0.1.0
@@ -111,13 +113,51 @@ Exports marked **Reviewed** can also be gathered into a dataset for training det
 
 A **Next step** box over the image says what to do at each step, and the button to press next is outlined in blue.
 
-The values the panel starts with (the SAM2 parameters, the brush size, the output folder, the guide and the language) are kept in a settings file, `sam_particle_counter.yaml`. Save the current values with **`Save Current Values as Defaults`** in *6. Settings*, or edit the file; see the [manual](https://maple60.github.io/sam-particle-counter/settings.html). The repository has only `sam_particle_counter.example.yaml`, which is copied to your own file on the first start.
+The values the panel starts with (the model and its parameters, the brush size, the output folder, the guide and the language) are kept in a settings file, `sam_particle_counter.yaml`. Save the current values with **`Save Current Values as Defaults`** in *6. Settings*, or edit the file; see the [manual](https://maple60.github.io/sam-particle-counter/settings.html). The repository has only `sam_particle_counter.example.yaml`, which is copied to your own file on the first start.
 
 The panel is in Japanese on a computer set to Japanese and in English otherwise. To choose, pick the language in *6. Settings* (the environment variable `SAM_PARTICLE_COUNTER_LANGUAGE`, set to `en` or `ja`, takes precedence).
 
+## First use of SAM 3
+
+**The app downloads and stores the model files automatically.**
+The default SAM2 needs no access request. Each SAM 3 user should follow these steps.
+
+1. Sign in to your own [Hugging Face account](https://huggingface.co/login). Review the terms and information sharing notice on [facebook/sam3](https://huggingface.co/facebook/sam3) and request access. Continue once that account has access.
+2. In the app folder containing `pyproject.toml`, run the three commands for your OS in order.
+   The first sets up Python and the packages. On a new computer, `not downloaded or incomplete (optional)` for SAM 3 is expected.
+
+   **Windows (PowerShell)**
+
+   ```powershell
+   .\setup\run_windows.bat --check
+   .\.venv\Scripts\hf.exe auth login
+   .\.venv\Scripts\hf.exe auth whoami
+   ```
+
+   **macOS and Linux (Terminal)**
+
+   ```bash
+   ./setup/run.sh --check
+   ./.venv/bin/hf auth login
+   ./.venv/bin/hf auth whoami
+   ```
+
+   On the second command, choose **Log in with your browser**, open the URL shown, enter the code and approve the login.
+   Check that the third command shows the username that has access to the model.
+3. Start the app as usual and open `examples/data/example_01.jpg`. Draw a rectangle around the particles, crop and choose **SAM 3 (text prompt)** under **Model** in section 3.
+   Leave **Target (English)** at `brown objects` and click **Run SAM 3**.
+   The first run downloads about 3.4 GB of weights and the supporting files. Look for colored labels and a particle count.
+
+Subsequent runs reuse the cached files for the same revision. Images and prompts stay on your computer.
+See the [setup instructions](docs/getting-started.qmd#sam3-setup) for cache locations and login problems.
+Check the masks individually because the phrase and the crop can both affect the count.
+
+SAM 3 exports go to `outputs/<image name>_sam3/` and have their own row in `particle_counts.csv`, separate from SAM2.
+To reuse the model and phrase next time, click **Save Current Values as Defaults** in **6. Settings**.
+
 ## Development
 
-The code is in `src/sam_particle_counter/`. The image and mask processing (`masks.py`, `export.py`, `roi.py`), running SAM2 with progress and cancel (`segmentation.py`), the analysis record and reopening (`provenance.py`, `resume.py`), the ML dataset (`dataset.py`), the SAM2 loading (`sam2_model.py`), the GPU check (`environment.py`), the settings file (`settings.py`) and the panel's English and Japanese texts (`i18n.py`) do not import napari. The napari side is `controller.py` (the layers and what each button does), `_widget.py` (the panel and the SAM2 thread) and `widgets/` (the Qt controls; `fix.py`, the fix tools tied to the labels layer; `guide.py` and `navigation.py`, the guide box and how it picks the next step; `settings.py`, section 6).
+The code is in `src/sam_particle_counter/`. The image and mask processing (`masks.py`, `export.py`, `roi.py`), running inference with progress and cancel (`segmentation.py`), the analysis record and reopening (`provenance.py`, `resume.py`), the ML dataset (`dataset.py`), model loading (`sam2_model.py`, `sam3_model.py`), the GPU check (`environment.py`), the settings file (`settings.py`) and the panel's English and Japanese texts (`i18n.py`) do not import napari. The napari side is `controller.py` (the layers and what each button does), `_widget.py` (the panel and the inference thread) and `widgets/` (the Qt controls; `fix.py`, the fix tools tied to the labels layer; `guide.py` and `navigation.py`, the guide box and how it picks the next step; `settings.py`, section 6).
 
 Without the launcher, `uv run sam-particle-counter` starts the app. Run the tests with:
 

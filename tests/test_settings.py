@@ -28,6 +28,18 @@ def test_recommended_values_are_the_sam2_defaults():
     assert loaded.values == DEFAULT_SETTINGS
     assert loaded.auto_params() == AutoParams()
     assert loaded.warnings == []
+    assert loaded.values["segmentation"]["model"] == "sam2"
+
+
+def test_invalid_model_and_sam3_options_keep_defaults():
+    values, warnings = merge_settings(
+        {
+            "segmentation": {"model": "unknown"},
+            "sam3": {"prompt": " ", "threshold": -1, "mask_threshold": float("nan")},
+        }
+    )
+    assert values == DEFAULT_SETTINGS
+    assert len(warnings) == 4
 
 
 def test_committed_example_is_the_recommended_values():

@@ -7,7 +7,7 @@ aliases:
 ---
 
 SAM Particle Counter は、画像の中の粒を数えるアプリです。
-選んだ範囲の粒を [SAM2](https://ai.meta.com/research/sam2/) が見つけ、その結果を [napari](https://napari.org/stable/) の上で確かめて直すと、粒の数、粒ごとの計測値、どのように解析したかの記録を出力します。
+選んだ範囲の粒を [SAM2](https://ai.meta.com/research/sam2/) または [SAM 3](https://huggingface.co/facebook/sam3) が見つけ、その結果を [napari](https://napari.org/stable/) の上で確かめて直すと、粒の数、粒ごとの計測値、どのように解析したかの記録を出力します。
 
 ![SAM2 が粒を見つけたあとの SAM Particle Counter のパネル（右）](../images/ja/sam2_segmentation.webp)
 
@@ -18,7 +18,7 @@ SAM Particle Counter は、画像の中の粒を数えるアプリです。
 
 1. **画像**: 画像を開く。出力した解析を開き直す
 2. **数える範囲（ROI）**: 長方形を描いて、その範囲を切り抜く
-3. **SAM2 で粒を見つける**: 切り抜いた画像で SAM2 を実行する
+3. **粒を見つける** で SAM2（自動）または SAM 3（語句で指定）を実行する
 4. **手で直す**: ラベルを直す
 5. **出力**: 結果を保存する
 6. **設定**: 自分で決めた初期値を残す

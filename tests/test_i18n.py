@@ -26,11 +26,11 @@ def test_texts_can_be_printed_on_a_japanese_windows_console(key):
 def test_texts_follow_the_chosen_language():
     try:
         i18n.set_language("ja")
-        assert i18n.tr("run") == "SAM2 を実行"
-        assert i18n.tr("fix.count", count=3, sam2=4) == "粒の数: 3（SAM2 の結果は 4）"
+        assert i18n.tr("run", model="SAM2") == "SAM2 を実行"
+        assert i18n.tr("fix.count", count=3, model="SAM2", automatic=4) == "粒の数: 3（SAM2 の結果は 4）"
         i18n.set_language("fr")  # not available
         assert i18n.get_language() == "en"
-        assert i18n.tr("run") == "Run SAM2"
+        assert i18n.tr("run", model="SAM2") == "Run SAM2"
     finally:
         i18n.set_language("en")
 

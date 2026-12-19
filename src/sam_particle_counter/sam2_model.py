@@ -73,6 +73,11 @@ class Sam2Models:
         # "cuda", "mps" or "cpu" once the model is loaded; recorded with each run.
         self.device: str | None = None
 
+    def release(self) -> None:
+        """Free the GPU for SAM 3, including the generators' model references."""
+        self._mask_generators.clear()
+        self._model = self.device = None
+
     def _shared_model(self):
         """One SAM2 model for all parameter sets.
 

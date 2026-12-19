@@ -16,6 +16,7 @@ The launcher installs uv (after asking), and uv installs Python 3.12 and the pac
 
 ```bash
 git clone https://github.com/maple60/sam-particle-counter.git
+cd sam-particle-counter
 ```
 
 You can also use `Code > Download ZIP` on [GitHub](https://github.com/maple60/sam-particle-counter).
@@ -55,7 +56,7 @@ Then go on to [Count particles in an image](workflow.qmd).
 To see the versions, the GPU and the checkpoint without starting the app, run the launcher with `--check`:
 
 ```powershell
-setup\run_windows.bat --check
+.\setup\run_windows.bat --check
 ```
 
 ```bash
@@ -68,7 +69,67 @@ PyTorch: 2.10.0+cu128 (CUDA build: 12.8)
 NVIDIA GPU: NVIDIA GeForce RTX 4060 Ti, driver 610.88
 SAM2 runs on the GPU: NVIDIA GeForce RTX 4060 Ti (CUDA 12.8).
 SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.pt
+SAM 3 checkpoint (facebook/sam3): not downloaded or incomplete (optional)
 ```
+
+`--check` inspects local model files. It does not download checkpoints or check your Hugging Face account.
+On a new PC, `not downloaded yet` and `not downloaded or incomplete (optional)` are expected.
+
+## First use of SAM 3 {#sam3-setup}
+
+**The app downloads and stores both models for you.**
+The default [SAM2](https://huggingface.co/facebook/sam2.1-hiera-large) needs no access request.
+Allow about 3.4 GB of additional disk space for SAM 3 and connect to the internet for the first download.
+
+### 1. Request access in a browser
+
+1. [Log in to Hugging Face](https://huggingface.co/login) with your own account or [create an account](https://huggingface.co/join).
+2. Open [facebook/sam3](https://huggingface.co/facebook/sam3). Review the terms and the information shared with Meta.
+   If you agree, complete the form and request access.
+3. Continue when that account has access to the model files. You can use SAM2 while [approval is pending](https://huggingface.co/docs/hub/models-gated#access-gated-models-as-a-user).
+
+### 2. Sign in on the computer running the app
+
+The browser request grants access to your account. The following commands let the app use that account.
+Run one line at a time in the folder containing `pyproject.toml`.
+The first line prepares Python and the Hugging Face command `hf`.
+
+**Windows**. Open the app folder in File Explorer, type `powershell` in the address bar and press Enter.
+
+```powershell
+.\setup\run_windows.bat --check
+.\.venv\Scripts\hf.exe auth login
+.\.venv\Scripts\hf.exe auth whoami
+```
+
+**macOS and Linux**. Open a terminal in the app folder.
+
+```bash
+./setup/run.sh --check
+./.venv/bin/hf auth login
+./.venv/bin/hf auth whoami
+```
+
+- On line two, choose **Log in with your browser**. Open the URL shown, enter the code and approve the login with the account that has access.
+- On line three, check that `auth whoami` shows the approved username. If you already signed in on this computer, you can skip line two.
+  See the [Hugging Face login instructions](https://huggingface.co/docs/huggingface_hub/guides/cli#hf-auth-login).
+
+### 3. Check the download with an example
+
+1. [Start the app](#start-the-app) and open `examples/data/example_01.jpg`.
+2. Draw a rectangle around the particles and click **Crop to ROI**.
+3. In **3. Find particles**, choose **SAM 3 (text prompt)**, enter `brown objects` in **Target (English)** and click **Run SAM 3**.
+4. Wait for the app to download `model.safetensors` and its configuration and tokenizer files. Look for colored labels, particle numbers and the count.
+   The image and text are processed locally.
+
+### Where the files are stored
+
+Later runs reuse the cached files for the same model revision.
+The [Hugging Face cache](https://huggingface.co/docs/huggingface_hub/guides/manage-cache) defaults to `%USERPROFILE%\.cache\huggingface\hub` on Windows and `~/.cache/huggingface/hub` on macOS and Linux.
+Run `--check` again to see the actual path on the `SAM 3 checkpoint (facebook/sam3)` line.
+The app cannot load SAM 3 from `sam3.pt` or a single weights file placed in `sam2_repo/checkpoints/`.
+
+See [login and download troubleshooting](troubleshooting.qmd#sam3-download) if the files are missing.
 
 ## Coming from version 0.1.0
 

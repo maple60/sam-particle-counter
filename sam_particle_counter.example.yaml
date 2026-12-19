@@ -3,10 +3,12 @@
 # Delete a key (or press "Reset to Recommended Values" in "6. Settings") to go
 # back to the recommended value. After editing, press "Reload" in the panel.
 
+segmentation:
+  # Choose sam2 (automatic) or sam3 (text prompt, requires facebook/sam3 access).
+  model: sam2
+
 sam2:
-  # The starting values of "SAM2 parameters" in "3. Find particles with SAM2";
-  # hover over a name there for its explanation. Decimals are rounded to two
-  # places, as in the panel.
+  # Starting values for the SAM2 parameters in section 3.
   # Points along each side of the grid SAM2 tries (8 to 128).
   points_per_side: 56
   # Masks SAM2 rates below this quality are dropped (0 to 1).
@@ -27,6 +29,13 @@ sam2:
   contain_thresh: 0.9
   # Two masks overlapping at least this much (IoU) are duplicates (0 to 1).
   iou_thresh: 0.7
+
+sam3:
+  # Describe the particles with a short English phrase.
+  prompt: brown objects
+  # Minimum detection score and per-pixel mask threshold (0 to 1).
+  threshold: 0.5
+  mask_threshold: 0.5
 
 fix:
   # Brush size in "4. Fix by hand", in pixels (1 to 200).

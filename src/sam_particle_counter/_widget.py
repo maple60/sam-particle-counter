@@ -1,15 +1,15 @@
 """The dock widget napari opens (Plugins > SAM Particle Counter).
 
 It builds the panel (:mod:`.widgets.controls`), connects its buttons to the
-controller (:mod:`.controller`) and runs SAM2 in a background thread, so
-the window stays responsive and shows how far SAM2 has got. To find what a
+controller (:mod:`.controller`) and runs inference in a background thread, so
+the window stays responsive and shows progress. To find what a
 button does, start at :meth:`ParticleCounterWidget._connect`.
 
-SAM2 runs in a new Python thread for each run. Running it from Qt's thread
+Inference runs in a new Python thread for each run. Running it from Qt's thread
 pool (superqt's ``create_worker``) crashed the second run on Windows with a
 heap corruption (0xc0000374), even without touching any layer.
 
-The defaults (SAM2 parameters, brush size, output folder, guide, language)
+The defaults (model and parameters, brush size, output folder, guide, language)
 come from the settings file (:mod:`.settings`, section 6 of the panel), and
 a box over the image says what to do next (:mod:`.widgets.guide`,
 :mod:`.widgets.navigation`).
@@ -32,22 +32,23 @@ from qtpy.QtWidgets import QFileDialog, QWidget
 
 from . import segmentation
 from .controller import Stage, WorkflowController, image_filter
-from .i18n import choose_language, set_language, tr
+from .i18n import MODEL_NAMES, choose_language, set_language, tr
 from .sam2_model import Sam2Models
+from .sam3_model import Sam3Params
 from .widgets.controls import STAGE_SECTIONS, PanelControls
 from .widgets.fix import FixTools
 from .widgets.guide import GuideBox
 from .widgets.navigation import WorkflowNavigation
 from .widgets.settings import PanelSettings, settings_language
 
-# How often the elapsed time is redrawn while SAM2 runs (ms).
+# How often the elapsed time is redrawn during inference (ms).
 TICK_MS = 500
 # The remaining time is guessed once this share of the work is done.
 MIN_FRACTION_FOR_ESTIMATE = 0.05
 
 
 class _Relay(QObject):
-    """Carries calls from the SAM2 thread to the main thread (Qt queues them)."""
+    """Carries calls from the worker thread to the main thread (Qt queues them)."""
 
     message = Signal(str)
     progress = Signal(int, int)
@@ -56,7 +57,7 @@ class _Relay(QObject):
 
 
 def _emit(relay: _Relay, signal: str, *args: Any) -> None:
-    """Emit from the SAM2 thread; the panel may have been closed meanwhile."""
+    """Emit from the worker thread; the panel may have been closed meanwhile."""
     try:
         getattr(relay, signal).emit(*args)
     except RuntimeError:  # the relay was deleted with the panel
@@ -64,8 +65,9 @@ def _emit(relay: _Relay, signal: str, *args: Any) -> None:
 
 
 @dataclass
-class _Sam2Job:
+class _SegmentationJob:
     image_name: str
+    backend: str
     started: float = field(default_factory=time.monotonic)
     cancel: threading.Event = field(default_factory=threading.Event)
     done: int = 0
@@ -95,8 +97,8 @@ class ParticleCounterWidget(QWidget):
         self._relay = _Relay(self)
         self._relay.message.connect(show_info)
         self._relay.progress.connect(self._on_progress)
-        self._relay.done.connect(self._on_sam2_done)
-        self._job: _Sam2Job | None = None
+        self._relay.done.connect(self._on_segmentation_done)
+        self._job: _SegmentationJob | None = None
         self._shown_stage: Stage | None = None
         self._shown_image: str | None = None
         self._refresh_timer = QTimer(self)
@@ -130,8 +132,8 @@ class ParticleCounterWidget(QWidget):
         c.reopen_button.clicked.connect(self.choose_analysis)
         c.close_image_button.clicked.connect(self.controller.close_image)
         c.crop_button.clicked.connect(self.controller.crop_to_roi)
-        c.run_button.clicked.connect(self.run_sam2)
-        c.cancel_button.clicked.connect(self.cancel_sam2)
+        c.run_button.clicked.connect(self.run_segmentation)
+        c.cancel_button.clicked.connect(self.cancel_segmentation)
         c.browse_button.clicked.connect(self.choose_output_dir)
         c.export_button.clicked.connect(self.export)
         c.dataset_button.clicked.connect(self.build_dataset)
@@ -179,12 +181,12 @@ class ParticleCounterWidget(QWidget):
         c.set_image(image.name if image else None, image.data.shape if image else None)
         c.roi_hint.setText(tr("roi.hint", layer=names.roi if names else "<image>_ROI"))
         if busy and controller.labels_layer() is not None:
-            c.fix_hint.setText(tr("fix.locked"))
+            c.fix_hint.setText(tr("fix.locked", model=MODEL_NAMES[self._job.backend]))
         else:
             c.fix_hint.setText(tr("fix.hint", layer=names.labels if names else "labels"))
         self.fix.attach()
         controller.refresh_ids()
-        c.set_counts(controller.particle_counts())
+        c.set_counts(controller.particle_counts(), names.backend if names else "sam2")
         if stage != self._shown_stage:
             self._shown_stage = stage
             c.open_sections(*STAGE_SECTIONS[stage])
@@ -232,28 +234,45 @@ class ParticleCounterWidget(QWidget):
         # Exporting again then updates the same folder.
         self.controls.output_dir_input.setText(str(analysis.folder.parent))
         self.controls.reviewed_checkbox.setChecked(analysis.reviewed)
+        self.controls.set_model(analysis.backend)
+        if analysis.backend == "sam3":
+            self.controls.sam3_parameters.set_value(Sam3Params(**analysis.run["sam3_params"]))
+        self.controls.show_progress(None)
         return True
 
-    # --- 3. SAM2 ------------------------------------------------------------------
+    # --- 3. Find particles --------------------------------------------------------
 
     def run_sam2(self) -> bool:
-        """Start SAM2 on the crop in a background thread."""
+        """Explicit SAM2 run for existing scripts."""
+        if self._job is None:
+            self.controls.set_model("sam2")
+        return self.run_segmentation()
+
+    def run_segmentation(self) -> bool:
+        """Read the selected model and its parameters before leaving the Qt thread."""
         if self._job is not None:
-            show_info(tr("msg.busy"))
+            show_info(tr("msg.busy", model=MODEL_NAMES[self._job.backend]))
             return False
-        image_rgb = self.controller.prepare_segmentation()
+        backend = self.controls.model_combo.currentData()
+        if backend == "sam3":
+            params = self.controls.sam3_parameters.value()
+            if not params.prompt:
+                show_warning(tr("sam3.empty"))
+                self.controls.sam3_parameters.prompt.setFocus()
+                return False
+        else:
+            params = self.controls.parameters.value()
+        image_rgb = self.controller.prepare_segmentation(backend)
         if image_rgb is None:
             return False
-        job = _Sam2Job(image_name=self.controller.names.image)
-        models, relay = self.controller.sam2_models, self._relay
-        params = self.controls.parameters.value()
+        job = _SegmentationJob(image_name=self.controller.names.image, backend=backend)
+        predict, relay = self.controller.predict, self._relay
         image_rgb = image_rgb.copy()  # the thread's own pixels, not a view of the layer
 
         def work() -> None:
             result = error = None
             try:
-                result = segmentation.segment(
-                    models,
+                result = predict(
                     image_rgb,
                     params,
                     progress=lambda done, total: _emit(relay, "progress", done, total),
@@ -263,7 +282,7 @@ class ParticleCounterWidget(QWidget):
                 error = caught
             _emit(relay, "done", job, result, error)
 
-        job.thread = threading.Thread(target=work, name="sam2", daemon=True)
+        job.thread = threading.Thread(target=work, name=backend, daemon=True)
         self._job = job
         # Edits made now would be lost when the result replaces the labels.
         self.controller.lock_labels(True)
@@ -273,7 +292,7 @@ class ParticleCounterWidget(QWidget):
         job.thread.start()
         return True
 
-    def cancel_sam2(self) -> None:
+    def cancel_segmentation(self) -> None:
         if self._job is not None:
             self._job.cancel.set()
             self._show_job()
@@ -299,9 +318,10 @@ class ParticleCounterWidget(QWidget):
         if job.cancel.is_set():
             text = tr("progress.cancelling")
         elif not job.total:
-            text = tr("progress.loading")
+            text = tr("progress.loading", model=MODEL_NAMES[job.backend])
         elif job.done >= job.total:
-            text = tr("progress.finishing", elapsed=elapsed)
+            key = "sam3.finishing" if job.backend == "sam3" else "progress.finishing"
+            text = tr(key, elapsed=elapsed)
         else:
             fraction = job.done / job.total
             text = tr("progress.running", elapsed=elapsed)
@@ -314,9 +334,9 @@ class ParticleCounterWidget(QWidget):
         self.controls.show_progress(job.done, job.total, text)
         self.controls.cancel_button.setEnabled(not job.cancel.is_set())
 
-    def _on_sam2_done(
+    def _on_segmentation_done(
         self,
-        job: _Sam2Job,
+        job: _SegmentationJob,
         result: segmentation.SegmentationResult | None,
         error: BaseException | None,
     ) -> None:
@@ -328,14 +348,16 @@ class ParticleCounterWidget(QWidget):
             self.controls.show_progress(None, text=tr("progress.cancelled"))
         elif error is not None:
             traceback.print_exception(type(error), error, error.__traceback__)
-            self.controls.show_progress(None, text=tr("progress.failed"))
-            show_warning(tr("msg.sam2_failed", error=error))
+            model = MODEL_NAMES[job.backend]
+            self.controls.show_progress(None, text=tr("progress.failed", model=model))
+            show_warning(tr("msg.segment_failed", model=model, error=error))
         else:
             labels = self.controller.apply_segmentation(result, job.image_name)
             text = ""
             if labels is not None:
+                self.controls.reviewed_checkbox.setChecked(False)
                 text = tr(
-                    "progress.done",
+                    "sam3.done" if job.backend == "sam3" else "progress.done",
                     count=result.count,
                     removed=result.removed_count,
                     large=result.large_removed_count,
@@ -344,7 +366,7 @@ class ParticleCounterWidget(QWidget):
                 # Section 3 folds away now that the labels are there.
                 show_info(text)
             self.controls.show_progress(None, text=text)
-        # The old labels if SAM2 was cancelled, failed or its result was not used.
+        # The old labels if inference was cancelled, failed or its result was not used.
         self.controller.lock_labels(False)
         self.refresh()
 
@@ -372,9 +394,9 @@ class ParticleCounterWidget(QWidget):
 
 
 def _shut_down(
-    controller: WorkflowController, fix: FixTools, guide: GuideBox, job: _Sam2Job | None
+    controller: WorkflowController, fix: FixTools, guide: GuideBox, job: _SegmentationJob | None
 ) -> None:
-    """The panel was closed: stop SAM2 and stop listening to the viewer."""
+    """The panel was closed: stop inference and stop listening to the viewer."""
     fix.detach()  # its buttons are gone
     try:
         guide.deleteLater()  # it may sit on napari's window, which stays

@@ -11,7 +11,7 @@
   Left: original / Right: final overlay
 </p>
 
-SAM Particle Counter は、[SAM2](https://ai.meta.com/research/sam2/) を用いたセグメンテーションと [napari](https://napari.org/stable/) ベースの可視化により、画像データから粒をカウントするデスクトップアプリケーションです。
+SAM Particle Counter は、[SAM2](https://ai.meta.com/research/sam2/) または [SAM 3](https://huggingface.co/facebook/sam3) を用いたセグメンテーションと [napari](https://napari.org/stable/) ベースの可視化により、画像データから粒をカウントするデスクトップアプリケーションです。
 
 [オンラインマニュアルはこちらからご覧ください。](https://maple60.github.io/sam-particle-counter/ja/)
 
@@ -30,6 +30,7 @@ Python と [uv](https://docs.astral.sh/uv/) を自分で入れておく必要は
 
 ```bash
 git clone https://github.com/maple60/sam-particle-counter.git
+cd sam-particle-counter
 ```
 
 GitHub の `Code > Download ZIP` からダウンロードしても動きます。ただし ZIP で取ってきた場合は、更新の確認ができません。
@@ -65,7 +66,7 @@ NVIDIA の GPU があるのに CPU で動く場合は、ドライバが古いな
 アプリを起動せずに、各ソフトの版、GPU、チェックポイントの場所を確かめるには、起動用スクリプトに `--check` を付けて実行します。
 
 ```powershell
-setup\run_windows.bat --check
+.\setup\run_windows.bat --check
 ```
 
 ```bash
@@ -78,6 +79,7 @@ PyTorch: 2.10.0+cu128 (CUDA build: 12.8)
 NVIDIA GPU: NVIDIA GeForce RTX 4060 Ti, driver 610.88
 SAM2 runs on the GPU: NVIDIA GeForce RTX 4060 Ti (CUDA 12.8).
 SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.pt
+SAM 3 checkpoint (facebook/sam3): not downloaded or incomplete (optional)
 ```
 
 ### 0.1.0 から移る場合
@@ -109,13 +111,54 @@ SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.p
 
 画像の上の「次の操作」の枠に、その時々で何をするかが出ます。次に押すボタンは、青い線で囲まれます。
 
-パネルを開いたときの値（SAM2 のパラメータ、ブラシの太さ、出力先、案内、言語）は、設定ファイル `sam_particle_counter.yaml` に入っています。「6. 設定」の **`今の値を初期値として保存`** で今の値を保存するか、ファイルを書き換えます。詳しくは[マニュアル](https://maple60.github.io/sam-particle-counter/ja/settings.html)を見てください。リポジトリにあるのは `sam_particle_counter.example.yaml` だけで、初めて起動したときに、これを写して自分用のファイルを作ります。
+パネルを開いたときの値（モデルとパラメータ、ブラシの太さ、出力先、案内、言語）は、設定ファイル `sam_particle_counter.yaml` に入っています。「6. 設定」の **`今の値を初期値として保存`** で今の値を保存するか、ファイルを書き換えます。詳しくは[マニュアル](https://maple60.github.io/sam-particle-counter/ja/settings.html)を見てください。リポジトリにあるのは `sam_particle_counter.example.yaml` だけで、初めて起動したときに、これを写して自分用のファイルを作ります。
 
 パネルは、パソコンの言語が日本語なら日本語で、それ以外なら英語で表示されます。言語は「6. 設定」で選べます（環境変数 `SAM_PARTICLE_COUNTER_LANGUAGE` を `ja` か `en` にしたときは、そちらが優先されます）。
 
+## SAM 3 を初めて使うとき
+
+**チェックポイントを手で配置する必要はありません。**
+既定の SAM2 は申請なしで使えます。SAM 3 は利用者ごとに次の準備をします。
+
+1. [Hugging Face](https://huggingface.co/login) に自分のアカウントでログインし、[facebook/sam3](https://huggingface.co/facebook/sam3) の利用条件と情報共有の内容を確認して申請します。
+   そのアカウントにアクセスが許可されてから次に進みます。
+2. アプリのフォルダ（`pyproject.toml` がある場所）で、使っている OS のコマンドを上から順に実行します。
+   1 行目は Python 環境を準備します。初回に SAM 3 が `not downloaded or incomplete (optional)` と出ても正常です。
+
+   **Windows（PowerShell）**
+
+   ```powershell
+   .\setup\run_windows.bat --check
+   .\.venv\Scripts\hf.exe auth login
+   .\.venv\Scripts\hf.exe auth whoami
+   ```
+
+   **macOS・Linux（ターミナル）**
+
+   ```bash
+   ./setup/run.sh --check
+   ./.venv/bin/hf auth login
+   ./.venv/bin/hf auth whoami
+   ```
+
+   2 行目で **Log in with your browser** を選び、表示された URL を開いてコードを入力し、ログインを許可します。
+   3 行目で、申請が承認されたユーザー名が出ることを確認します。
+3. 通常どおりアプリを起動し、`examples/data/example_01.jpg` を開きます。
+   数える範囲を囲んで切り抜いたら **3. 粒を見つける** の **モデル** を **SAM 3（語句で指定）** に切り替えます。
+   **対象（英語）** は `brown objects` のまま **SAM 3 を実行** を押します。
+   初回に約 3.4 GB の重みと必要な設定ファイルを自動取得します。
+   粒が色分けされて個数が出たら準備完了です。
+
+同じ版のファイルがそろっていれば、次回からはそのまま使えます。画像と語句はこのパソコンで処理します。
+保存場所や認証エラーについては[導入手順](docs/ja/getting-started.qmd#sam3-setup)を参照してください。
+語句や切り抜き範囲で結果が変わるため、粒ごとにマスクを確認してください。
+
+SAM 3 の出力先は `outputs/<画像の名前>_sam3/` です。SAM2 の結果と別に保存し、`particle_counts.csv` にも別の行で記録します。
+次回も同じモデルと語句を使うには **6. 設定** で **今の値を初期値として保存** を押します。
+
 ## 開発
 
-コードは `src/sam_particle_counter/` にあります。画像とマスクの処理（`masks.py`、`export.py`、`roi.py`）、進み具合の表示と中止ができる SAM2 の実行（`segmentation.py`）、解析の記録と開き直し（`provenance.py`、`resume.py`）、機械学習用のデータセット（`dataset.py`）、SAM2 の読み込み（`sam2_model.py`）、GPU の確認（`environment.py`）、設定ファイル（`settings.py`）、パネルの英語と日本語の文言（`i18n.py`）は napari を読み込みません。napari 側は、`controller.py`（レイヤーと各ボタンの処理）、`_widget.py`（パネルと SAM2 のスレッド）、`widgets/`（Qt の部品）です。`widgets/` のうち、`fix.py` はラベルのレイヤーとつながった手で直す道具、`guide.py` と `navigation.py` は案内の枠と次の操作の選び方、`settings.py` はセクション 6 です。
+コードは `src/sam_particle_counter/` にあります。画像とマスクの処理（`masks.py`、`export.py`、`roi.py`）、進み具合の表示と中止ができるモデルの実行（`segmentation.py`）、解析の記録と開き直し（`provenance.py`、`resume.py`）、機械学習用のデータセット（`dataset.py`）、モデルの読み込み（`sam2_model.py`、`sam3_model.py`）、GPU の確認（`environment.py`）、設定ファイル（`settings.py`）、パネルの英語と日本語の文言（`i18n.py`）は napari を読み込みません。napari 側は、`controller.py`（レイヤーと各ボタンの処理）、`_widget.py`（パネルと推論用のスレッド）、`widgets/`（Qt の部品）です。`widgets/` のうち、`fix.py` はラベルのレイヤーとつながった手で直す道具、`guide.py` と `navigation.py` は案内の枠と次の操作の選び方、`settings.py` はセクション 6 です。
 
 起動用スクリプトを使わずに起動するときは `uv run sam-particle-counter` を実行します。テストは次のコマンドで実行します。
 

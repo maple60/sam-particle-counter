@@ -122,8 +122,7 @@ def select_device():
 
 def report_lines() -> list[str]:
     """Full report for ``sam-particle-counter --check``."""
-    from . import __version__
-    from .sam2_model import MODEL_ID, cached_checkpoint
+    from . import __version__, sam2_model, sam3_model
 
     lines = [f"SAM Particle Counter {__version__}"]
     info = torch_info()
@@ -138,9 +137,12 @@ def report_lines() -> list[str]:
     lines.append(report.summary)
     if report.advice:
         lines.append(report.advice)
-    checkpoint = cached_checkpoint()
+    checkpoint = sam2_model.cached_checkpoint()
     if checkpoint is None:
-        lines.append(f"SAM2 checkpoint ({MODEL_ID}): not downloaded yet")
+        lines.append(f"SAM2 checkpoint ({sam2_model.MODEL_ID}): not downloaded yet")
     else:
-        lines.append(f"SAM2 checkpoint ({MODEL_ID}): {checkpoint}")
+        lines.append(f"SAM2 checkpoint ({sam2_model.MODEL_ID}): {checkpoint}")
+    sam3 = sam3_model.cached_checkpoint()
+    status = str(sam3) if sam3 else "not downloaded or incomplete (optional)"
+    lines.append(f"SAM 3 checkpoint ({sam3_model.MODEL_ID}): {status}")
     return lines

@@ -17,6 +17,7 @@ import yaml
 
 from .export import LEGACY_METADATA_FILENAME, METADATA_FILENAME
 from .provenance import file_sha256
+from .settings import merge_settings
 
 
 class MissingSourceImage(ValueError):
@@ -42,7 +43,8 @@ class SavedAnalysis:
     source_sha256: str | None
     source_shape_hw: tuple[int, int]
     roi_bbox_yx: list[int]
-    sam2_labels: np.ndarray  # SAM2 result before manual fixes
+    backend: str
+    auto_labels: np.ndarray  # result before manual fixes
     final_labels: np.ndarray  # the result as exported, with manual fixes
 
     @property
@@ -51,16 +53,21 @@ class SavedAnalysis:
         return bool(self.record.get("reviewed", False))
 
     @property
-    def sam2_run(self) -> dict[str, Any]:
-        """What the SAM2 run recorded, in the form the layers keep it."""
-        sam2 = self.record.get("sam2") or {}
+    def run(self) -> dict[str, Any]:
+        """Restore the model that made the labels, including its original revision."""
+        model = self.record.get(self.backend) or {}
         counts = self.record.get("counts") or {}
         return {
-            "sam2_params": dict(sam2.get("auto_params") or {}),
+            "backend": self.backend,
+            "model_info": {
+                key: model[key] for key in ("model", "checkpoint", "config", "revision") if key in model
+            },
+            f"{self.backend}_params": dict(model.get("auto_params") or {}),
+            "raw_count": counts.get("sam3_raw_count") if self.backend == "sam3" else None,
             "dedup_removed_count": int(counts.get("dedup_removed_count") or 0),
             "large_removed_count": int(counts.get("large_removed_count") or 0),
-            "device": sam2.get("device"),
-            "run_at": sam2.get("run_at"),
+            "device": model.get("device"),
+            "run_at": model.get("run_at"),
         }
 
 
@@ -111,6 +118,15 @@ def read_saved_analysis(path: str | Path) -> SavedAnalysis:
 
     folder = metadata_path.parent
     roi_shape = (ymax - ymin, xmax - xmin)
+    backend = "sam3" if "sam3" in record else "sam2"
+    if backend == "sam3":
+        model = record["sam3"]
+        params = model.get("auto_params") if isinstance(model, dict) else None
+        if not isinstance(params, dict) or not params.get("prompt"):
+            raise ValueError("Invalid SAM 3 parameters in metadata.yaml.")
+        _, warnings = merge_settings({"sam3": params})
+        if warnings:
+            raise ValueError(f"Invalid SAM 3 parameters in metadata.yaml. {warnings[0]}")
     return SavedAnalysis(
         folder=folder,
         record=record,
@@ -119,7 +135,8 @@ def read_saved_analysis(path: str | Path) -> SavedAnalysis:
         source_sha256=source.get("sha256") or None,
         source_shape_hw=shape_hw,
         roi_bbox_yx=[ymin, ymax, xmin, xmax],
-        sam2_labels=_load_labels(folder, "sam2_labels.npy", roi_shape),
+        backend=backend,
+        auto_labels=_load_labels(folder, f"{backend}_labels.npy", roi_shape),
         final_labels=_load_labels(folder, "final_labels.npy", roi_shape),
     )
 

@@ -21,6 +21,7 @@ from string import Formatter
 
 LANGUAGES = {"en": "English", "ja": "日本語"}
 DEFAULT_LANGUAGE = "en"
+MODEL_NAMES = {"sam2": "SAM2", "sam3": "SAM 3"}
 # The settings file's display.language for "follow the computer's language".
 LANGUAGE_AUTO = "auto"
 LANGUAGE_ENV = "SAM_PARTICLE_COUNTER_LANGUAGE"
@@ -29,7 +30,7 @@ TEXTS: dict[str, dict[str, str]] = {
     # --- Sections ----------------------------------------------------------
     "section.image": {"en": "1. Image", "ja": "1. 画像"},
     "section.roi": {"en": "2. Area to count (ROI)", "ja": "2. 数える範囲（ROI）"},
-    "section.segment": {"en": "3. Find particles with SAM2", "ja": "3. SAM2 で粒を見つける"},
+    "section.segment": {"en": "3. Find particles", "ja": "3. 粒を見つける"},
     "section.parameters": {"en": "SAM2 parameters", "ja": "SAM2 のパラメータ"},
     "section.fix": {"en": "4. Fix by hand", "ja": "4. 手で直す"},
     "section.export": {"en": "5. Export", "ja": "5. 出力"},
@@ -67,10 +68,49 @@ TEXTS: dict[str, dict[str, str]] = {
         "複数あるときは、最後に描いたものを使います。",
     },
     "crop": {"en": "Crop to ROI", "ja": "ROI で切り抜く"},
-    # --- 3. SAM2 -----------------------------------------------------------
-    "run": {"en": "Run SAM2", "ja": "SAM2 を実行"},
+    # --- 3. Find particles -------------------------------------------------
+    "model": {"en": "Model", "ja": "モデル"},
+    "model.sam2": {"en": "SAM2 (automatic)", "ja": "SAM2（自動）"},
+    "model.sam3": {"en": "SAM 3 (text prompt)", "ja": "SAM 3（語句で指定）"},
+    "sam3.prompt": {"en": "Target (English)", "ja": "対象（英語）"},
+    "sam3.threshold": {"en": "Detection threshold", "ja": "検出のしきい値"},
+    "sam3.threshold.tip": {
+        "en": "Lower this to include less certain detections.",
+        "ja": "下げると、確信度の低い候補も残ります。",
+    },
+    "sam3.mask_threshold": {"en": "Mask threshold", "ja": "マスクのしきい値"},
+    "sam3.mask_threshold.tip": {
+        "en": "Raise this to keep only pixels more likely to belong to each particle.",
+        "ja": "上げると、粒に含まれる可能性が高い画素だけを残します。",
+    },
+    "sam3.hint": {
+        "en": "Describe the particles in a few words. First use requires access to "
+        "facebook/sam3 on Hugging Face and a 3.4 GB download. Images stay on this computer.",
+        "ja": "数える対象を短い英語で指定します。初回は Hugging Face の facebook/sam3 の利用許可と"
+        "約 3.4 GB のダウンロードが必要です。画像はこのパソコンで処理します。",
+    },
+    "sam3.access": {
+        "en": "Could not fetch SAM 3. Check the connection and disk space, request access at "
+        "https://huggingface.co/facebook/sam3 and sign in with uv run hf auth login.",
+        "ja": "SAM 3 を取得できません。接続と空き容量を確認し、https://huggingface.co/facebook/sam3 "
+        "で利用許可を得てから uv run hf auth login でログインしてください。",
+    },
+    "sam3.empty": {
+        "en": "Enter a short description of the particles, such as brown objects.",
+        "ja": "対象に brown objects などの短い英語の語句を入力してください。",
+    },
+    "sam3.no_masks": {
+        "en": "SAM 3 found no particles. Try another phrase or lower the detection threshold.",
+        "ja": "SAM 3 は粒を見つけられませんでした。語句を変えるか、検出のしきい値を下げてください。",
+    },
+    "sam3.done": {
+        "en": "SAM 3 found {count} particles in {elapsed}.",
+        "ja": "SAM 3 で {count} 個の粒が見つかりました（{elapsed}）。",
+    },
+    "sam3.finishing": {"en": "Assigning labels... {elapsed}", "ja": "番号を付けています... {elapsed}"},
+    "run": {"en": "Run {model}", "ja": "{model} を実行"},
     "cancel": {"en": "Cancel", "ja": "中止"},
-    "progress.loading": {"en": "Loading SAM2...", "ja": "SAM2 を読み込んでいます..."},
+    "progress.loading": {"en": "Loading {model}...", "ja": "{model} を読み込んでいます..."},
     "progress.running": {
         "en": "Finding particles... {elapsed}",
         "ja": "粒を探しています... {elapsed}",
@@ -91,7 +131,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "重複 {removed} 個。",
     },
     "progress.cancelled": {"en": "Canceled.", "ja": "中止しました。"},
-    "progress.failed": {"en": "SAM2 stopped with an error.", "ja": "SAM2 がエラーで止まりました。"},
+    "progress.failed": {"en": "{model} stopped with an error.", "ja": "{model} がエラーで止まりました。"},
     "param.reset": {"en": "Reset to Defaults", "ja": "初期値に戻す"},
     "param.reset.tip": {
         "en": "Go back to the values in the settings file (see 6. Settings).",
@@ -158,9 +198,9 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     # --- 4. Fix ------------------------------------------------------------
     "fix.locked": {
-        "en": "Editing is paused while SAM2 runs. Its result will replace these labels; "
+        "en": "Editing is paused while {model} runs. Its result will replace these labels; "
         "if you cancel, they stay as they are.",
-        "ja": "SAM2 の実行中は編集できません。結果が出るとラベルは置き換わり、"
+        "ja": "{model} の実行中は編集できません。結果が出るとラベルは置き換わり、"
         "中止すると今のまま残ります。",
     },
     "fix.hint": {
@@ -220,8 +260,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "ja": "取り消した編集をもう一度行います（Ctrl+Shift+Z）。",
     },
     "fix.count": {
-        "en": "Particles: {count} (SAM2 found {sam2})",
-        "ja": "粒の数: {count}（SAM2 の結果は {sam2}）",
+        "en": "Particles: {count} ({model} found {automatic})",
+        "ja": "粒の数: {count}（{model} の結果は {automatic}）",
     },
     # --- 5. Export ---------------------------------------------------------
     "export.dir": {"en": "Output folder", "ja": "出力先"},
@@ -251,9 +291,9 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "settings.save": {"en": "Save Current Values as Defaults", "ja": "今の値を初期値として保存"},
     "settings.save.tip": {
-        "en": "Write the SAM2 parameters, the brush size, the output folder and Show guide "
+        "en": "Write the model choice and parameters, the brush size, the output folder and Show guide "
         "to the settings file. The panel starts with them from then on.",
-        "ja": "SAM2 のパラメータ、ブラシの太さ、出力先、「案内を表示」を設定ファイルに書きます。"
+        "ja": "モデルとパラメータ、ブラシの太さ、出力先、「案内を表示」を設定ファイルに書きます。"
         "次からパネルはこの値で始まります。",
     },
     "settings.open": {"en": "Open Settings File", "ja": "設定ファイルを開く"},
@@ -319,9 +359,15 @@ TEXTS: dict[str, dict[str, str]] = {
         "小さい粒を見落としたり、粒でないものを拾ったりするときは、「SAM2 のパラメータ」を変えます"
         "（名前にマウスを置くと説明が出ます）。",
     },
+    "guide.run_sam3": {
+        "en": "Describe the particles in English, then press Run SAM 3. Try brown objects "
+        "for the examples. Check the masks even when the count looks right.",
+        "ja": "対象を英語で入力して「SAM 3 を実行」を押します。作例では brown objects を試せます。"
+        "個数が合っていても、マスクを画像と見比べてください。",
+    },
     "guide.running": {
-        "en": "SAM2 is finding the particles. Cancel stops it and keeps what was there.",
-        "ja": "SAM2 が粒を探しています。「中止」を押すと止まり、前の状態のまま残ります。",
+        "en": "{model} is finding the particles. Cancel stops it and keeps what was there.",
+        "ja": "{model} が粒を探しています。「中止」を押すと止まり、前の状態のまま残ります。",
     },
     "guide.fix": {
         "en": "Compare the colored particles with the image and fix the mistakes in "
@@ -342,10 +388,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "何枚か終えたら、「機械学習用データセットを作る」で確認済みの画像をまとめられます。",
     },
     "guide.settings": {
-        "en": "Save the current SAM2 parameters, brush size and output folder as the defaults, "
+        "en": "Save the current model and parameters, brush size and output folder as the defaults, "
         "or open the settings file to change them by hand. Reset to Recommended Values "
         "goes back to the built-in values.",
-        "ja": "今の SAM2 のパラメータ、ブラシの太さ、出力先を初期値として保存したり、"
+        "ja": "今の モデルとパラメータ、ブラシの太さ、出力先を初期値として保存したり、"
         "設定ファイルを開いて書き換えたりします。「推奨値に戻す」を押すと、組み込みの値に戻ります。",
     },
     # --- Messages ----------------------------------------------------------
@@ -374,20 +420,20 @@ TEXTS: dict[str, dict[str, str]] = {
         "ja": "y {ymin}～{ymax}、x {xmin}～{xmax} を切り抜きました。",
     },
     "msg.crop_first": {"en": "Crop to the ROI first.", "ja": "先に ROI で切り抜いてください。"},
-    "msg.busy": {"en": "SAM2 is already running.", "ja": "SAM2 はすでに実行中です。"},
-    "msg.sam2_failed": {
-        "en": "SAM2 failed: {error}",
-        "ja": "SAM2 でエラーが起きました: {error}",
+    "msg.busy": {"en": "{model} is already running.", "ja": "{model} はすでに実行中です。"},
+    "msg.segment_failed": {
+        "en": "{model} failed: {error}",
+        "ja": "{model} でエラーが起きました: {error}",
     },
     "msg.result_outdated": {
-        "en": "The SAM2 result was not used: the image was closed or cropped again while SAM2 ran.",
-        "ja": "SAM2 の実行中に画像を閉じたか切り抜き直したので、結果は使いませんでした。",
+        "en": "The image was closed or cropped again during processing. The result was discarded.",
+        "ja": "実行中に画像を閉じたか切り抜き直したので、結果は使いませんでした。",
     },
     "msg.no_masks": {"en": "SAM2 found no particles.", "ja": "SAM2 は粒を見つけられませんでした。"},
     "msg.segment_first": {"en": "Run SAM2 first.", "ja": "先に SAM2 を実行してください。"},
     "msg.exported": {
-        "en": "Exported to {folder} (SAM2 {sam2}, final {final}).",
-        "ja": "{folder} に出力しました（SAM2 {sam2} 個、最終 {final} 個）。",
+        "en": "Exported to {folder} ({model} {automatic}, final {final}).",
+        "ja": "{folder} に出力しました（{model} {automatic} 個、最終 {final} 個）。",
     },
     "msg.export_failed": {"en": "Export failed: {error}", "ja": "出力できませんでした: {error}"},
     "msg.reopened": {
@@ -449,14 +495,14 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "confirm.recrop.title": {"en": "Crop again", "ja": "切り抜き直す"},
     "confirm.recrop": {
-        "en": "Cropping again removes the SAM2 result and the fixes made to it. Continue?",
-        "ja": "切り抜き直すと、SAM2 の結果と手で直した内容が消えます。続けますか？",
+        "en": "Cropping again removes the result and the fixes made to it. Continue?",
+        "ja": "切り抜き直すと、解析結果と手で直した内容が消えます。続けますか？",
     },
-    "confirm.rerun.title": {"en": "Run SAM2 again", "ja": "SAM2 をもう一度実行"},
+    "confirm.rerun.title": {"en": "Run {model} again", "ja": "{model} をもう一度実行"},
     "confirm.rerun": {
-        "en": "Running SAM2 again replaces the labels, including the fixes made by hand. "
+        "en": "Running {model} again replaces the labels, including the fixes made by hand. "
         "Continue?",
-        "ja": "SAM2 をもう一度実行すると、手で直した内容も含めてラベルが置き換わります。続けますか？",
+        "ja": "{model} をもう一度実行すると、手で直した内容も含めてラベルが置き換わります。続けますか？",
     },
     "confirm.replace.title": {"en": "Replace the open image", "ja": "開いている画像を閉じる"},
     "confirm.replace": {

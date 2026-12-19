@@ -1,8 +1,9 @@
 """Standalone launcher (``sam-particle-counter`` / ``python -m sam_particle_counter``).
 
-Before opening napari it prints whether SAM2 will use the GPU and
+With the default model, it prints whether SAM2 will use the GPU and
 downloads the SAM2 checkpoint if this is the first run, so that the
 download shows its progress in the console instead of freezing the window.
+SAM 3 is prepared in the panel's worker on the first SAM 3 run.
 
 Inside an existing napari session, open the same dock from
 Plugins > SAM Particle Counter instead.
@@ -25,7 +26,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="print the GPU and SAM2 checkpoint status, then exit",
+        help="print GPU information and local SAM2 and SAM 3 checkpoint status, then exit",
     )
     return parser.parse_args(argv)
 
@@ -34,6 +35,11 @@ def _prepare() -> None:
     """Report the device and fetch the checkpoint; problems do not stop the app."""
     from .environment import current_device_report
     from .sam2_model import ensure_checkpoint
+    from .settings import find_settings_path, load_settings
+
+    if load_settings(find_settings_path()).values["segmentation"]["model"] == "sam3":
+        print("SAM 3 will load on first use.", flush=True)
+        return
 
     try:
         print(current_device_report().message(), flush=True)

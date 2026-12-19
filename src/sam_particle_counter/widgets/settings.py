@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,7 @@ from qtpy.QtCore import QUrl
 from qtpy.QtGui import QDesktopServices
 
 from ..i18n import choose_language, tr
+from ..sam3_model import Sam3Params
 from ..settings import (
     LoadedSettings,
     default_settings,
@@ -66,6 +68,8 @@ class PanelSettings:
         params = params_from_settings(values)
         c.parameters.defaults = params
         c.parameters.set_value(params)
+        c.set_model(values["segmentation"]["model"])
+        c.sam3_parameters.set_value(Sam3Params(**values["sam3"]))
         c.brush_spinbox.setValue(int(values["fix"]["brush_size"]))
         c.output_dir_input.setText(str(self.output_dir(values)))
         c.show_guide_checkbox.setChecked(bool(values["display"]["show_guide"]))
@@ -93,6 +97,10 @@ class PanelSettings:
         c = self.controls
         values = copy.deepcopy(self._values())
         values["sam2"] = params_to_settings(c.parameters.value())
+        values["segmentation"]["model"] = c.model_combo.currentData()
+        sam3 = c.sam3_parameters.value()
+        if sam3.prompt:
+            values["sam3"] = asdict(sam3)
         values["fix"]["brush_size"] = int(c.brush_spinbox.value())
         output_dir = c.output_dir_input.text().strip()
         previous = values["export"]["output_dir"]
@@ -117,6 +125,10 @@ class PanelSettings:
 
     def save_current(self) -> bool:
         """Save the panel's current values as the defaults of the next start."""
+        c = self.controls
+        if c.model_combo.currentData() == "sam3" and not c.sam3_parameters.value().prompt:
+            show_warning(tr("sam3.empty"))
+            return False
         backup = self._write(self.current_values())
         if backup is False:
             return False

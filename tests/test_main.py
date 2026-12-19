@@ -5,6 +5,20 @@ from sam_particle_counter import __version__, environment, sam2_model
 from sam_particle_counter.environment import DeviceReport
 
 
+@pytest.fixture(autouse=True)
+def isolate_project_settings(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+
+
+def test_sam3_preference_does_not_download_sam2(monkeypatch, tmp_path, capsys):
+    (tmp_path / "sam_particle_counter.yaml").write_text(
+        "segmentation:\n  model: sam3\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(sam2_model, "ensure_checkpoint", lambda notify: pytest.fail("SAM2"))
+    launcher._prepare()
+    assert "SAM 3" in capsys.readouterr().out
+
+
 def test_version_flag_prints_the_version(capsys):
     with pytest.raises(SystemExit) as exit_info:
         launcher.main(["--version"])

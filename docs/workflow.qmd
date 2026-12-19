@@ -45,7 +45,7 @@ Please do not rename layers.
 ![Draw the ROI and click Crop to ROI](images/en/crop_roi_01.webp)
 
 To change the area, draw a new rectangle and click **Crop to ROI** again.
-If SAM2 has already run, you are asked first, because the SAM2 result and your fixes are removed.
+If you already have labels, you are asked first, because the automatic result and your fixes are removed.
 
 ::: {.callout-tip}
 ## Practical tips
@@ -56,9 +56,29 @@ If SAM2 has already run, you are asked first, because the SAM2 result and your f
 - You can pan the view by dragging while holding the space key
 :::
 
-## Step 3. Find particles with SAM2
+## Step 3. Find particles
 
-1. Click **Run SAM2** in **3. Find particles with SAM2**
+Choose **SAM2 (automatic)**, the default, or **SAM 3 (text prompt)** under **Model**.
+Changing the selection leaves the current labels intact. A successful run replaces them, so export first if you want to compare the two models.
+
+### Describe the particles for SAM 3 {#sam3-prompt}
+
+1. For first use, [request access and sign in](getting-started.qmd#sam3-setup).
+2. Choose **SAM 3 (text prompt)** and enter a short phrase under **Target (English)**.
+   Try `brown objects` for the examples.
+3. Click **Run SAM 3**. The first run downloads about 3.4 GB of weights and caches them.
+   Images and text stay on your computer.
+4. Compare `<image_name>_cropped_sam3_auto_labels` with the image. Both the phrase and the crop affect detection.
+   Try describing the color or shape if particles are missed.
+
+Lower **Detection threshold** to include less certain candidates. Raise **Mask threshold** to shrink the particle outlines.
+Both default to 0.5. The higher detection score wins overlapping pixels.
+SAM2 area and duplicate filters are skipped. Canceling or finding no particles keeps the previous labels.
+**Cancel** takes effect after the current loading or inference step finishes.
+
+### Find particles automatically with SAM2
+
+1. Click **Run SAM2** in **3. Find particles**
 
    ![The cropped image, ready for SAM2](images/en/crop_roi_02.webp)
 
@@ -155,7 +175,7 @@ The values used are recorded in `metadata.yaml` and `particle_counts.csv` under 
 ## Step 4. Fix by hand (optional)
 
 Fix the labels as needed to make the count accurate.
-The tools are in **4. Fix by hand**, and they edit the `<image_name>_cropped_sam2_auto_labels` layer.
+The tools are in **4. Fix by hand**, and they edit the `_auto_labels` layer for the model that found the particles.
 
 ![The fix tools, with a new particle number ready to paint](images/en/fix_tools.webp)
 
@@ -209,8 +229,8 @@ Turn on **show selected** in napari's layer controls: only the particle with the
 
    ![Export](images/en/export.webp)
 
-2. When export completes, the results are in a folder named after the image, such as `outputs/example_01/`, and `outputs/particle_counts.csv` has one row per image.
-   Exporting the same image again overwrites its folder and its row.
+2. When export completes, the results are in a folder named after the image, such as `outputs/example_01/`, and `outputs/particle_counts.csv` has one row per image and model.
+   SAM 3 uses `outputs/example_01_sam3/`. Exporting again with the same model updates its folder and row.
 
 What each file holds is described in [Outputs](outputs.qmd).
 To check or fix an exported image later, see [Reopen an analysis](resume.qmd).

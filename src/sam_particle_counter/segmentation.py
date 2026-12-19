@@ -1,4 +1,4 @@
-"""Run SAM2's automatic mask generator with progress and cancel (no napari).
+"""Run SAM2 automatic or SAM 3 text segmentation with progress and cancel.
 
 SAM2AutomaticMaskGenerator gives no progress of its own. It encodes the
 whole image and, with ``crop_n_layers`` > 0, smaller tiles of it, and for
@@ -21,8 +21,10 @@ from typing import Any, Callable
 
 import numpy as np
 
-from . import masks
+from . import masks, sam2_model, sam3_model
 from .export import count_positive_labels
+from .i18n import tr
+from .sam3_model import Sam3Params
 
 # progress(done, total); total 0 means the amount of work is not known yet
 # (the model is loading).
@@ -94,13 +96,20 @@ class Cancelled(Exception):
     """The run was canceled before it finished."""
 
 
+RunParams = AutoParams | Sam3Params
+
+
+def backend_for(params: RunParams) -> str:
+    return "sam3" if isinstance(params, Sam3Params) else "sam2"
+
+
 @dataclass
 class SegmentationResult:
     labels: np.ndarray  # 0 background, 1.. one particle each, numbered top-left first
-    raw_count: int  # masks SAM2 returned
+    raw_count: int  # masks returned by the model
     removed_count: int  # masks dropped as duplicates
     large_removed_count: int  # masks dropped as too large (the background)
-    params: AutoParams
+    params: RunParams
     device: str | None
     run_at: str
     seconds: float
@@ -112,8 +121,13 @@ class SegmentationResult:
 
     def run_record(self) -> dict[str, Any]:
         """What the labels layer keeps about the run (and the export records)."""
+        backend = backend_for(self.params)
+        model = sam3_model if backend == "sam3" else sam2_model
         return {
-            "sam2_params": self.params.as_dict(),
+            "backend": backend,
+            "model_info": model.model_record(),
+            f"{backend}_params": asdict(self.params),
+            "raw_count": self.raw_count,
             "dedup_removed_count": self.removed_count,
             "large_removed_count": self.large_removed_count,
             "device": self.device,
@@ -180,16 +194,41 @@ def _generate(
     return result
 
 
+def _sam3_labels(
+    instances: np.ndarray, scores: np.ndarray, shape: tuple[int, int]
+) -> np.ndarray:
+    """Resolve overlaps by confidence, then number visible particles by centroid."""
+    if instances.ndim != 3 or scores.shape != (len(instances),):
+        raise ValueError("Expected one SAM 3 score per mask.")
+    # Transformers can return an empty tensor at the internal resolution.
+    if len(instances) and instances.shape[1:] != shape:
+        raise ValueError(f"SAM 3 masks have shape {instances.shape[1:]}, expected {shape}.")
+    labels = np.zeros(shape, dtype=np.int32)
+    centers = []
+    for index in np.argsort(-scores, kind="stable"):
+        # A single label per pixel. Tied scores keep the first prediction.
+        ys, xs = np.nonzero(instances[index])
+        free = labels[ys, xs] == 0
+        if free.any():
+            ys, xs = ys[free], xs[free]
+            centers.append((ys.mean(), xs.mean(), len(centers) + 1))
+            labels[ys, xs] = len(centers)
+    lookup = np.zeros(len(centers) + 1, dtype=np.int32)
+    for label, (_, _, old) in enumerate(sorted(centers), 1):
+        lookup[old] = label
+    return lookup[labels]
+
+
 def segment(
     models: Any,
     image_rgb: np.ndarray,
-    params: AutoParams,
+    params: RunParams,
     progress: ProgressCallback | None = None,
     is_cancelled: Callable[[], bool] | None = None,
 ) -> SegmentationResult:
     """Find particles in an RGB uint8 image and return them as one label image.
 
-    ``models`` is a :class:`~.sam2_model.Sam2Models`. Raises :class:`Cancelled`
+    ``models`` is the selected Sam2Models or Sam3Models. Raises :class:`Cancelled`
     if ``is_cancelled()`` becomes true; the model stays loaded for the next run.
     """
     progress = progress or (lambda done, total: None)
@@ -198,6 +237,33 @@ def segment(
     run_at = datetime.now().astimezone().isoformat(timespec="seconds")
 
     progress(0, 0)  # loading the model, which may take a while the first time
+    if is_cancelled():
+        raise Cancelled
+    if isinstance(params, Sam3Params):
+        if not params.prompt.strip():
+            raise ValueError(tr("sam3.empty"))
+        models.load()
+        if is_cancelled():
+            raise Cancelled
+        # One forward pass, with no point grid or SAM2 background filters.
+        progress(0, 1)
+        instances, scores = models.predict(image_rgb, params)
+        if is_cancelled():
+            raise Cancelled
+        progress(1, 1)
+        labels = _sam3_labels(instances, scores, image_rgb.shape[:2])
+        if is_cancelled():
+            raise Cancelled
+        return SegmentationResult(
+            labels=labels,
+            raw_count=len(scores),
+            removed_count=0,
+            large_removed_count=0,
+            params=params,
+            device=models.device,
+            run_at=run_at,
+            seconds=time.monotonic() - started,
+        )
     generator = models.mask_generator(**params.generator_params())
     if is_cancelled():
         raise Cancelled

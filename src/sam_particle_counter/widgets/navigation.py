@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 from qtpy.QtCore import QObject, QTimer
 
 from ..controller import Stage
-from ..i18n import tr
+from ..i18n import MODEL_NAMES, tr
 from .controls import SECTION_SETTINGS
 
 if TYPE_CHECKING:
@@ -43,6 +43,7 @@ class WorkflowNavigation(QObject):
         for section in c.sections.values():
             section.toggled.connect(self.schedule)
         c.reviewed_checkbox.toggled.connect(self.schedule)
+        c.model_combo.currentIndexChanged.connect(self.schedule)
         c.output_dir_input.textChanged.connect(self.schedule)
 
     def schedule(self, *_: Any) -> None:
@@ -70,8 +71,9 @@ class WorkflowNavigation(QObject):
     def next_step(self) -> tuple[str, tuple[str, ...], dict[str, Any]]:
         """(which guide text, buttons to mark, values for the text)."""
         controller = self.controller
+        backend = self.controls.model_combo.currentData()
         if self.widget.is_running():
-            return "running", (), {}
+            return "running", (), {"model": MODEL_NAMES[backend]}
         stage = controller.stage()
         if stage == Stage.NO_IMAGE:
             return "open_image", ("open_image_button",), {}
@@ -82,7 +84,8 @@ class WorkflowNavigation(QObject):
                 return "draw_roi", (), {"layer": controller.names.roi}
             return "crop", ("crop_button",), {}
         if stage == Stage.CROPPED:
-            return "run", ("run_button",), {}
+            guide = "run_sam3" if backend == "sam3" else "run"
+            return guide, ("run_button",), {}
         # Nothing changed since the export: on to the next image.
         signature = self.signature()
         if signature is not None and signature == self.exported_signature:
