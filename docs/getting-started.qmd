@@ -113,6 +113,7 @@ The first line prepares Python and the Hugging Face command `hf`.
 - On line two, choose **Log in with your browser**. Open the URL shown, enter the code and approve the login with the account that has access.
 - On line three, check that `auth whoami` shows the approved username. If you already signed in on this computer, you can skip line two.
   See the [Hugging Face login instructions](https://huggingface.co/docs/huggingface_hub/guides/cli#hf-auth-login).
+- `hf` may suggest running `hf update`. You do not need to: the launcher keeps the package versions the app was tested with.
 
 ### 3. Check the download with an example
 
