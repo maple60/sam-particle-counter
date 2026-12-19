@@ -682,7 +682,7 @@ def test_export_button_uses_the_folder_and_mark_in_the_panel(flow, monkeypatch, 
 def test_export_before_sam2_explains_what_to_do(flow, tmp_path):
     crop(flow)
     assert flow.controller.export(tmp_path / "out") is None
-    assert flow.warnings == ["Run SAM2 first."]
+    assert flow.warnings == ["Run a model in 3. Find particles first."]
     assert not (tmp_path / "out").exists()
 
 

@@ -17,7 +17,7 @@ outputs/
 
 SAM2 uses the image name. SAM 3 appends `_sam3` to that name.
 Exporting again with the same model updates its folder even if you changed the prompt or ROI.
-If you mark both analyses of the same image as **Reviewed**, both go into the ML dataset.
+If both analyses of the same image are marked **Reviewed**, the [ML dataset](dataset.qmd) uses only the one exported last.
 The image is recognized by its contents (SHA-256), so this also holds after it has been moved or renamed.
 If a different image with the same name was exported before, the first 8 characters of the SHA-256 are added to the folder name (for example `example_01_30de3312`).
 

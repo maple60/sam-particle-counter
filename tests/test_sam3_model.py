@@ -66,7 +66,41 @@ def test_cancel_during_model_loading_skips_inference():
         segment(models, IMAGE, Sam3Params(), is_cancelled=lambda: bool(loaded))
 
 
-def test_cache_uses_pinned_transformers_weights_and_explains_denied_access(monkeypatch, tmp_path):
+def _http_error(cls, status):
+    import httpx2
+
+    request = httpx2.Request("GET", "https://huggingface.co/facebook/sam3")
+    return cls("refused", response=httpx2.Response(status, request=request))
+
+
+@pytest.mark.parametrize(
+    "make_error, expected",
+    [
+        (lambda e: _http_error(e.GatedRepoError, 401), "not signed in"),
+        (lambda e: _http_error(e.HfHubHTTPError, 403), "no access"),
+        (lambda e: e.LocalEntryNotFoundError("offline"), "internet connection"),
+        (lambda e: OSError(28, "No space left on device"), "No space left on device"),
+    ],
+)
+def test_a_failed_download_says_what_to_do(monkeypatch, make_error, expected):
+    import huggingface_hub
+    from huggingface_hub import errors
+
+    error = make_error(errors)
+
+    def fail(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", fail)
+    with pytest.raises(RuntimeError, match=expected) as caught:
+        sam3_model.checkpoint_directory()
+    assert caught.value.__cause__ is error
+    # The sign-in command is the one the manual shows, run in the app folder.
+    if "sign" in expected or "access" in expected:
+        assert sam3_model.login_command() in str(caught.value)
+
+
+def test_cache_uses_pinned_transformers_weights(monkeypatch, tmp_path):
     import huggingface_hub
 
     calls = []
@@ -82,13 +116,6 @@ def test_cache_uses_pinned_transformers_weights_and_explains_denied_access(monke
     assert "model.safetensors" in calls
     assert "processor_config.json" in calls
     assert not any(name.endswith(".pt") for name in calls)
-
-    def denied(*args, **kwargs):
-        raise OSError("not authorized")
-
-    monkeypatch.setattr(huggingface_hub, "hf_hub_download", denied)
-    with pytest.raises(RuntimeError, match="hf auth login"):
-        sam3_model.checkpoint_directory()
 
 
 def test_check_reports_only_complete_sam3_cache_without_downloading(monkeypatch, tmp_path):

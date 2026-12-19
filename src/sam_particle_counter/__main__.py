@@ -32,21 +32,26 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def _prepare() -> None:
-    """Report the device and fetch the checkpoint; problems do not stop the app."""
+    """Report the device and fetch the checkpoint; problems do not stop the app.
+
+    SAM 3 runs on the same device as SAM2. When the settings file starts the
+    panel with SAM 3, the SAM2 checkpoint is not downloaded now.
+    """
     from .environment import current_device_report
     from .sam2_model import ensure_checkpoint
     from .settings import find_settings_path, load_settings
 
-    if load_settings(find_settings_path()).values["segmentation"]["model"] == "sam3":
-        print("SAM 3 will load on first use.", flush=True)
-        return
-
+    sam3 = load_settings(find_settings_path()).values["segmentation"]["model"] == "sam3"
+    model = "SAM 3" if sam3 else "SAM2"
     try:
         print(current_device_report().message(), flush=True)
-        ensure_checkpoint(notify=lambda message: print(message, flush=True))
-    except Exception as error:  # noqa: BLE001 - the app is still usable without SAM2
+        if sam3:
+            print("SAM 3 is downloaded and loaded on its first run in the panel.", flush=True)
+        else:
+            ensure_checkpoint(notify=lambda message: print(message, flush=True))
+    except Exception as error:  # noqa: BLE001 - the app is still usable without it
         print(
-            f"[Warning] Could not prepare SAM2 ({error}). SAM2 will try again "
+            f"[Warning] Could not prepare {model} ({error}). {model} will try again "
             "when you run it.",
             file=sys.stderr,
             flush=True,

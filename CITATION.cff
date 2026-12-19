@@ -16,14 +16,15 @@ date-released: 2026-12-08
 doi: 10.5281/zenodo.19678862
 abstract: >-
   SAM Particle Counter is a napari plugin for counting particles in images.
-  SAM2 finds the particles in a rectangular region, the result is checked and
-  fixed by hand, and the app exports the count, per-particle measurements,
-  label images and a record of each analysis (source image SHA-256, SAM2
-  parameters and software versions). Exported analyses can be reopened, and
+  SAM2, or SAM 3 with a short text prompt, finds the particles in a rectangular
+  region, the result is checked and fixed by hand, and the app exports the
+  count, per-particle measurements, label images and a record of each analysis
+  (source image SHA-256, model, parameters and software versions). Exported analyses can be reopened, and
   reviewed results can be gathered into a COCO dataset for training models.
 keywords:
   - napari
   - particle counting
   - image segmentation
   - SAM2
+  - SAM 3
   - image analysis

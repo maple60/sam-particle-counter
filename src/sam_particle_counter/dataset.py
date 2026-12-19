@@ -14,6 +14,11 @@ can convert it to YOLO. The masks keep every particle's exact pixels, for
 tools such as Cellpose or StarDist. There is no train/validation split:
 how to split is left to whoever trains a model.
 
+Each source image is used once. When an image has several reviewed exports
+(its SAM2 and its SAM 3 analysis), only the one exported last is used: the
+same image twice, with two sets of labels, would contradict itself in
+training and could land in both the training and the validation set.
+
 Building again first removes the images and masks that the last build
 listed in its annotations.json, so an export that is no longer marked
 reviewed disappears from it. Other files are kept, also those a user put in
@@ -181,6 +186,49 @@ def reviewed_exports(output_dir: Path) -> Iterator[tuple[Path, dict[str, Any]]]:
             yield folder, record
 
 
+def _exported_at(record: dict[str, Any]) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(record.get("exported_at")))
+    except ValueError:
+        return None
+
+
+def one_export_per_image(
+    exports: list[tuple[Path, dict[str, Any]]], skipped: list[str]
+) -> list[tuple[Path, dict[str, Any]]]:
+    """Keep the export made last of each source image (same SHA-256), in the given order.
+
+    The others are reported in ``skipped``. Images without a SHA-256 (not
+    opened from a file) cannot be matched and are all kept.
+    """
+    latest: dict[str, tuple[Path, dict[str, Any]]] = {}
+    for folder, record in exports:
+        sha256 = (record.get("input") or {}).get("sha256")
+        if not sha256:
+            continue
+        kept = latest.get(sha256)
+        if kept is None:
+            latest[sha256] = (folder, record)
+            continue
+        time, kept_time = _exported_at(record), _exported_at(kept[1])
+        try:
+            if time and kept_time and time > kept_time:
+                latest[sha256] = (folder, record)
+        except TypeError:  # one time with a time zone and one without: keep the first
+            pass
+    used = []
+    for folder, record in exports:
+        sha256 = (record.get("input") or {}).get("sha256")
+        if sha256 and latest[sha256][0] != folder:
+            skipped.append(
+                f"{folder.name}: {latest[sha256][0].name} is a later reviewed export "
+                "of the same image"
+            )
+        else:
+            used.append((folder, record))
+    return used
+
+
 def _previous_build(folder: Path) -> list[Path]:
     """The images and masks the last build wrote, as its annotations.json lists them."""
     try:
@@ -214,7 +262,8 @@ def build_dataset(output_dir: str | Path) -> DatasetResult:
     annotations: list[dict[str, Any]] = []
     sources: list[tuple[Path, Path, str]] = []  # (cropped image, label TIFF, name)
 
-    for export_folder, record in reviewed_exports(output_dir):
+    exports = one_export_per_image(list(reviewed_exports(output_dir)), result.skipped)
+    for export_folder, record in exports:
         name = export_folder.name
         image_path = export_folder / "cropped_image.png"
         labels_path = export_folder / "final_labels.npy"

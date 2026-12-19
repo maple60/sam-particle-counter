@@ -89,11 +89,26 @@ TEXTS: dict[str, dict[str, str]] = {
         "ja": "数える対象を短い英語で指定します。初回は Hugging Face の facebook/sam3 の利用許可と"
         "約 3.4 GB のダウンロードが必要です。画像はこのパソコンで処理します。",
     },
+    # Why the SAM 3 download failed (sam3_model.download_problem).
     "sam3.access": {
-        "en": "Could not fetch SAM 3. Check the connection and disk space, request access at "
-        "https://huggingface.co/facebook/sam3 and sign in with uv run hf auth login.",
-        "ja": "SAM 3 を取得できません。接続と空き容量を確認し、https://huggingface.co/facebook/sam3 "
-        "で利用許可を得てから uv run hf auth login でログインしてください。",
+        "en": "This computer is not signed in to Hugging Face, or the account has no access to "
+        "facebook/sam3 yet. Request access at https://huggingface.co/facebook/sam3, then sign "
+        "in by running {login} in the app folder.",
+        "ja": "この PC で Hugging Face にログインしていないか、そのアカウントに facebook/sam3 の"
+        "利用許可がまだありません。https://huggingface.co/facebook/sam3 で申請し、許可されたら、"
+        "アプリのフォルダで {login} を実行してログインしてください。",
+    },
+    "sam3.offline": {
+        "en": "Could not reach Hugging Face to download SAM 3 (about 3.4 GB). Check the internet "
+        "connection and run SAM 3 again.",
+        "ja": "Hugging Face に接続できないため、SAM 3（約 3.4 GB）をダウンロードできません。"
+        "インターネットの接続を確かめて、もう一度 SAM 3 を実行してください。",
+    },
+    "sam3.download_failed": {
+        "en": "Could not download SAM 3 ({error}). It needs about 3.4 GB of free disk space. "
+        "Run SAM 3 again to retry.",
+        "ja": "SAM 3 をダウンロードできませんでした（{error}）。約 3.4 GB の空き容量が必要です。"
+        "もう一度 SAM 3 を実行してください。",
     },
     "sam3.empty": {
         "en": "Enter a short description of the particles, such as brown objects.",
@@ -391,7 +406,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Save the current model and parameters, brush size and output folder as the defaults, "
         "or open the settings file to change them by hand. Reset to Recommended Values "
         "goes back to the built-in values.",
-        "ja": "今の モデルとパラメータ、ブラシの太さ、出力先を初期値として保存したり、"
+        "ja": "今のモデルとパラメータ、ブラシの太さ、出力先を初期値として保存したり、"
         "設定ファイルを開いて書き換えたりします。「推奨値に戻す」を押すと、組み込みの値に戻ります。",
     },
     # --- Messages ----------------------------------------------------------
@@ -430,7 +445,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "ja": "実行中に画像を閉じたか切り抜き直したので、結果は使いませんでした。",
     },
     "msg.no_masks": {"en": "SAM2 found no particles.", "ja": "SAM2 は粒を見つけられませんでした。"},
-    "msg.segment_first": {"en": "Run SAM2 first.", "ja": "先に SAM2 を実行してください。"},
+    "msg.segment_first": {
+        "en": "Run a model in 3. Find particles first.",
+        "ja": "先に「3. 粒を見つける」でモデルを実行してください。",
+    },
     "msg.exported": {
         "en": "Exported to {folder} ({model} {automatic}, final {final}).",
         "ja": "{folder} に出力しました（{model} {automatic} 個、最終 {final} 個）。",

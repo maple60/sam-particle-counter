@@ -149,7 +149,7 @@ The default SAM2 needs no access request. Each SAM 3 user should follow these st
    The first run downloads about 3.4 GB of weights and the supporting files. Look for colored labels and a particle count.
 
 Subsequent runs reuse the cached files for the same revision. Images and prompts stay on your computer.
-See the [setup instructions](docs/getting-started.qmd#sam3-setup) for cache locations and login problems.
+See the [setup instructions](https://maple60.github.io/sam-particle-counter/getting-started.html#sam3-setup) for cache locations and login problems.
 Check the masks individually because the phrase and the crop can both affect the count.
 
 SAM 3 exports go to `outputs/<image name>_sam3/` and have their own row in `particle_counts.csv`, separate from SAM2.

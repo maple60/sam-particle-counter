@@ -150,7 +150,7 @@ SAM 3 checkpoint (facebook/sam3): not downloaded or incomplete (optional)
    粒が色分けされて個数が出たら準備完了です。
 
 同じ版のファイルがそろっていれば、次回からはそのまま使えます。画像と語句はこのパソコンで処理します。
-保存場所や認証エラーについては[導入手順](docs/ja/getting-started.qmd#sam3-setup)を参照してください。
+保存場所や認証エラーについては[導入手順](https://maple60.github.io/sam-particle-counter/ja/getting-started.html#sam3-setup)を参照してください。
 語句や切り抜き範囲で結果が変わるため、粒ごとにマスクを確認してください。
 
 SAM 3 の出力先は `outputs/<画像の名前>_sam3/` です。SAM2 の結果と別に保存し、`particle_counts.csv` にも別の行で記録します。

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,8 @@ from .environment import select_device
 from .i18n import tr
 
 MODEL_ID = "facebook/sam3"
-# The Transformers checkpoint used for the napari-segment-lab comparison.
+# The revision of the Transformers weights this app was tested with. A newer
+# one can change the results: test it before raising this.
 REVISION = "3c879f39826c281e95690f02c7821c4de09afae7"
 CHECKPOINT_FILENAME = "model.safetensors"
 SUPPORT_FILES = (
@@ -50,18 +52,40 @@ def cached_checkpoint() -> Path | None:
     return checkpoint
 
 
+def login_command() -> str:
+    """The Hugging Face sign-in command, run in the app folder as the manual shows."""
+    return r".\.venv\Scripts\hf.exe auth login" if os.name == "nt" else "./.venv/bin/hf auth login"
+
+
+def download_problem(error: OSError) -> str:
+    """What to tell the user when the download failed: no access, no connection or else."""
+    from huggingface_hub.errors import (
+        LocalEntryNotFoundError,
+        OfflineModeIsEnabled,
+        RepositoryNotFoundError,
+    )
+
+    # A gated repository answers 401 without a sign-in and 403 before the approval.
+    status = getattr(getattr(error, "response", None), "status_code", None)
+    if isinstance(error, RepositoryNotFoundError) or status in (401, 403):
+        return tr("sam3.access", login=login_command())
+    # Raised when the Hub cannot be reached and the files are not in the cache.
+    if isinstance(error, (LocalEntryNotFoundError, OfflineModeIsEnabled)):
+        return tr("sam3.offline")
+    return tr("sam3.download_failed", error=error)
+
+
 def checkpoint_directory() -> Path:
     """Fetch only the Transformers files, reusing the pinned HF cache even offline."""
     from huggingface_hub import hf_hub_download
-    from huggingface_hub.errors import HfHubHTTPError
 
     # Using a local directory also avoids Hub checks for optional files at startup.
     try:
         for filename in SUPPORT_FILES:
             hf_hub_download(MODEL_ID, filename, revision=REVISION)
         path = hf_hub_download(MODEL_ID, CHECKPOINT_FILENAME, revision=REVISION)
-    except (OSError, HfHubHTTPError) as error:
-        raise RuntimeError(tr("sam3.access")) from error
+    except OSError as error:  # the Hub's HTTP errors are OSErrors too
+        raise RuntimeError(download_problem(error)) from error
     return Path(path).parent
 
 

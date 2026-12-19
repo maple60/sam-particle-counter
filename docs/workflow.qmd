@@ -71,6 +71,8 @@ Changing the selection leaves the current labels intact. A successful run replac
 4. Compare `<image_name>_cropped_sam3_auto_labels` with the image. Both the phrase and the crop affect detection.
    Try describing the color or shape if particles are missed.
 
+   ![SAM 3 with the phrase brown objects](images/en/sam3_segmentation.webp)
+
 Lower **Detection threshold** to include less certain candidates. Raise **Mask threshold** to shrink the particle outlines.
 Both default to 0.5. The higher detection score wins overlapping pixels.
 SAM2 area and duplicate filters are skipped. Canceling or finding no particles keeps the previous labels.

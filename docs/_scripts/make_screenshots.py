@@ -5,7 +5,8 @@
 
 It opens napari with the panel, goes through the workflow on
 examples/data/example_01.jpg with a real SAM2 run (about a minute on a GPU),
-and grabs the window at each step, with red boxes around the controls the
+then a SAM 3 run if its weights are already downloaded (see "First use of
+SAM 3" in the manual), and grabs the window at each step, with red boxes around the controls the
 manual talks about. The settings file and the export go to a temporary
 folder, and the paths shown in the panel are replaced by a placeholder, so no
 folder of this computer appears in the pictures.
@@ -42,6 +43,7 @@ from qtpy.QtCore import QPoint, QRect  # noqa: E402
 from qtpy.QtGui import QColor, QPainter, QPen  # noqa: E402
 from qtpy.QtWidgets import QMessageBox  # noqa: E402
 
+from sam_particle_counter import sam3_model  # noqa: E402
 from sam_particle_counter._widget import ParticleCounterWidget  # noqa: E402
 from sam_particle_counter.i18n import tr  # noqa: E402
 
@@ -156,6 +158,22 @@ shot(
     [controls.show_guide_checkbox],
 )
 controls.open_sections("fix", "export")
+
+# The same crop with SAM 3; its result replaces the SAM2 labels.
+if sam3_model.cached_checkpoint() is None:
+    print("SAM 3 is not downloaded: sam3_segmentation.webp was not retaken", flush=True)
+else:
+    controls.set_model("sam3")
+    widget.run_segmentation()
+    pump(until=lambda: not widget.is_running())
+    print("SAM 3:", controls.progress_label.text(), flush=True)
+    controls.open_sections("segment", "fix")
+    shot(
+        "sam3_segmentation",
+        [controls.model_combo, controls.sam3_parameters, controls.run_button],
+        [controls.count_label],
+    )
+    controls.open_sections("fix", "export")
 
 box = QMessageBox(
     QMessageBox.Icon.Question,
