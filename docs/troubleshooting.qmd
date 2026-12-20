@@ -35,6 +35,7 @@ Check the [first-use steps](getting-started.qmd#sam3-setup) in order.
   Keep the token out of settings files, command arguments, GitHub posts and screenshots.
 - **Download interrupted**. Check the network and free space on the drive holding the cache, then click **Run SAM 3** again.
   If `--check` reports `not downloaded or incomplete (optional)`, some model files are still missing.
+- **A warning about symlinks on Windows**. During the download, the terminal may say that symlinks need Developer Mode. You can ignore it: Hugging Face then copies the files instead of linking them, and SAM 3 works the same.
 
 If SAM 3 reports that it found no particles, the model loaded successfully.
 Try changing the [phrase or detection threshold](workflow.qmd#sam3-prompt).
