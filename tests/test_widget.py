@@ -1098,6 +1098,50 @@ def test_sam3_empty_prompt_no_detections_and_cancel_keep_edits(from_file, monkey
     assert c.progress_label.text() == "Canceled."
 
 
+@pytest.mark.parametrize("other_device, kept", [("cuda", True), ("cpu", False), ("mps", False)])
+def test_the_other_model_stays_loaded_only_on_an_nvidia_gpu(flow, monkeypatch, other_device, kept):
+    import sam_particle_counter.controller as controller_module
+    from sam_particle_counter.sam3_model import Sam3Params
+
+    controller = flow.controller
+    controller.sam2_models.device = other_device
+    monkeypatch.setattr(controller_module.segmentation, "segment", lambda models, *a, **k: models)
+    image = np.zeros((4, 4, 3), dtype=np.uint8)
+    assert controller.predict(image, Sam3Params()) is controller.sam3_models
+    assert (controller.sam2_models.device == other_device) is kept
+
+
+def test_out_of_gpu_memory_releases_the_other_model_and_tries_again(flow, monkeypatch):
+    import torch
+
+    import sam_particle_counter.controller as controller_module
+    from sam_particle_counter.sam3_model import Sam3Params
+
+    controller = flow.controller
+    controller.sam2_models.device = "cuda"
+    seen = []
+
+    def segment(models, *args, **kwargs):
+        seen.append(controller.sam2_models.device)
+        if len(seen) == 1:
+            raise torch.cuda.OutOfMemoryError("CUDA out of memory")
+        return "result"
+
+    monkeypatch.setattr(controller_module.segmentation, "segment", segment)
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: None)
+    image = np.zeros((4, 4, 3), dtype=np.uint8)
+    assert controller.predict(image, Sam3Params()) == "result"
+    assert seen == ["cuda", None]
+
+    # With nothing left to free, the error reaches the panel as before.
+    def out_of_memory(*args, **kwargs):
+        raise torch.cuda.OutOfMemoryError("CUDA out of memory")
+
+    monkeypatch.setattr(controller_module.segmentation, "segment", out_of_memory)
+    with pytest.raises(torch.cuda.OutOfMemoryError):
+        controller.predict(image, Sam3Params())
+
+
 def test_save_sam3_settings_and_reset_to_sam2(flow):
     from sam_particle_counter.sam3_model import Sam3Params
 

@@ -74,7 +74,7 @@ class Sam2Models:
         self.device: str | None = None
 
     def release(self) -> None:
-        """Free the GPU for SAM 3, including the generators' model references."""
+        """Free the memory for SAM 3, including the generators' model references."""
         self._mask_generators.clear()
         self._model = self.device = None
 
