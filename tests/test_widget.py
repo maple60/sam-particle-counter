@@ -1045,6 +1045,30 @@ def test_switch_models_and_reopen_the_recorded_run(from_file, monkeypatch):
     assert int(labels_of(flow).data.max()) == 3
 
 
+@pytest.mark.parametrize("cached", [False, True])
+def test_the_first_sam3_run_says_it_downloads(from_file, monkeypatch, cached):
+    from sam_particle_counter import sam3_model
+
+    flow = from_file
+    c = flow.controls
+    c.set_model("sam3")
+    checkpoint = Path("model.safetensors") if cached else None
+    monkeypatch.setattr(sam3_model, "cached_checkpoint", lambda: checkpoint)
+    model = flow.controller.sam3_models
+    gate = threading.Event()
+    monkeypatch.setattr(model, "load", lambda: gate.wait(10))
+    monkeypatch.setattr(model, "predict", lambda *_: (np.empty((0, 1, 1)), np.empty(0)))
+    c.run_button.click()
+    flow.widget._show_job()
+    text = c.progress_label.text()
+    gate.set()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+    if cached:
+        assert text == "Loading SAM 3..."
+    else:
+        assert text.startswith("Downloading and loading SAM 3 (first run only, about 3.4 GB)... ")
+
+
 def test_sam3_empty_prompt_no_detections_and_cancel_keep_edits(from_file, monkeypatch):
     import sam_particle_counter._widget as widget_module
 

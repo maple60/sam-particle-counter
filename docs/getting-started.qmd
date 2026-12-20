@@ -120,7 +120,8 @@ The first line prepares Python and the Hugging Face command `hf`.
 1. [Start the app](#start-the-app) and open `examples/data/example_01.jpg`.
 2. Draw a rectangle around the particles and click **Crop to ROI**.
 3. In **3. Find particles**, choose **SAM 3 (text prompt)**, enter `brown objects` in **Target (English)** and click **Run SAM 3**.
-4. Wait for the app to download `model.safetensors` and its configuration and tokenizer files. Look for colored labels, particle numbers and the count.
+4. Wait for the app to download `model.safetensors` and its configuration and tokenizer files. Meanwhile the panel shows **Downloading and loading SAM 3** with the time so far.
+   Look for colored labels, particle numbers and the count.
    The image and text are processed locally.
 
 ### Where the files are stored

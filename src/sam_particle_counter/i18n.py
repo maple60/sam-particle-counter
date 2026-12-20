@@ -122,6 +122,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "SAM 3 found {count} particles in {elapsed}.",
         "ja": "SAM 3 で {count} 個の粒が見つかりました（{elapsed}）。",
     },
+    "sam3.downloading": {
+        "en": "Downloading and loading SAM 3 (first run only, about 3.4 GB)... {elapsed}",
+        "ja": "SAM 3 をダウンロードして読み込んでいます（初回のみ、約 3.4 GB）... {elapsed}",
+    },
     "sam3.finishing": {"en": "Assigning labels... {elapsed}", "ja": "番号を付けています... {elapsed}"},
     "run": {"en": "Run {model}", "ja": "{model} を実行"},
     "cancel": {"en": "Cancel", "ja": "中止"},

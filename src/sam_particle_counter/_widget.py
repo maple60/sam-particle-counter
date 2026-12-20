@@ -30,7 +30,7 @@ from napari.utils.notifications import show_info, show_warning
 from qtpy.QtCore import QObject, QTimer, Signal
 from qtpy.QtWidgets import QFileDialog, QWidget
 
-from . import segmentation
+from . import sam3_model, segmentation
 from .controller import Stage, WorkflowController, image_filter
 from .i18n import MODEL_NAMES, choose_language, set_language, tr
 from .sam2_model import Sam2Models
@@ -75,6 +75,8 @@ class _SegmentationJob:
     # When the amount of work became known (the model had loaded).
     steps_started: float | None = None
     thread: threading.Thread | None = None
+    # SAM 3 is not in the cache yet: loading starts with a 3.4 GB download.
+    downloading: bool = False
 
 
 def format_seconds(seconds: float) -> str:
@@ -265,7 +267,11 @@ class ParticleCounterWidget(QWidget):
         image_rgb = self.controller.prepare_segmentation(backend)
         if image_rgb is None:
             return False
-        job = _SegmentationJob(image_name=self.controller.names.image, backend=backend)
+        job = _SegmentationJob(
+            image_name=self.controller.names.image,
+            backend=backend,
+            downloading=backend == "sam3" and sam3_model.cached_checkpoint() is None,
+        )
         predict, relay = self.controller.predict, self._relay
         image_rgb = image_rgb.copy()  # the thread's own pixels, not a view of the layer
 
@@ -317,6 +323,8 @@ class ParticleCounterWidget(QWidget):
         elapsed = format_seconds(now - job.started)
         if job.cancel.is_set():
             text = tr("progress.cancelling")
+        elif not job.total and job.downloading:
+            text = tr("sam3.downloading", elapsed=elapsed)
         elif not job.total:
             text = tr("progress.loading", model=MODEL_NAMES[job.backend])
         elif job.done >= job.total:
