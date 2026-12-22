@@ -29,9 +29,9 @@ BOX_NMS_THRESH = 0.55
 CROP_NMS_THRESH = 0.55
 
 
-def checkpoint_and_cfg() -> tuple[str, str]:
-    """Model and config recorded in the export metadata."""
-    return f"{MODEL_ID}/{CHECKPOINT_FILENAME}", MODEL_CFG
+def model_record() -> dict[str, str]:
+    """The SAM2 model as recorded in metadata.yaml."""
+    return {"model": MODEL_ID, "checkpoint": CHECKPOINT_FILENAME, "config": MODEL_CFG}
 
 
 def cached_checkpoint() -> Path | None:
@@ -71,6 +71,8 @@ class Sam2Models:
         self._model: Any = None
         self._mask_generators: dict[tuple[int, float, float, int, int], Any] = {}
         self._image_predictor: Any = None
+        # "cuda", "mps" or "cpu" once the model is loaded; recorded with each run.
+        self.device: str | None = None
 
     def _shared_model(self):
         """One SAM2 model for all generators and the predictor.
@@ -83,9 +85,11 @@ class Sam2Models:
 
             checkpoint = ensure_checkpoint(self._notify)
             self._notify(current_device_report().message())
+            device = select_device()
             self._model = build_sam2(
-                MODEL_CFG, str(checkpoint), device=select_device(), apply_postprocessing=False
+                MODEL_CFG, str(checkpoint), device=device, apply_postprocessing=False
             )
+            self.device = str(device)
         return self._model
 
     def mask_generator(

@@ -8,16 +8,18 @@ here.
 from __future__ import annotations
 
 import csv
-import json
-import platform
-import random
-import sys
-from datetime import datetime, timezone
+import os
+import tempfile
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterator, Sequence
+from typing import Any, Iterator, Mapping, Sequence
 
 import cv2
 import numpy as np
+import yaml
+
+from .provenance import file_sha256, software_versions
 
 BLOB_CSV_COLUMNS = [
     "id",
@@ -47,7 +49,64 @@ BLOB_CSV_COLUMNS = [
     "bbox_global_y_min",
 ]
 
-METADATA_FILENAME = "run_metadata.json"
+# One folder per image inside the output folder, overwritten when the same
+# image is exported again, plus one summary row per image:
+#
+#   <output dir>/
+#   ├─ particle_counts.csv      one row per image (summary_row)
+#   └─ <image name>/
+#      ├─ metadata.yaml         what the export was made from (build_metadata);
+#      │                        also used to reopen the analysis (resume.py)
+#      ├─ cropped_image.png, source_with_roi.png
+#      ├─ sam2_only_overlay.png, final_overlay.png
+#      ├─ sam2_labels.npy/.tif, final_labels.npy/.tif
+#      └─ sam2_blobs.csv, final_blobs.csv
+METADATA_FILENAME = "metadata.yaml"
+METADATA_VERSION = 1
+# Written by versions before 0.2 (timestamped folders, no source image path).
+LEGACY_METADATA_FILENAME = "run_metadata.json"
+SUMMARY_CSV_NAME = "particle_counts.csv"
+EXPORT_FILES = (
+    "cropped_image.png",
+    "source_with_roi.png",
+    "sam2_only_overlay.png",
+    "final_overlay.png",
+    "sam2_labels.npy",
+    "sam2_labels.tif",
+    "final_labels.npy",
+    "final_labels.tif",
+    "sam2_blobs.csv",
+    "final_blobs.csv",
+)
+SUMMARY_PARAM_COLUMNS = [
+    "points_per_side",
+    "pred_iou_thresh",
+    "stability_score_thresh",
+    "crop_n_layers",
+    "crop_n_points_downscale_factor",
+    "deduplicate_masks",
+    "contain_thresh",
+    "iou_thresh",
+]
+SUMMARY_COLUMNS = [
+    "output_name",
+    "image_name",
+    "file_path",
+    "file_sha256",
+    "exported_at",
+    "final_count",
+    "sam2_count",
+    "sam2_raw_count",
+    "dedup_removed_count",
+    "roi_y_min",
+    "roi_y_max",
+    "roi_x_min",
+    "roi_x_max",
+    *SUMMARY_PARAM_COLUMNS,
+    "sam2_model",
+    "device",
+    "software_version",
+]
 
 # Output of glasbey.create_palette(palette_size=12, colorblind_safe=True)
 # (glasbey 0.3.0). Kept as constants because importing glasbey takes about
@@ -334,85 +393,271 @@ def count_positive_labels(labels: np.ndarray) -> int:
     return int(np.count_nonzero(unique_labels > 0))
 
 
-def build_export_metadata(
+def count_summary(
+    sam2_labels: np.ndarray, final_labels: np.ndarray, dedup_removed_count: int
+) -> dict[str, int]:
+    """Particle counts before and after deduplication and manual fixes."""
+    dedup_removed = int(dedup_removed_count)
+    sam2_after_dedup = count_positive_labels(sam2_labels)
+    final_count = count_positive_labels(final_labels)
+    manual_net = final_count - sam2_after_dedup
+    return {
+        "sam2_raw_count_before_dedup": sam2_after_dedup + dedup_removed,
+        "sam2_after_dedup_count": sam2_after_dedup,
+        "dedup_removed_count": dedup_removed,
+        "final_count": final_count,
+        "manual_delta_count_net": manual_net,
+        "manual_added_estimated": max(0, manual_net),
+        "manual_removed_estimated": max(0, -manual_net),
+    }
+
+
+def build_metadata(
     *,
     image_name: str,
+    source_path: Path | None,
+    source_sha256: str | None,
     source_shape_hw: Sequence[int],
     cropped_layer_name: str,
     cropped_shape_hw: Sequence[int],
-    sam2_layer_name: str,
-    final_layer_name: str,
-    sam2_params: dict[str, Any],
-    dedup_removed_count: int,
+    roi_bbox_yx: list[int] | None,
+    sam2_model: Mapping[str, Any],
+    sam2_run: Mapping[str, Any],
     sam2_labels: np.ndarray,
     final_labels: np.ndarray,
-    roi_bbox_yx: list[int] | None,
-    output_files: list[str],
-    sam2_checkpoint_and_cfg: Sequence[str],
+    sam2_layer_name: str,
+    final_layer_name: str,
+    exported_at: datetime,
 ) -> dict[str, Any]:
-    """Contents of run_metadata.json."""
-    dedup_removed = int(dedup_removed_count)
-    sam2_after_dedup = count_positive_labels(sam2_labels)
-    sam2_raw = sam2_after_dedup + dedup_removed
-    final_count = count_positive_labels(final_labels)
-    manual_net = final_count - sam2_after_dedup
-
+    """Contents of metadata.yaml (see the module docstring)."""
+    changed = int(np.count_nonzero(np.asarray(sam2_labels) != np.asarray(final_labels)))
     return {
-        "run_timestamp_utc": datetime.now(timezone.utc).isoformat(),
-        "input_image_layer": image_name,
-        "source_image_shape_hw": [int(v) for v in source_shape_hw[:2]],
-        "cropped_layer_name": cropped_layer_name,
-        "cropped_shape_hw": [int(v) for v in cropped_shape_hw[:2]],
-        "roi_bbox_yx": roi_bbox_yx,
-        "sam2_model": {
-            "checkpoint_and_cfg": list(sam2_checkpoint_and_cfg),
-            "sam2_auto_params": sam2_params,
+        "metadata_version": METADATA_VERSION,
+        "exported_at": exported_at.isoformat(timespec="seconds"),
+        "input": {
+            "image_name": image_name,
+            # None when the image was not opened from a file.
+            "path": str(source_path) if source_path is not None else None,
+            "sha256": source_sha256,
+            "height_px": int(source_shape_hw[0]),
+            "width_px": int(source_shape_hw[1]),
         },
-        "counts": {
-            "sam2_raw_count_before_dedup": sam2_raw,
-            "sam2_after_dedup_count": sam2_after_dedup,
-            "dedup_removed_count": dedup_removed,
-            "final_count": final_count,
-            "manual_delta_count_net": manual_net,
-            "manual_added_estimated": max(0, manual_net),
-            "manual_removed_estimated": max(0, -manual_net),
+        "roi": {
+            "bbox_yx": [int(v) for v in roi_bbox_yx] if roi_bbox_yx is not None else None,
+            "coordinates": (
+                "[y_min, y_max, x_min, x_max] in pixels of the input image; "
+                "the max values are exclusive, as in NumPy slices"
+            ),
+        },
+        "cropped": {
+            "layer_name": cropped_layer_name,
+            "height_px": int(cropped_shape_hw[0]),
+            "width_px": int(cropped_shape_hw[1]),
+        },
+        "sam2": {
+            **dict(sam2_model),
+            "device": sam2_run.get("device"),
+            "run_at": sam2_run.get("run_at"),
+            "auto_params": dict(sam2_run.get("sam2_params") or {}),
+        },
+        "counts": count_summary(
+            sam2_labels, final_labels, int(sam2_run.get("dedup_removed_count", 0))
+        ),
+        "hand_edits": {
+            # Pixels whose label differs between the SAM2 result and the final one.
+            "changed_pixels": changed,
+            "changed_fraction": round(changed / max(1, np.asarray(final_labels).size), 6),
         },
         "layers_used": {
             "sam2_layer": sam2_layer_name,
             "final_layer": final_layer_name,
         },
-        "randomness": {
-            "python_random_seed_explicitly_set": False,
-            "numpy_random_seed_explicitly_set": False,
-            "python_random_state_head": list(random.getstate()[1][:5]),
-            "numpy_random_state_head": [int(v) for v in np.random.get_state()[1][:5]],
-        },
-        "runtime_environment": {
-            "python_version": sys.version,
-            "platform": platform.platform(),
-            "cwd": str(Path.cwd()),
-        },
-        "output_files": output_files,
+        "files": sorted([*EXPORT_FILES, METADATA_FILENAME]),
+        "software": software_versions(),
     }
 
 
-def ensure_export_dir(output_dir: Path, image_name: str) -> Path:
-    """Create ``<output_dir>/<image_name>_<UTC timestamp>`` and return it."""
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    safe_name = "".join(ch if ch.isalnum() or ch in "-._" else "_" for ch in image_name)
-    export_dir = Path(output_dir).expanduser() / f"{safe_name}_{timestamp}"
-    export_dir.mkdir(parents=True, exist_ok=True)
-    return export_dir
+# ---- Export folders and the summary CSV ---------------------------------
+
+
+def safe_name(name: str) -> str:
+    """``name`` with characters that are awkward in folder names replaced by ``_``."""
+    cleaned = "".join(ch if ch.isalnum() or ch in "-._" else "_" for ch in name)
+    return cleaned.strip(".") or "image"
+
+
+def read_summary_rows(csv_path: Path) -> tuple[list[str], list[dict[str, str]]]:
+    """Column names and rows of an existing summary CSV (empty if there is none)."""
+    csv_path = Path(csv_path)
+    if not csv_path.is_file():
+        return [], []
+    with csv_path.open(newline="", encoding="utf-8-sig") as file:
+        reader = csv.DictReader(file)
+        return list(reader.fieldnames or []), list(reader)
+
+
+def same_image(row: Mapping[str, Any], *, sha256: str, file_path: str, output_name: str) -> bool:
+    """Whether a summary row is about this image.
+
+    By content (SHA-256) when both sides know it, else by file path, and for
+    images that did not come from a file, by export folder name.
+    """
+    if sha256 and row.get("file_sha256"):
+        return row.get("file_sha256") == sha256
+    if file_path and row.get("file_path"):
+        return row.get("file_path") == file_path
+    return (row.get("output_name") or "").casefold() == output_name.casefold()
+
+
+def _folder_belongs_to_other_image(folder: Path, sha256: str) -> bool:
+    """Whether ``folder`` holds the export of a different image.
+
+    Only a recorded SHA-256 proves that; an image that did not come from a
+    file (``sha256`` empty) never matches one.
+    """
+    metadata_path = folder / METADATA_FILENAME
+    if not metadata_path.is_file():
+        return False
+    try:
+        record = yaml.safe_load(metadata_path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return False
+    other = (record.get("input") or {}).get("sha256") if isinstance(record, dict) else None
+    return bool(other) and other != sha256
+
+
+def choose_output_name(
+    output_dir: Path, rows: list[dict[str, str]], image_name: str, sha256: str, file_path: str
+) -> str:
+    """Folder name for this image's export inside ``output_dir``.
+
+    An image exported before (same SHA-256, even if moved or renamed) gets its
+    old folder back, so exporting again overwrites it. Otherwise the folder is
+    named after the image; when a different image already uses that name, the
+    first 8 characters of the SHA-256 are added.
+    """
+    base = safe_name(image_name)
+    for row in rows:
+        if same_image(row, sha256=sha256, file_path=file_path, output_name=base) and row.get(
+            "output_name"
+        ):
+            return row["output_name"]
+
+    # Windows does not tell upper and lower case apart in file names.
+    used = {
+        (row.get("output_name") or "").casefold()
+        for row in rows
+        if not same_image(row, sha256=sha256, file_path=file_path, output_name=base)
+    }
+
+    def available(name: str) -> bool:
+        return name.casefold() not in used and not _folder_belongs_to_other_image(
+            Path(output_dir) / name, sha256
+        )
+
+    candidates = [base]
+    if sha256:
+        # The full SHA-256 only when another image already took the short form.
+        candidates += [f"{base}_{sha256[:8]}", f"{base}_{sha256}"]
+    for name in candidates:
+        if available(name):
+            return name
+    number = 2
+    while not available(f"{base}_{number}"):
+        number += 1
+    return f"{base}_{number}"
+
+
+def summary_row(metadata: Mapping[str, Any], output_name: str) -> dict[str, Any]:
+    """One summary CSV row (one image) from the contents of metadata.yaml."""
+    source = metadata["input"]
+    roi = metadata["roi"]["bbox_yx"] or [None] * 4
+    sam2 = metadata["sam2"]
+    params = sam2["auto_params"]
+    counts = metadata["counts"]
+    return {
+        "output_name": output_name,
+        "image_name": source["image_name"],
+        "file_path": source["path"] or "",
+        "file_sha256": source["sha256"] or "",
+        "exported_at": metadata["exported_at"],
+        "final_count": counts["final_count"],
+        "sam2_count": counts["sam2_after_dedup_count"],
+        "sam2_raw_count": counts["sam2_raw_count_before_dedup"],
+        "dedup_removed_count": counts["dedup_removed_count"],
+        "roi_y_min": roi[0],
+        "roi_y_max": roi[1],
+        "roi_x_min": roi[2],
+        "roi_x_max": roi[3],
+        **{name: params.get(name, "") for name in SUMMARY_PARAM_COLUMNS},
+        "sam2_model": sam2.get("model", ""),
+        "device": sam2.get("device") or "",
+        "software_version": metadata["software"].get("sam-particle-counter", ""),
+    }
+
+
+def upsert_summary_csv(csv_path: Path, row: Mapping[str, Any]) -> Path:
+    """Add ``row`` to the summary CSV, replacing the row of the same export.
+
+    Columns a user added to the CSV are kept, and so are their values in
+    the replaced row; the row keeps its place. The CSV is written to a
+    temporary file first, so a failure (for example, the CSV is open in
+    Excel) leaves the existing CSV as it was.
+    """
+    csv_path = Path(csv_path)
+    existing_columns, existing_rows = read_summary_rows(csv_path)
+    columns = list(SUMMARY_COLUMNS)
+    columns += [name for name in existing_columns if name not in columns]
+    key = str(row["output_name"]).casefold()
+    rows = list(existing_rows)
+    for index, existing in enumerate(rows):
+        if (existing.get("output_name") or "").casefold() == key:
+            added = {name: value for name, value in existing.items() if name not in SUMMARY_COLUMNS}
+            rows[index] = {**added, **row}
+            break
+    else:
+        rows.append(dict(row))
+
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    handle, temp_name = tempfile.mkstemp(
+        prefix=f".{csv_path.stem}-", suffix=".tmp", dir=csv_path.parent
+    )
+    try:
+        # utf-8-sig so that Excel shows non-ASCII file paths correctly.
+        with os.fdopen(handle, "w", newline="", encoding="utf-8-sig") as file:
+            writer = csv.DictWriter(file, fieldnames=columns, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+        os.replace(temp_name, csv_path)
+    except PermissionError as error:
+        Path(temp_name).unlink(missing_ok=True)
+        raise PermissionError(
+            f"Could not write {csv_path}. Close it if it is open in another program."
+        ) from error
+    except BaseException:
+        Path(temp_name).unlink(missing_ok=True)
+        raise
+    return csv_path
+
+
+@dataclass(frozen=True)
+class ExportResult:
+    folder: Path
+    output_name: str
+    metadata: dict[str, Any]
+    summary_csv: Path
 
 
 def _write_rgb_png(path: Path, image_rgb: np.ndarray) -> None:
-    cv2.imwrite(str(path), cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR))
+    if not cv2.imwrite(str(path), cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR)):
+        raise OSError(f"Failed to write {path}")
 
 
 def write_export(
-    export_dir: Path,
+    output_dir: Path,
     *,
     image_name: str,
+    source_path: str | Path | None,
     source_rgb: np.ndarray,
     cropped_rgb: np.ndarray,
     cropped_layer_name: str,
@@ -421,59 +666,63 @@ def write_export(
     sam2_layer_name: str,
     final_layer_name: str,
     roi_bbox_yx: list[int] | None,
-    sam2_params: dict[str, Any],
-    dedup_removed_count: int,
-    sam2_checkpoint_and_cfg: Sequence[str],
-) -> dict[str, Any]:
-    """Write every export file into ``export_dir`` and return the metadata.
+    sam2_model: Mapping[str, Any],
+    sam2_run: Mapping[str, Any],
+) -> ExportResult:
+    """Write one image's export folder and its row of the summary CSV.
 
     ``sam2_labels`` is the SAM2 result before manual fixes and
     ``final_labels`` the fixed one; both are label images of the cropped
     image. ``roi_bbox_yx`` is the crop box in source-image pixels.
+    ``sam2_run`` is what the SAM2 run recorded: its parameters, the number
+    of masks removed as duplicates, the device and the time.
+
+    The summary CSV is written last, so a failed export leaves no row
+    pointing at missing files.
     """
-    export_dir = Path(export_dir)
+    output_dir = Path(output_dir).expanduser()
+    source_path = Path(source_path) if source_path else None
+    if source_path is not None and not source_path.is_file():
+        source_path = None
+    sha256 = file_sha256(source_path) if source_path is not None else ""
+    file_path = str(source_path.resolve()) if source_path is not None else ""
+
+    summary_csv = output_dir / SUMMARY_CSV_NAME
+    _, rows = read_summary_rows(summary_csv)
+    output_name = choose_output_name(output_dir, rows, image_name, sha256, file_path)
+    folder = output_dir / output_name
+    folder.mkdir(parents=True, exist_ok=True)
+
     sam2_labels = np.asarray(sam2_labels, dtype=np.int32)
     final_labels = np.asarray(final_labels, dtype=np.int32)
 
-    _write_rgb_png(
-        export_dir / "sam2_only_overlay.png",
-        build_overlay_with_ids(cropped_rgb, sam2_labels),
-    )
-    _write_rgb_png(
-        export_dir / "final_overlay.png",
-        build_overlay_with_ids(cropped_rgb, final_labels),
-    )
-    _write_rgb_png(export_dir / "cropped_image.png", cropped_rgb)
-    _write_rgb_png(
-        export_dir / "source_with_roi.png",
-        build_roi_overlay(source_rgb, roi_bbox_yx),
-    )
+    _write_rgb_png(folder / "sam2_only_overlay.png", build_overlay_with_ids(cropped_rgb, sam2_labels))
+    _write_rgb_png(folder / "final_overlay.png", build_overlay_with_ids(cropped_rgb, final_labels))
+    _write_rgb_png(folder / "cropped_image.png", cropped_rgb)
+    _write_rgb_png(folder / "source_with_roi.png", build_roi_overlay(source_rgb, roi_bbox_yx))
+    write_label_artifacts(folder / "sam2_labels", sam2_labels)
+    write_label_artifacts(folder / "final_labels", final_labels)
+    write_blob_csv(folder / "sam2_blobs.csv", sam2_labels, roi_bbox_yx=roi_bbox_yx)
+    write_blob_csv(folder / "final_blobs.csv", final_labels, roi_bbox_yx=roi_bbox_yx)
 
-    write_label_artifacts(export_dir / "sam2_labels", sam2_labels)
-    write_label_artifacts(export_dir / "final_labels", final_labels)
-    write_blob_csv(export_dir / "sam2_blobs.csv", sam2_labels, roi_bbox_yx=roi_bbox_yx)
-    write_blob_csv(export_dir / "final_blobs.csv", final_labels, roi_bbox_yx=roi_bbox_yx)
-
-    output_files = sorted(
-        [p.name for p in export_dir.iterdir() if p.is_file()] + [METADATA_FILENAME]
-    )
-    metadata = build_export_metadata(
+    metadata = build_metadata(
         image_name=image_name,
+        source_path=Path(file_path) if file_path else None,
+        source_sha256=sha256 or None,
         source_shape_hw=source_rgb.shape[:2],
         cropped_layer_name=cropped_layer_name,
         cropped_shape_hw=cropped_rgb.shape[:2],
-        sam2_layer_name=sam2_layer_name,
-        final_layer_name=final_layer_name,
-        sam2_params=sam2_params,
-        dedup_removed_count=dedup_removed_count,
+        roi_bbox_yx=roi_bbox_yx,
+        sam2_model=sam2_model,
+        sam2_run=sam2_run,
         sam2_labels=sam2_labels,
         final_labels=final_labels,
-        roi_bbox_yx=roi_bbox_yx,
-        output_files=output_files,
-        sam2_checkpoint_and_cfg=sam2_checkpoint_and_cfg,
+        sam2_layer_name=sam2_layer_name,
+        final_layer_name=final_layer_name,
+        exported_at=datetime.now().astimezone(),
     )
-    (export_dir / METADATA_FILENAME).write_text(
-        json.dumps(metadata, indent=2, ensure_ascii=False),
-        encoding="utf-8",
+    (folder / METADATA_FILENAME).write_text(
+        yaml.safe_dump(metadata, sort_keys=False, allow_unicode=True), encoding="utf-8"
     )
-    return metadata
+    upsert_summary_csv(summary_csv, summary_row(metadata, output_name))
+    return ExportResult(folder, output_name, metadata, summary_csv)

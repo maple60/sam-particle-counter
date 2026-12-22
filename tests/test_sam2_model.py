@@ -15,9 +15,11 @@ def no_local_checkpoint(monkeypatch, tmp_path):
 
 
 def test_metadata_names_the_model_not_a_local_path():
-    checkpoint, cfg = sam2_model.checkpoint_and_cfg()
-    assert checkpoint == "facebook/sam2.1-hiera-large/sam2.1_hiera_large.pt"
-    assert cfg == "configs/sam2.1/sam2.1_hiera_l.yaml"
+    assert sam2_model.model_record() == {
+        "model": "facebook/sam2.1-hiera-large",
+        "checkpoint": "sam2.1_hiera_large.pt",
+        "config": "configs/sam2.1/sam2.1_hiera_l.yaml",
+    }
 
 
 def test_checkpoint_from_the_old_setup_folder_is_reused(monkeypatch, tmp_path):
@@ -95,3 +97,4 @@ def test_one_model_is_shared_by_all_parameter_sets(monkeypatch):
     assert builds[0][1] == {"device": "cpu", "apply_postprocessing": False}
     assert first.params["points_per_side"] == 56 and other.params["crop_n_layers"] == 0
     assert messages == ["On the CPU."]
+    assert models.device == "cpu"

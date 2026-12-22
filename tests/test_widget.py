@@ -1,11 +1,12 @@
 """The napari workflow with SAM2 replaced by fakes: crop, segment, prompt, export."""
 
 import csv
-import json
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 import pytest
+import yaml
 
 pytest.importorskip("napari")
 
@@ -189,10 +190,11 @@ def test_export_writes_fixed_labels(flow, monkeypatch, tmp_path):
 
     flow.controller.export_segmentation_artifacts_widget(output_dir=tmp_path / "out")
 
-    (export_dir,) = (tmp_path / "out").iterdir()
-    assert export_dir.name.startswith("sample_")
-    metadata = json.loads((export_dir / "run_metadata.json").read_text(encoding="utf-8"))
-    assert metadata["roi_bbox_yx"] == CROP_BBOX
+    export_dir = tmp_path / "out" / "sample"
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["particle_counts.csv", "sample"]
+    metadata = yaml.safe_load((export_dir / "metadata.yaml").read_text(encoding="utf-8"))
+    assert metadata["roi"]["bbox_yx"] == CROP_BBOX
+    assert metadata["input"]["path"] is None  # added from an array, not opened from a file
     assert metadata["counts"]["sam2_raw_count_before_dedup"] == 4
     assert metadata["counts"]["sam2_after_dedup_count"] == 3
     assert metadata["counts"]["final_count"] == 2
@@ -200,8 +202,9 @@ def test_export_writes_fixed_labels(flow, monkeypatch, tmp_path):
         "sam2_layer": "sample_cropped_sam2_auto_labels_original",
         "final_layer": "sample_cropped_sam2_auto_labels",
     }
-    assert metadata["sam2_model"]["sam2_auto_params"]["output_mode"] == "labels"
-    assert metadata["sam2_model"]["checkpoint_and_cfg"][0] == "facebook/sam2.1-hiera-large/sam2.1_hiera_large.pt"
+    assert metadata["sam2"]["auto_params"]["output_mode"] == "labels"
+    assert metadata["sam2"]["model"] == "facebook/sam2.1-hiera-large"
+    assert metadata["sam2"]["run_at"]
 
     assert int(np.load(export_dir / "sam2_labels.npy").max()) == 3
     with (export_dir / "final_blobs.csv").open(encoding="utf-8") as f:
@@ -210,6 +213,137 @@ def test_export_writes_fixed_labels(flow, monkeypatch, tmp_path):
     # Global coordinates are in the source image: crop offset x=10, y=5.
     assert float(rows[0]["centroid_global_x"]) == pytest.approx(float(rows[0]["centroid_x"]) + 10)
     assert float(rows[0]["centroid_global_y"]) == pytest.approx(float(rows[0]["centroid_y"]) + 5)
+
+
+@pytest.fixture
+def from_file(napari_app, monkeypatch, tmp_path):
+    """The workflow on an image opened from a file, exported once with a manual fix."""
+    from napari.components import ViewerModel
+    from napari.plugins import _initialize_plugins
+
+    import sam_particle_counter.controller as controller_module
+    from sam_particle_counter._widget import ParticleCounterWidget
+
+    _initialize_plugins()  # napari.Viewer does this; the built-in image reader needs it
+    monkeypatch.chdir(tmp_path)
+    warnings = []
+    monkeypatch.setattr(controller_module, "show_warning", warnings.append)
+    monkeypatch.setattr(
+        controller_module.QMessageBox,
+        "question",
+        lambda *a: controller_module.QMessageBox.StandardButton.Ok,
+    )
+    source = np.random.default_rng(0).integers(0, 256, (40, 50, 3), dtype=np.uint8)
+    image = tmp_path / "images" / "sample.png"
+    image.parent.mkdir()
+    cv2.imwrite(str(image), cv2.cvtColor(source, cv2.COLOR_RGB2BGR))
+
+    viewer = ViewerModel()
+    widget = ParticleCounterWidget(viewer)
+    viewer.open(str(image), plugin="napari")
+    napari_app.processEvents()
+    flow = SimpleNamespace(
+        app=napari_app,
+        viewer=viewer,
+        widget=widget,
+        controller=widget.controller,
+        source=source,
+        image=image,
+        warnings=warnings,
+        out=tmp_path / "out",
+    )
+    run_auto(flow, monkeypatch, crop(flow))
+    labels = viewer.layers["sample_cropped_sam2_auto_labels"]
+    labels.data = np.where(labels.data == 2, 0, labels.data)  # a manual fix
+    viewer.layers.selection.active = labels
+    flow.controller.export_segmentation_artifacts_widget(output_dir=flow.out)
+    flow.export_dir = flow.out / "sample"
+    try:
+        yield flow
+    finally:
+        widget.close()
+        napari_app.processEvents()
+
+
+def test_export_records_the_source_file(from_file):
+    metadata = yaml.safe_load((from_file.export_dir / "metadata.yaml").read_text(encoding="utf-8"))
+    assert metadata["input"]["path"] == str(from_file.image.resolve())
+    assert len(metadata["input"]["sha256"]) == 64
+
+
+def test_reopened_analysis_can_be_edited_and_exported_again(from_file):
+    from_file.controller.reopen_exported_analysis_widget(export_folder=from_file.export_dir)
+    from_file.app.processEvents()
+
+    layers = from_file.viewer.layers
+    assert layers.selection.active is layers["sample_cropped_sam2_auto_labels"]
+    assert [layer.name for layer in layers] == [
+        "sample",
+        "sample_ROI",
+        "sample_cropped",
+        "sample_cropped_sam2_auto_labels",
+        "sample_cropped_sam2_auto_labels_original",
+        "sample_cropped_sam2_auto_ids",
+    ]
+    assert np.array_equal(layers["sample"].data, from_file.source)
+    assert np.array_equal(layers["sample_cropped"].data, from_file.source[5:25, 10:40])
+    assert layers["sample_cropped"].metadata[METADATA_KEY]["crop_bbox_yx"] == CROP_BBOX
+    np.testing.assert_allclose(layers["sample_ROI"].data[-1], ROI_VERTICES[[0, 1, 2, 3]])
+    final = layers["sample_cropped_sam2_auto_labels"]
+    original = layers["sample_cropped_sam2_auto_labels_original"]
+    assert sorted(np.unique(final.data)) == [0, 1, 3]  # the manual fix is kept
+    assert sorted(np.unique(original.data)) == [0, 1, 2, 3]
+    assert not original.editable
+    assert final.metadata[METADATA_KEY]["dedup_removed_count"] == 1
+    assert from_file.controller.export_segmentation_artifacts_widget.output_dir.value == from_file.out
+    assert from_file.warnings == []
+
+    # Another fix, then export again: the same folder is overwritten.
+    final.data = np.where(final.data == 3, 0, final.data)
+    from_file.viewer.layers.selection.active = final
+    from_file.controller.export_segmentation_artifacts_widget()
+    assert sorted(p.name for p in from_file.out.iterdir()) == ["particle_counts.csv", "sample"]
+    metadata = yaml.safe_load((from_file.export_dir / "metadata.yaml").read_text(encoding="utf-8"))
+    assert metadata["counts"]["final_count"] == 1
+    assert metadata["counts"]["sam2_after_dedup_count"] == 3
+    assert metadata["counts"]["dedup_removed_count"] == 1
+    assert metadata["sam2"]["auto_params"]["points_per_side"] == 56
+    with (from_file.out / "particle_counts.csv").open(encoding="utf-8-sig") as f:
+        (row,) = list(csv.DictReader(f))
+    assert row["final_count"] == "1"
+
+
+def test_reopening_asks_for_a_moved_image_and_checks_it(from_file, monkeypatch, tmp_path):
+    moved = tmp_path / "moved.png"
+    from_file.image.rename(moved)
+    asked = []
+
+    def pick(analysis):
+        asked.append(analysis.image_name)
+        return pick.answer
+
+    monkeypatch.setattr(from_file.controller, "_ask_for_source_image", pick)
+
+    pick.answer = None  # canceled
+    assert not from_file.controller.reopen_export(from_file.export_dir)
+    pick.answer = tmp_path / "images" / "unrelated.png"
+    cv2.imwrite(str(pick.answer), np.zeros((40, 50, 3), dtype=np.uint8))
+    assert not from_file.controller.reopen_export(from_file.export_dir)
+    assert "SHA-256" in from_file.warnings[-1]
+    assert "sample_cropped" in from_file.viewer.layers  # nothing was replaced
+
+    pick.answer = moved
+    assert from_file.controller.reopen_export(from_file.export_dir)
+    assert asked == ["sample", "sample", "sample"]
+    assert np.array_equal(from_file.viewer.layers["sample"].data, from_file.source)
+
+
+def test_reopening_an_old_export_explains_why_it_cannot(from_file, tmp_path):
+    old = tmp_path / "sample_20260421T094932Z"
+    old.mkdir()
+    (old / "run_metadata.json").write_text("{}", encoding="utf-8")
+    assert not from_file.controller.reopen_export(old)
+    assert "older version" in from_file.warnings[-1]
 
 
 @pytest.mark.parametrize("confirm", [True, False])

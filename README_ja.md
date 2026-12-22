@@ -99,11 +99,13 @@ SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.p
 4. **SAM2 自動セグメンテーションを実行**  
    `<image_name>_cropped` 画像レイヤーを選択し、右側ドックの **`Run SAM2 auto segmentation`** を実行します。必要に応じて `Output mode` などのパラメータを調整してください。
 5. **粒子数を確認してエクスポート**  
-   セグメンテーション結果を確認後、右側ドックの **`Export segmentation artifacts`** を実行します。完了メッセージ内の `sam2=...` および `final=...` が粒子数を示します。
+   セグメンテーション結果を確認後、右側ドックの **`Export segmentation artifacts`** を実行します。完了メッセージ内の `sam2=...` および `final=...` が粒子数を示します。結果は `outputs/<画像の名前>/` に入り、全画像の粒子数は `outputs/particle_counts.csv` にまとまります。
+6. **必要ならあとで開き直す**  
+   出力したフォルダを選んで **`Reopen exported analysis`** を実行すると、続きから編集できます。もう一度出力すると、同じフォルダが更新されます。
 
 ## 開発
 
-コードは `src/sam_particle_counter/` にあります。画像とマスクの処理（`masks.py`、`export.py`、`roi.py`）、SAM2 の読み込み（`sam2_model.py`）、GPU の確認（`environment.py`）は napari を読み込みません。napari の画面部分は `controller.py` と `_widget.py` です。
+コードは `src/sam_particle_counter/` にあります。画像とマスクの処理（`masks.py`、`export.py`、`roi.py`）、解析の記録と開き直し（`provenance.py`、`resume.py`）、SAM2 の読み込み（`sam2_model.py`）、GPU の確認（`environment.py`）は napari を読み込みません。napari の画面部分は `controller.py` と `_widget.py` です。
 
 起動用スクリプトを使わずに起動するときは `uv run sam-particle-counter` を実行します。テストは次のコマンドで実行します。
 

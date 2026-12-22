@@ -8,6 +8,7 @@ adds the results back as layers.
 
 import traceback
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
@@ -18,11 +19,11 @@ from napari.utils import CyclicLabelColormap
 from napari.utils.events import Event
 from napari.utils.notifications import show_info, show_warning
 from qtpy.QtCore import QTimer
-from qtpy.QtWidgets import QMessageBox
+from qtpy.QtWidgets import QFileDialog, QMessageBox
 
-from . import export, masks
+from . import export, masks, resume
 from .roi import latest_rectangle_bbox, rectangle_to_bbox
-from .sam2_model import Sam2Models, checkpoint_and_cfg
+from .sam2_model import Sam2Models, model_record
 
 # Key under which this package stores its own information in layer.metadata.
 METADATA_KEY = "sam_particle_counter"
@@ -231,24 +232,8 @@ class RoiController:
                 show_warning("No valid ROI is drawn.")
                 return
             ymin, ymax, xmin, xmax = bbox
-
-            cropped_layer = image_layer.data[ymin:ymax, xmin:xmax]
-            cropped_layer = self.viewer.add_image(
-                cropped_layer, name=layer_names.cropped
-            )
-            self._attach_metadata(
-                cropped_layer,
-                {
-                    "source_image": layer_names.image,
-                    "source_roi_layer": layer_names.roi,
-                    "crop_bbox_yx": [ymin, ymax, xmin, xmax],
-                    "layer_names": asdict(layer_names),
-                },
-            )
+            self._add_cropped_layer(image_layer, bbox)
             show_info(f"cropped: y={ymin}:{ymax}, x={xmin}:{xmax}")
-
-            self.viewer.layers.selection.select_only(cropped_layer)
-            self._zoom_to_layer(cropped_layer)
 
         self.crop_to_roi_widget = crop_to_roi
 
@@ -328,6 +313,8 @@ class RoiController:
                 "sam2_params": asdict(run_params),
                 "mask_count_after_processing": len(sam2_masks),
                 "dedup_removed_count": len(removed_pairs),
+                "device": getattr(self.sam2_models, "device", None),
+                "run_at": datetime.now().astimezone().isoformat(timespec="seconds"),
             }
 
             polygons: list[np.ndarray] = []
@@ -373,53 +360,9 @@ class RoiController:
                 )
 
             if needs_labels and label_image is not None:
-                labels_name = layer_names.sam2_auto_labels
-                if any(existing.name == labels_name for existing in self.viewer.layers):
-                    del self.viewer.layers[labels_name]
-                original_labels_name = layer_names.sam2_auto_labels_original
-                if any(
-                    existing.name == original_labels_name
-                    for existing in self.viewer.layers
-                ):
-                    del self.viewer.layers[original_labels_name]
-
-                cmap_glasbey = CyclicLabelColormap(
-                    colors=["transparent", *export.label_palette()]
+                self._add_auto_labels_layers(
+                    layer_names, label_image, label_image.copy(), run_metadata
                 )
-                labels_layer = self.viewer.add_labels(
-                    label_image, name=labels_name, opacity=0.8, colormap=cmap_glasbey
-                )
-                original_labels_layer = self.viewer.add_labels(
-                    label_image.copy(),
-                    name=original_labels_name,
-                    opacity=0.0,
-                    visible=False,
-                    colormap=cmap_glasbey,
-                )
-                original_labels_layer.editable = False
-                labels_layer.selected_label = int(np.max(label_image))
-                self._attach_metadata(
-                    labels_layer,
-                    {
-                        **run_metadata,
-                        "output_layer": labels_name,
-                        "output_type": "labels",
-                        "label_count": int(np.max(label_image)),
-                    },
-                )
-                self._attach_metadata(
-                    original_labels_layer,
-                    {
-                        **run_metadata,
-                        "output_layer": original_labels_name,
-                        "output_type": "labels_original",
-                        "label_count": int(np.max(label_image)),
-                    },
-                )
-                self._create_or_update_sam2_id_layers(
-                    labels_layer, min_area=0
-                )
-                self.viewer.layers.selection.select_only(labels_layer)
 
             if deduplicate_masks:
                 show_info(
@@ -624,7 +567,6 @@ class RoiController:
             layer_names = self._layer_names(image_name)
 
             try:
-                export_dir = export.ensure_export_dir(output_dir, image_name)
                 sam2_original_layer = self._resolve_sam2_original_labels_layer(
                     cropped_layer
                 )
@@ -658,10 +600,11 @@ class RoiController:
                         self.viewer.layers[layer_names.roi].data, source_rgb.shape[:2]
                     )
 
-                sam2_payload = self._layer_payload(sam2_labels_source)
-                export.write_export(
-                    export_dir,
+                result = export.write_export(
+                    output_dir,
                     image_name=image_name,
+                    # Set when the image was opened from a file (File > Open, drag and drop).
+                    source_path=getattr(source_layer.source, "path", None),
                     source_rgb=source_rgb,
                     cropped_rgb=cropped_rgb,
                     cropped_layer_name=cropped_layer.name,
@@ -670,17 +613,18 @@ class RoiController:
                     sam2_layer_name=sam2_labels_source.name,
                     final_layer_name=final_layer.name,
                     roi_bbox_yx=roi_bbox_yx,
-                    sam2_params=sam2_payload.get("sam2_params", {}),
-                    dedup_removed_count=int(sam2_payload.get("dedup_removed_count", 0)),
-                    sam2_checkpoint_and_cfg=checkpoint_and_cfg(),
+                    sam2_model=model_record(),
+                    sam2_run=self._layer_payload(sam2_labels_source),
                 )
             except Exception as e:
                 show_warning(f"Export failed: {e}")
                 traceback.print_exc()
                 return
 
+            counts = result.metadata["counts"]
             show_info(
-                f"Export completed: {export_dir} (sam2={export.count_positive_labels(sam2_labels)}, final={export.count_positive_labels(final_labels)})"
+                f"Export completed: {result.folder} "
+                f"(sam2={counts['sam2_after_dedup_count']}, final={counts['final_count']})"
             )
 
         self.export_segmentation_artifacts_widget = export_segmentation_artifacts
@@ -706,15 +650,184 @@ class RoiController:
                 show_info("Layer deletion was canceled.")
                 return
 
-            for layer_name in target_layer_names:
-                if layer_name in self.viewer.layers:
-                    del self.viewer.layers[layer_name]
-
-            self._is_first_image_initialized = False
-            self._ensure_image_layer_insert_listener()
-            show_info(f"Deleted {len(target_layer_names)} layers.")
+            show_info(f"Deleted {self._delete_all_layers()} layers.")
 
         self.clear_current_image_layers_widget = clear_current_image_layers
+
+        @magicgui(
+            call_button="Reopen exported analysis",
+            export_folder={"mode": "d", "label": "export folder"},
+        )
+        def reopen_exported_analysis(export_folder: Path = Path("./outputs")) -> None:
+            self.reopen_export(export_folder)
+
+        self.reopen_exported_analysis_widget = reopen_exported_analysis
+
+    def _add_cropped_layer(self, image_layer: Image, bbox: list[int]) -> Image:
+        """Add ``<image>_cropped`` for ``bbox`` ([ymin, ymax, xmin, xmax]) and select it."""
+        layer_names = self._layer_names(image_layer.name)
+        ymin, ymax, xmin, xmax = bbox
+        cropped_layer = self.viewer.add_image(
+            image_layer.data[ymin:ymax, xmin:xmax], name=layer_names.cropped
+        )
+        self._attach_metadata(
+            cropped_layer,
+            {
+                "source_image": layer_names.image,
+                "source_roi_layer": layer_names.roi,
+                "crop_bbox_yx": [ymin, ymax, xmin, xmax],
+                "layer_names": asdict(layer_names),
+            },
+        )
+        self.viewer.layers.selection.select_only(cropped_layer)
+        self._zoom_to_layer(cropped_layer)
+        return cropped_layer
+
+    def _add_auto_labels_layers(
+        self,
+        layer_names: "RoiController.LayerNameSet",
+        labels: np.ndarray,
+        original_labels: np.ndarray,
+        run_metadata: dict,
+    ) -> Labels:
+        """Add the editable SAM2 labels, a hidden read-only copy and the ID overlay.
+
+        ``original_labels`` is the SAM2 result before manual fixes; the export
+        compares the two. Existing layers of the same names are replaced.
+        """
+        labels_name = layer_names.sam2_auto_labels
+        original_labels_name = layer_names.sam2_auto_labels_original
+        for name in (labels_name, original_labels_name):
+            if name in self.viewer.layers:
+                del self.viewer.layers[name]
+
+        colormap = CyclicLabelColormap(colors=["transparent", *export.label_palette()])
+        labels_layer = self.viewer.add_labels(
+            labels, name=labels_name, opacity=0.8, colormap=colormap
+        )
+        original_labels_layer = self.viewer.add_labels(
+            original_labels,
+            name=original_labels_name,
+            opacity=0.0,
+            visible=False,
+            colormap=colormap,
+        )
+        original_labels_layer.editable = False
+        labels_layer.selected_label = max(1, int(np.max(labels)))
+        for layer, output_type, data in (
+            (labels_layer, "labels", labels),
+            (original_labels_layer, "labels_original", original_labels),
+        ):
+            self._attach_metadata(
+                layer,
+                {
+                    **run_metadata,
+                    "output_layer": layer.name,
+                    "output_type": output_type,
+                    "label_count": int(np.max(data)),
+                },
+            )
+        self._create_or_update_sam2_id_layers(labels_layer, min_area=0)
+        self.viewer.layers.selection.select_only(labels_layer)
+        return labels_layer
+
+    def _delete_all_layers(self) -> int:
+        """Remove every layer and get ready for the next image. Returns the count."""
+        names = [layer.name for layer in list(self.viewer.layers)]
+        for name in names:
+            if name in self.viewer.layers:
+                del self.viewer.layers[name]
+        self._is_first_image_initialized = False
+        self._ensure_image_layer_insert_listener()
+        return len(names)
+
+    def _ask_for_source_image(self, analysis: "resume.SavedAnalysis") -> Path | None:
+        """Ask the user where the original image is now (None if they cancel)."""
+        start = analysis.source_path.parent if analysis.source_path else analysis.folder
+        name = analysis.source_path.name if analysis.source_path else analysis.image_name
+        path, _ = QFileDialog.getOpenFileName(
+            self.dialog_parent,
+            f"The original image was not found. Where is {name}?",
+            str(start if start.is_dir() else analysis.folder),
+            "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;All files (*)",
+        )
+        return Path(path) if path else None
+
+    def _confirm_replace_layers(self) -> bool:
+        reply = QMessageBox.question(
+            self.dialog_parent,
+            "Reopen exported analysis",
+            (
+                f"Reopening replaces the {len(self.viewer.layers)} layers that are open now."
+                "\nUnsaved changes to them will be lost. Continue?"
+            ),
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        )
+        return reply == QMessageBox.StandardButton.Ok
+
+    def reopen_export(self, folder: str | Path) -> bool:
+        """Rebuild the layers of an exported analysis so it can be edited and re-exported.
+
+        The original image is opened again (the user is asked to locate it if
+        it has moved) and checked against the SHA-256 in metadata.yaml.
+        """
+        try:
+            analysis = resume.read_saved_analysis(folder)
+            try:
+                source = resume.locate_source(analysis)
+            except resume.MissingSourceImage:
+                candidate = self._ask_for_source_image(analysis)
+                if candidate is None:
+                    show_info("Reopening was canceled.")
+                    return False
+                source = resume.locate_source(analysis, candidate)
+        except (ValueError, OSError) as e:
+            show_warning(f"Could not reopen {folder}: {e}")
+            return False
+
+        if len(self.viewer.layers) and not self._confirm_replace_layers():
+            show_info("Reopening was canceled.")
+            return False
+        self._delete_all_layers()
+
+        layer_names = self._layer_names(analysis.image_name)
+        try:
+            opened = self.viewer.open(str(source), plugin="napari", name=analysis.image_name)
+            image_layer = next(layer for layer in opened if isinstance(layer, Image))
+            resume.check_source_shape(analysis, image_layer.data.shape)
+        except (StopIteration, ValueError, OSError) as e:
+            self._delete_all_layers()
+            show_warning(f"Could not reopen {source}: {e}")
+            return False
+
+        ymin, ymax, xmin, xmax = analysis.roi_bbox_yx
+        if layer_names.roi in self.viewer.layers:
+            self.viewer.layers[layer_names.roi].add(
+                np.array([[ymin, xmin], [ymin, xmax], [ymax, xmax], [ymax, xmin]], dtype=float),
+                shape_type="rectangle",
+            )
+        cropped_layer = self._add_cropped_layer(image_layer, analysis.roi_bbox_yx)
+        # Named after the cropped layer, as when SAM2 runs on it.
+        label_names = self._layer_names(cropped_layer.name)
+        run_metadata = {
+            "mode": "sam2_auto",
+            "image_layer": cropped_layer.name,
+            "layer_names": asdict(label_names),
+            **analysis.sam2_run,
+            "mask_count_after_processing": export.count_positive_labels(analysis.sam2_labels),
+            "reopened_from": str(analysis.folder),
+        }
+        labels_layer = self._add_auto_labels_layers(
+            label_names, analysis.final_labels, analysis.sam2_labels, run_metadata
+        )
+        # Opening the image queued a switch to the new ROI layer (drawing mode);
+        # select the labels after it, ready for editing.
+        QTimer.singleShot(0, lambda: self.viewer.layers.selection.select_only(labels_layer))
+        # Exporting again then overwrites the same folder.
+        self.export_segmentation_artifacts_widget.output_dir.value = analysis.folder.parent
+        show_info(f"Reopened {analysis.image_name} from {analysis.folder}.")
+        return True
 
     def _collect_point_prompts(self, image_layer: Image) -> tuple[np.ndarray, np.ndarray]:
         """Point coordinates (x, y) and labels (1 = foreground, 0 = background).
