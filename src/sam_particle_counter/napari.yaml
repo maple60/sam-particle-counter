@@ -1,0 +1,10 @@
+name: sam-particle-counter
+display_name: SAM Particle Counter
+contributions:
+  commands:
+    - id: sam-particle-counter.make_widget
+      title: Make SAM Particle Counter widget
+      python_name: sam_particle_counter._widget:ParticleCounterWidget
+  widgets:
+    - command: sam-particle-counter.make_widget
+      display_name: SAM Particle Counter

@@ -1,0 +1,35 @@
+# Tests run on every push to main and every pull request.
+# Linux is left out for now: torch from PyPI pulls about 3 GB of CUDA
+# libraries there. The tests themselves use neither torch nor SAM2.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Pin Python: runners may default to a newer one (macOS has 3.15)
+      # that torch has no wheels for yet.
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Run tests
+        run: uv run --frozen pytest -q

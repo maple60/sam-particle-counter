@@ -1,41 +1,51 @@
-import json
+"""napari side of the workflow: the magicgui widgets and the layers they use.
+
+The image and mask processing lives in napari-independent modules
+(:mod:`.masks`, :mod:`.export`, :mod:`.roi`, :mod:`.sam2_model`); this
+module finds the right layers, passes their arrays to those functions and
+adds the results back as layers.
+"""
+
 import traceback
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable
 
-import cv2
 import numpy as np
-import glasbey
-from napari.utils import CyclicLabelColormap
 from magicgui import magicgui
-from napari import Viewer
 from napari.layers import Image, Labels, Points
+from napari.utils import CyclicLabelColormap
 from napari.utils.events import Event
 from napari.utils.notifications import show_info, show_warning
 from qtpy.QtCore import QTimer
 from qtpy.QtWidgets import QMessageBox
 
-from src.services.export_service import ExportService
-from src.services.sam2_service import Sam2Service
+from . import export, masks
+from .roi import latest_rectangle_bbox, rectangle_to_bbox
+from .sam2_model import Sam2Models, checkpoint_and_cfg
+
+# Key under which this package stores its own information in layer.metadata.
+METADATA_KEY = "sam_particle_counter"
 
 
 class RoiController:
     def __init__(
         self,
-        viewer: Viewer,
-        sam2_service: Sam2Service,
-        export_service: ExportService,
+        viewer,
+        sam2_models: Sam2Models | None = None,
+        dialog_parent=None,
     ):
         self.viewer = viewer
-        self.sam2_service = sam2_service
-        self.export_service = export_service
+        self.sam2_models = sam2_models or Sam2Models(notify=show_info)
+        # Parent widget for confirmation dialogs (the dock widget).
+        self.dialog_parent = dialog_parent
         self._sam2_id_zoom_handlers: dict[str, Callable] = {}
         self._sam2_id_points_cache: dict[str, tuple[np.ndarray, np.ndarray]] = {}
         self._is_first_image_initialized = False
         self._ensure_image_layer_insert_listener()
         self._ensure_layer_remove_listener()
         self._register_widgets()
+        self._prepare_existing_image()
 
     @dataclass(slots=True)
     class Sam2AutoParams:
@@ -195,7 +205,7 @@ class RoiController:
         @magicgui(call_button="Crop to ROI")
         def crop_to_roi() -> None:
             layer = self.viewer.layers.selection.active
-            if not layer.name.endswith("_ROI"):
+            if layer is None or not layer.name.endswith("_ROI"):
                 show_info("Please select an ROI layer.")
                 return
 
@@ -216,19 +226,11 @@ class RoiController:
                 return
             roi = layer.data[-1]
             show_info(f"ROI vertices: {roi}")
-            ymin = int(np.floor(roi[:, 0].min()))
-            ymax = int(np.ceil(roi[:, 0].max()))
-            xmin = int(np.floor(roi[:, 1].min()))
-            xmax = int(np.ceil(roi[:, 1].max()))
-            h, w = image_layer.data.shape[:2]
-            ymin = max(0, ymin)
-            ymax = min(h, ymax)
-            xmin = max(0, xmin)
-            xmax = min(w, xmax)
-
-            if ymin >= ymax or xmin >= xmax:
+            bbox = rectangle_to_bbox(roi, image_layer.data.shape[:2])
+            if bbox is None:
                 show_warning("No valid ROI is drawn.")
                 return
+            ymin, ymax, xmin, xmax = bbox
 
             cropped_layer = image_layer.data[ymin:ymax, xmin:xmax]
             cropped_layer = self.viewer.add_image(
@@ -280,25 +282,25 @@ class RoiController:
                 return
 
             try:
-                mask_generator = self.sam2_service._get_sam2_mask_generator(
+                mask_generator = self.sam2_models.mask_generator(
                     points_per_side=points_per_side,
                     pred_iou_thresh=pred_iou_thresh,
                     stability_score_thresh=stability_score_thresh,
                     crop_n_layers=crop_n_layers,
                     crop_n_points_downscale_factor=crop_n_points_downscale_factor,
                 )
-                image_rgb = self.sam2_service.prepare_rgb_image(layer)
-                masks = mask_generator.generate(image_rgb)
+                image_rgb = masks.to_rgb_uint8(layer.data)
+                sam2_masks = mask_generator.generate(image_rgb)
             except Exception as e:
                 show_warning(f"SAM2 auto segmentation failed: {e}")
                 traceback.print_exc()
                 return
 
-            masks = self.sam2_service._sort_masks_by_position(masks, method="centroid")
+            sam2_masks = masks.sort_masks_by_position(sam2_masks, method="centroid")
             removed_pairs: list[tuple[int, int, dict[str, float]]] = []
             if deduplicate_masks:
-                masks, removed_pairs = self.sam2_service._deduplicate_masks(
-                    masks,
+                sam2_masks, removed_pairs = masks.deduplicate_masks(
+                    sam2_masks,
                     contain_thresh=contain_thresh,
                     iou_thresh=iou_thresh,
                     score_key=score_key,
@@ -324,22 +326,22 @@ class RoiController:
                 "image_layer": layer.name,
                 "layer_names": asdict(layer_names),
                 "sam2_params": asdict(run_params),
-                "mask_count_after_processing": len(masks),
+                "mask_count_after_processing": len(sam2_masks),
                 "dedup_removed_count": len(removed_pairs),
             }
 
             polygons: list[np.ndarray] = []
             polygon_scores: list[float] = []
             if needs_shapes:
-                polygons, polygon_scores = self.sam2_service._masks_to_polygons(masks)
+                polygons, polygon_scores = masks.masks_to_polygons(sam2_masks)
                 if not polygons:
                     show_info("No valid mask was produced by SAM2.")
                     return
 
             label_image: np.ndarray | None = None
             if needs_labels:
-                label_image = self.sam2_service._masks_to_label_image(
-                    masks, layer.data.shape[:2]
+                label_image = masks.masks_to_label_image(
+                    sam2_masks, layer.data.shape[:2]
                 )
                 if np.max(label_image) == 0:
                     show_info("No valid mask was produced by SAM2.")
@@ -381,11 +383,8 @@ class RoiController:
                 ):
                     del self.viewer.layers[original_labels_name]
 
-                palette_glasbey = glasbey.create_palette(
-                    palette_size=12, colorblind_safe=True
-                )
                 cmap_glasbey = CyclicLabelColormap(
-                    colors=["transparent"] + palette_glasbey
+                    colors=["transparent", *export.label_palette()]
                 )
                 labels_layer = self.viewer.add_labels(
                     label_image, name=labels_name, opacity=0.8, colormap=cmap_glasbey
@@ -424,10 +423,10 @@ class RoiController:
 
             if deduplicate_masks:
                 show_info(
-                    f"SAM2 auto masks: {len(masks)} (dedup removed={len(removed_pairs)}, output={output_mode})"
+                    f"SAM2 auto masks: {len(sam2_masks)} (dedup removed={len(removed_pairs)}, output={output_mode})"
                 )
             else:
-                show_info(f"SAM2 auto masks: {len(masks)} (output={output_mode})")
+                show_info(f"SAM2 auto masks: {len(sam2_masks)} (output={output_mode})")
 
         self.run_sam2_auto_on_active_widget = run_sam2_auto_on_active
 
@@ -528,9 +527,7 @@ class RoiController:
                 return
 
             try:
-                point_coords, point_labels = self.sam2_service._collect_point_prompts(
-                    image_layer, self.viewer.layers
-                )
+                point_coords, point_labels = self._collect_point_prompts(image_layer)
             except Exception as e:
                 show_warning(f"Failed to collect points: {e}")
                 return
@@ -540,10 +537,10 @@ class RoiController:
                 return
 
             try:
-                predictor = self.sam2_service._get_sam2_image_predictor()
-                image_rgb = self.sam2_service.prepare_rgb_image(image_layer)
+                predictor = self.sam2_models.image_predictor()
+                image_rgb = masks.to_rgb_uint8(image_layer.data)
                 predictor.set_image(image_rgb)
-                masks, scores, _ = predictor.predict(
+                point_masks, scores, _ = predictor.predict(
                     point_coords=point_coords,
                     point_labels=point_labels,
                     multimask_output=True,
@@ -553,21 +550,15 @@ class RoiController:
                 traceback.print_exc()
                 return
 
-            if masks is None or len(masks) == 0:
+            if point_masks is None or len(point_masks) == 0:
                 show_info("No mask was produced from point inference.")
                 return
 
             polygons = []
             polygon_scores = []
-            for mask, score in zip(masks, scores):
-                contours, _ = cv2.findContours(
-                    mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-                )
-                for contour in contours:
-                    if contour.shape[0] < 3:
-                        continue
-                    contour_xy = contour[:, 0, :]
-                    polygons.append(contour_xy[:, [1, 0]])
+            for mask, score in zip(point_masks, scores):
+                for polygon in masks.mask_polygons_yx(mask):
+                    polygons.append(polygon)
                     polygon_scores.append(float(score))
 
             if not polygons:
@@ -633,9 +624,7 @@ class RoiController:
             layer_names = self._layer_names(image_name)
 
             try:
-                export_dir = self.export_service.ensure_export_dir(
-                    output_dir, image_name
-                )
+                export_dir = export.ensure_export_dir(output_dir, image_name)
                 sam2_original_layer = self._resolve_sam2_original_labels_layer(
                     cropped_layer
                 )
@@ -656,82 +645,34 @@ class RoiController:
                     final_layer = sam2_layer
                 sam2_labels = np.asarray(sam2_labels_source.data, dtype=np.int32)
                 final_labels = np.asarray(final_layer.data, dtype=np.int32)
-                cropped_rgb = self.sam2_service.prepare_rgb_image(cropped_layer)
+                cropped_rgb = masks.to_rgb_uint8(cropped_layer.data)
                 source_layer = self.viewer.layers[layer_names.image]
                 if not isinstance(source_layer, Image):
                     raise ValueError(f"{layer_names.image} is not an image layer.")
-                source_rgb = self.sam2_service.prepare_rgb_image(source_layer)
+                source_rgb = masks.to_rgb_uint8(source_layer.data)
                 # Prefer the box the crop was actually made from; the ROI layer
                 # may have been redrawn after cropping.
                 roi_bbox_yx = self._crop_bbox_from_metadata(cropped_layer)
                 if roi_bbox_yx is None and layer_names.roi in self.viewer.layers:
-                    roi_bbox_yx = self.export_service.extract_latest_roi_bbox(
-                        self.viewer.layers[layer_names.roi], source_rgb.shape[:2]
+                    roi_bbox_yx = latest_rectangle_bbox(
+                        self.viewer.layers[layer_names.roi].data, source_rgb.shape[:2]
                     )
 
-                sam2_overlay = self.export_service._build_overlay_with_ids(
-                    cropped_rgb, sam2_labels
-                )
-                final_overlay = self.export_service._build_overlay_with_ids(
-                    cropped_rgb, final_labels
-                )
-                roi_overlay = self.export_service._build_roi_overlay(
-                    source_rgb, roi_bbox_yx
-                )
-
-                cv2.imwrite(
-                    str(export_dir / "sam2_only_overlay.png"),
-                    cv2.cvtColor(sam2_overlay, cv2.COLOR_RGB2BGR),
-                )
-                cv2.imwrite(
-                    str(export_dir / "final_overlay.png"),
-                    cv2.cvtColor(final_overlay, cv2.COLOR_RGB2BGR),
-                )
-                cv2.imwrite(
-                    str(export_dir / "cropped_image.png"),
-                    cv2.cvtColor(cropped_rgb, cv2.COLOR_RGB2BGR),
-                )
-                cv2.imwrite(
-                    str(export_dir / "source_with_roi.png"),
-                    cv2.cvtColor(roi_overlay, cv2.COLOR_RGB2BGR),
-                )
-
-                self.export_service._write_label_artifacts(
-                    export_dir / "sam2_labels", sam2_labels
-                )
-                self.export_service._write_label_artifacts(
-                    export_dir / "final_labels", final_labels
-                )
-                self.export_service._write_blob_csv(
-                    export_dir / "sam2_blobs.csv",
-                    sam2_labels,
-                    roi_bbox_yx=roi_bbox_yx,
-                )
-                self.export_service._write_blob_csv(
-                    export_dir / "final_blobs.csv",
-                    final_labels,
-                    roi_bbox_yx=roi_bbox_yx,
-                )
-
-                output_files = sorted(
-                    [p.name for p in export_dir.iterdir() if p.is_file()]
-                    + ["run_metadata.json"]
-                )
-                metadata = self.export_service._build_export_metadata(
+                sam2_payload = self._layer_payload(sam2_labels_source)
+                export.write_export(
+                    export_dir,
                     image_name=image_name,
-                    source_layer=source_layer,
-                    cropped_layer=cropped_layer,
-                    sam2_layer=sam2_labels_source,
-                    final_layer=final_layer,
+                    source_rgb=source_rgb,
+                    cropped_rgb=cropped_rgb,
+                    cropped_layer_name=cropped_layer.name,
                     sam2_labels=sam2_labels,
                     final_labels=final_labels,
+                    sam2_layer_name=sam2_labels_source.name,
+                    final_layer_name=final_layer.name,
                     roi_bbox_yx=roi_bbox_yx,
-                    output_files=output_files,
-                    sam2_checkpoint_cfg_getter=self.sam2_service._get_sam2_checkpoint_and_cfg,
-                )
-                (export_dir / "run_metadata.json").write_text(
-                    json.dumps(metadata, indent=2, ensure_ascii=False),
-                    encoding="utf-8",
+                    sam2_params=sam2_payload.get("sam2_params", {}),
+                    dedup_removed_count=int(sam2_payload.get("dedup_removed_count", 0)),
+                    sam2_checkpoint_and_cfg=checkpoint_and_cfg(),
                 )
             except Exception as e:
                 show_warning(f"Export failed: {e}")
@@ -739,7 +680,7 @@ class RoiController:
                 return
 
             show_info(
-                f"Export completed: {export_dir} (sam2={self.export_service._count_positive_labels(sam2_labels)}, final={self.export_service._count_positive_labels(final_labels)})"
+                f"Export completed: {export_dir} (sam2={export.count_positive_labels(sam2_labels)}, final={export.count_positive_labels(final_labels)})"
             )
 
         self.export_segmentation_artifacts_widget = export_segmentation_artifacts
@@ -752,7 +693,7 @@ class RoiController:
                 return
 
             reply = QMessageBox.question(
-                self.viewer.window._qt_window,
+                self.dialog_parent,
                 "Confirm layer deletion",
                 (
                     f"This will delete all {len(target_layer_names)} existing layers."
@@ -775,12 +716,85 @@ class RoiController:
 
         self.clear_current_image_layers_widget = clear_current_image_layers
 
+    def _collect_point_prompts(self, image_layer: Image) -> tuple[np.ndarray, np.ndarray]:
+        """Point coordinates (x, y) and labels (1 = foreground, 0 = background).
+
+        Points come from ``<image>_prompts_fg`` / ``<image>_prompts_bg`` and,
+        for older sessions, ``<image>_prompts`` with a ``label`` feature.
+        """
+        layers = self.viewer.layers
+        fg_points_name = f"{image_layer.name}_prompts_fg"
+        bg_points_name = f"{image_layer.name}_prompts_bg"
+        legacy_points_name = f"{image_layer.name}_prompts"
+
+        layers_coords_xy: list[np.ndarray] = []
+        layers_labels: list[np.ndarray] = []
+
+        def _append_points(points_layer: Points, fixed_label: int | None = None) -> None:
+            if len(points_layer.data) == 0:
+                return
+
+            labels = np.ones((len(points_layer.data),), dtype=np.int32)
+            if fixed_label is not None:
+                labels.fill(fixed_label)
+            elif "label" in points_layer.features:
+                labels = np.asarray(points_layer.features["label"], dtype=np.int32)
+
+            valid = np.isin(labels, [0, 1])
+            if not np.all(valid):
+                invalid_values = np.unique(labels[~valid])
+                raise ValueError(
+                    f"Labels can only be 0 or 1. Invalid values: {invalid_values.tolist()}"
+                )
+
+            coords_yx = np.asarray(points_layer.data)[:, :2]
+            coords_xy = coords_yx[:, [1, 0]].astype(np.float32)
+            layers_coords_xy.append(coords_xy)
+            layers_labels.append(labels)
+
+        has_fg = fg_points_name in layers
+        has_bg = bg_points_name in layers
+        has_legacy = legacy_points_name in layers
+
+        if has_fg:
+            fg_layer = layers[fg_points_name]
+            if not isinstance(fg_layer, Points):
+                raise ValueError(f"{fg_points_name} is not a Points layer.")
+            _append_points(fg_layer, fixed_label=1)
+
+        if has_bg:
+            bg_layer = layers[bg_points_name]
+            if not isinstance(bg_layer, Points):
+                raise ValueError(f"{bg_points_name} is not a Points layer.")
+            _append_points(bg_layer, fixed_label=0)
+
+        if has_legacy:
+            points_layer = layers[legacy_points_name]
+            if not isinstance(points_layer, Points):
+                raise ValueError(f"{legacy_points_name} is not a Points layer.")
+            _append_points(points_layer)
+
+        if not (has_fg or has_bg or has_legacy):
+            raise ValueError(
+                f"{fg_points_name} / {bg_points_name} / {legacy_points_name} not found. Create them with Create prompt points layer."
+            )
+
+        if not layers_coords_xy:
+            return np.empty((0, 2), dtype=np.float32), np.empty((0,), dtype=np.int32)
+
+        return (
+            np.concatenate(layers_coords_xy, axis=0).astype(np.float32),
+            np.concatenate(layers_labels, axis=0).astype(np.int32),
+        )
+
+    def _layer_payload(self, layer) -> dict:
+        """This package's entry in ``layer.metadata`` ({} when absent)."""
+        payload = dict(getattr(layer, "metadata", {}) or {}).get(METADATA_KEY, {})
+        return payload if isinstance(payload, dict) else {}
+
     def _crop_bbox_from_metadata(self, cropped_layer: Image) -> list[int] | None:
         """Return the [ymin, ymax, xmin, xmax] recorded by Crop to ROI, if valid."""
-        payload = dict(getattr(cropped_layer, "metadata", {}) or {}).get(
-            "male_flower_count", {}
-        )
-        bbox = payload.get("crop_bbox_yx") if isinstance(payload, dict) else None
+        bbox = self._layer_payload(cropped_layer).get("crop_bbox_yx")
         if bbox is None or len(bbox) != 4:
             return None
         ymin, ymax, xmin, xmax = (int(v) for v in bbox)
@@ -790,7 +804,7 @@ class RoiController:
 
     def _attach_metadata(self, layer, payload: dict) -> None:
         existing = dict(getattr(layer, "metadata", {}) or {})
-        existing["male_flower_count"] = payload
+        existing[METADATA_KEY] = payload
         layer.metadata = existing
 
     def _activate_shapes_layer(self, shapes_layer) -> None:
@@ -949,10 +963,22 @@ class RoiController:
         self._cleanup_sam2_id_state(image_name)
 
     def on_image_layer_added(self, event: Event) -> None:
+        self._add_roi_layer_for(event.value)
+
+    def _prepare_existing_image(self) -> None:
+        """Add the ROI layer for an image that was open before the widget.
+
+        This happens when the widget is opened from napari's Plugins menu
+        after loading an image.
+        """
+        for layer in list(self.viewer.layers):
+            if self._is_first_image_initialized:
+                return
+            self._add_roi_layer_for(layer)
+
+    def _add_roi_layer_for(self, layer) -> None:
         if self._is_first_image_initialized:
             return
-
-        layer = event.value
 
         if layer.name.endswith("_cropped"):
             return
