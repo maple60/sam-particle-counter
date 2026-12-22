@@ -1,7 +1,10 @@
 """Load SAM2 models, without napari.
 
-torch and sam2 are imported only when a model is first needed, so the rest
-of the package (and the tests) work without them.
+torch, sam2 and huggingface_hub are imported only when needed, so the rest
+of the package (and the tests) work without loading them.
+
+The checkpoint is downloaded from Hugging Face the first time it is needed
+and kept in the Hugging Face cache, so later runs work offline.
 """
 
 from __future__ import annotations
@@ -9,9 +12,17 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CHECKPOINT_PATH = PROJECT_ROOT / "sam2_repo" / "checkpoints" / "sam2.1_hiera_large.pt"
+from .environment import current_device_report, select_device
+
+MODEL_ID = "facebook/sam2.1-hiera-large"
+CHECKPOINT_FILENAME = "sam2.1_hiera_large.pt"
 MODEL_CFG = "configs/sam2.1/sam2.1_hiera_l.yaml"
+CHECKPOINT_SIZE_TEXT = "about 900 MB"
+
+# Where the old setup script (setup/setup_sam2.*) put the same checkpoint.
+# Reused when present so that existing installs do not download it again.
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+LEGACY_CHECKPOINT = PROJECT_ROOT / "sam2_repo" / "checkpoints" / CHECKPOINT_FILENAME
 
 # NMS thresholds passed to SAM2AutomaticMaskGenerator (not exposed in the UI).
 BOX_NMS_THRESH = 0.55
@@ -19,40 +30,63 @@ CROP_NMS_THRESH = 0.55
 
 
 def checkpoint_and_cfg() -> tuple[str, str]:
-    """Checkpoint path and model config recorded in the export metadata."""
-    return str(CHECKPOINT_PATH), MODEL_CFG
+    """Model and config recorded in the export metadata."""
+    return f"{MODEL_ID}/{CHECKPOINT_FILENAME}", MODEL_CFG
 
 
-def _require_checkpoint() -> tuple[str, str]:
-    if not CHECKPOINT_PATH.exists():
-        raise FileNotFoundError(
-            "SAM2 checkpoint not found. Run setup/setup_sam2.bat "
-            "(or setup/setup_sam2.sh) first."
+def cached_checkpoint() -> Path | None:
+    """The checkpoint if it is already on this computer, else None."""
+    if LEGACY_CHECKPOINT.is_file():
+        return LEGACY_CHECKPOINT
+    from huggingface_hub import try_to_load_from_cache
+
+    cached = try_to_load_from_cache(MODEL_ID, CHECKPOINT_FILENAME)
+    return Path(cached) if isinstance(cached, str) else None
+
+
+def ensure_checkpoint(notify: Callable[[str], None] | None = None) -> Path:
+    """Path to the checkpoint, downloading it first if needed."""
+    checkpoint = cached_checkpoint()
+    if checkpoint is not None:
+        return checkpoint
+    if notify is not None:
+        notify(
+            f"Downloading the SAM2 checkpoint {MODEL_ID} ({CHECKPOINT_SIZE_TEXT}). "
+            "This happens only once."
         )
-    return checkpoint_and_cfg()
+    from huggingface_hub import hf_hub_download
 
-
-def _select_device():
-    import torch
-
-    if torch.cuda.is_available():
-        return torch.device("cuda")
-    if torch.backends.mps.is_available():
-        return torch.device("mps")
-    return torch.device("cpu")
+    return Path(hf_hub_download(repo_id=MODEL_ID, filename=CHECKPOINT_FILENAME))
 
 
 class Sam2Models:
     """Build SAM2 models on first use and keep them for later runs.
 
-    ``notify`` receives short status messages (for example the device in
-    use); the napari widget passes ``show_info``.
+    ``notify`` receives short status messages (the device in use, a first
+    download); the napari widget passes ``show_info``.
     """
 
     def __init__(self, notify: Callable[[str], None] | None = None) -> None:
         self._notify = notify or (lambda _message: None)
+        self._model: Any = None
         self._mask_generators: dict[tuple[int, float, float, int, int], Any] = {}
         self._image_predictor: Any = None
+
+    def _shared_model(self):
+        """One SAM2 model for all generators and the predictor.
+
+        Loading a model per parameter set would add about 1 GB of GPU memory
+        each time the parameters change.
+        """
+        if self._model is None:
+            from sam2.build_sam import build_sam2
+
+            checkpoint = ensure_checkpoint(self._notify)
+            self._notify(current_device_report().message())
+            self._model = build_sam2(
+                MODEL_CFG, str(checkpoint), device=select_device(), apply_postprocessing=False
+            )
+        return self._model
 
     def mask_generator(
         self,
@@ -74,17 +108,9 @@ class Sam2Models:
             return self._mask_generators[key]
 
         from sam2.automatic_mask_generator import SAM2AutomaticMaskGenerator
-        from sam2.build_sam import build_sam2
 
-        checkpoint, model_cfg = _require_checkpoint()
-        device = _select_device()
-        self._notify(f"using device for SAM2 auto: {device}")
-
-        sam2_model = build_sam2(
-            model_cfg, checkpoint, device=device, apply_postprocessing=False
-        )
         mask_generator = SAM2AutomaticMaskGenerator(
-            model=sam2_model,
+            model=self._shared_model(),
             points_per_side=key[0],
             pred_iou_thresh=key[1],
             stability_score_thresh=key[2],
@@ -102,15 +128,7 @@ class Sam2Models:
         if self._image_predictor is not None:
             return self._image_predictor
 
-        from sam2.build_sam import build_sam2
         from sam2.sam2_image_predictor import SAM2ImagePredictor
 
-        checkpoint, model_cfg = _require_checkpoint()
-        device = _select_device()
-        self._notify(f"using device for SAM2 predictor: {device}")
-
-        sam2_model = build_sam2(
-            model_cfg, checkpoint, device=device, apply_postprocessing=False
-        )
-        self._image_predictor = SAM2ImagePredictor(sam2_model)
+        self._image_predictor = SAM2ImagePredictor(self._shared_model())
         return self._image_predictor

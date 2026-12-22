@@ -1,12 +1,42 @@
 import pytest
 
-from sam_particle_counter import __version__
-from sam_particle_counter.__main__ import main
+from sam_particle_counter import __main__ as launcher
+from sam_particle_counter import __version__, environment, sam2_model
+from sam_particle_counter.environment import DeviceReport
 
 
 def test_version_flag_prints_the_version(capsys):
     with pytest.raises(SystemExit) as exit_info:
-        main(["--version"])
+        launcher.main(["--version"])
     assert exit_info.value.code == 0
     assert capsys.readouterr().out.strip() == __version__
     assert __version__ != "unknown"
+
+
+def test_check_prints_the_report_and_exits(monkeypatch, capsys):
+    monkeypatch.setattr(environment, "report_lines", lambda: ["line one", "line two"])
+    launcher.main(["--check"])
+    assert capsys.readouterr().out == "line one\nline two\n"
+
+
+def test_prepare_reports_the_device_and_fetches_the_checkpoint(monkeypatch, capsys):
+    monkeypatch.setattr(
+        environment, "current_device_report", lambda: DeviceReport("cuda", "On the GPU.")
+    )
+    fetched = []
+    monkeypatch.setattr(sam2_model, "ensure_checkpoint", lambda notify: fetched.append(notify))
+    launcher._prepare()
+    assert capsys.readouterr().out == "On the GPU.\n"
+    assert len(fetched) == 1
+
+
+def test_prepare_problems_do_not_stop_the_app(monkeypatch, capsys):
+    def offline(notify):
+        raise OSError("no network")
+
+    monkeypatch.setattr(
+        environment, "current_device_report", lambda: DeviceReport("cpu", "On the CPU.")
+    )
+    monkeypatch.setattr(sam2_model, "ensure_checkpoint", offline)
+    launcher._prepare()
+    assert "no network" in capsys.readouterr().err

@@ -1,0 +1,6 @@
+# Launcher scripts must keep their platform's line endings even when the
+# repository is downloaded as a zip or checked out with core.autocrlf.
+*.bat     text eol=crlf
+*.ps1     text eol=crlf
+*.sh      text eol=lf
+*.command text eol=lf
