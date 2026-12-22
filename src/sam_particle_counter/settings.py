@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import copy
 import shutil
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +28,7 @@ import platformdirs
 import yaml
 
 from .i18n import LANGUAGE_AUTO, LANGUAGES
+from .sam3_model import Sam3Params
 from .segmentation import PARAMETER_NAMES, PARAMETER_RANGES, AutoParams
 
 APP_NAME = "sam-particle-counter"
@@ -41,7 +42,9 @@ DECIMALS = 2
 
 _PARAMS = AutoParams()
 DEFAULT_SETTINGS: dict[str, dict[str, Any]] = {
+    "segmentation": {"model": "sam2"},
     "sam2": {name: getattr(_PARAMS, name) for name in PARAMETER_NAMES},
+    "sam3": asdict(Sam3Params()),
     "fix": {"brush_size": 10},  # napari's default
     "export": {"output_dir": "outputs"},
     "display": {"show_guide": True, "language": LANGUAGE_AUTO},
@@ -54,10 +57,12 @@ SETTINGS_TEMPLATE = """\
 # Delete a key (or press "Reset to Recommended Values" in "6. Settings") to go
 # back to the recommended value. After editing, press "Reload" in the panel.
 
+segmentation:
+  # Choose sam2 (automatic) or sam3 (text prompt, requires facebook/sam3 access).
+  model: {model}
+
 sam2:
-  # The starting values of "SAM2 parameters" in "3. Find particles with SAM2";
-  # hover over a name there for its explanation. Decimals are rounded to two
-  # places, as in the panel.
+  # Starting values for the SAM2 parameters in section 3.
   # Points along each side of the grid SAM2 tries (8 to 128).
   points_per_side: {points_per_side}
   # Masks SAM2 rates below this quality are dropped (0 to 1).
@@ -78,6 +83,13 @@ sam2:
   contain_thresh: {contain_thresh}
   # Two masks overlapping at least this much (IoU) are duplicates (0 to 1).
   iou_thresh: {iou_thresh}
+
+sam3:
+  # Describe the particles with a short English phrase.
+  prompt: {prompt}
+  # Minimum detection score and per-pixel mask threshold (0 to 1).
+  threshold: {threshold}
+  mask_threshold: {mask_threshold}
 
 fix:
   # Brush size in "4. Fix by hand", in pixels (1 to 200).
@@ -173,6 +185,18 @@ def _whole_number(value: Any, low: int, high: int) -> int:
 
 
 def _validated(section: str, key: str, value: Any) -> Any:
+    if section == "segmentation":
+        if value not in ("sam2", "sam3"):
+            raise ValueError(f"expected sam2 or sam3, got {value!r}")
+        return value
+    if section == "sam3":
+        if key == "prompt":
+            if not isinstance(value, str) or not value.strip() or len(value.splitlines()) != 1:
+                raise ValueError("expected a non-empty phrase on one line")
+            return value.strip()
+        if not _is_number(value) or not 0 <= value <= 1:
+            raise ValueError(f"expected a number from 0 to 1, got {value!r}")
+        return round(float(value), DECIMALS)
     if section == "sam2":
         return _validated_parameter(key, value)
     if (section, key) == ("fix", "brush_size"):
@@ -254,6 +278,10 @@ def render_settings(values: dict[str, dict[str, Any]]) -> str:
     display = values["display"]
     return SETTINGS_TEMPLATE.format(
         **sam2,
+        model=values["segmentation"]["model"],
+        prompt=scalar(values["sam3"]["prompt"]),
+        threshold=number(values["sam3"]["threshold"]),
+        mask_threshold=number(values["sam3"]["mask_threshold"]),
         brush_size=int(values["fix"]["brush_size"]),
         output_dir=scalar(values["export"]["output_dir"]),
         show_guide="true" if display["show_guide"] else "false",

@@ -6,19 +6,22 @@ title: Outputs
 
 ```text
 outputs/
-├─ particle_counts.csv    one row per image
-└─ example_01/            one folder per image
+├─ particle_counts.csv    one row per image and model
+├─ example_01/            SAM2
+└─ example_01_sam3/       SAM 3
    ├─ metadata.yaml
    └─ ...
 ```
 
-## One folder per image
+## One folder per image and model
 
-The folder is named after the image, and exporting the same image again overwrites it.
+SAM2 uses the image name. SAM 3 appends `_sam3` to that name.
+Exporting again with the same model updates its folder even if you changed the prompt or ROI.
+If both analyses of the same image are marked **Reviewed**, the [ML dataset](dataset.qmd) uses only the one exported last.
 The image is recognized by its contents (SHA-256), so this also holds after it has been moved or renamed.
 If a different image with the same name was exported before, the first 8 characters of the SHA-256 are added to the folder name (for example `example_01_30de3312`).
 
-The folder of each image includes the following files:
+The table shows a SAM2 export. For SAM 3, the `sam2_` file prefix becomes `sam3_`. The `final_` filenames are shared.
 
 ::: {.list-table}
 
@@ -55,8 +58,10 @@ The folder of each image includes the following files:
 
 ## Particle counts of all images
 
-`particle_counts.csv` in the output folder has one row per image: the folder name (`output_name`), the image name, path and SHA-256, the export time, whether it was marked reviewed (`reviewed`), the counts (`final_count`, `sam2_count`, `sam2_raw_count`, `dedup_removed_count`, `large_removed_count`), the ROI, the SAM2 parameters, the model, the device and the app version (`software_version`).
-Exporting an image again replaces its row. Columns you add yourself are kept.
+`particle_counts.csv` in the output folder has one row per image and model (`backend`). Each row records the folder name (`output_name`), the image name, path and SHA-256, the export time, whether it was marked reviewed (`reviewed`), the counts (`final_count`, `sam2_count`, `sam2_raw_count`, `dedup_removed_count`, `large_removed_count`), the ROI, the parameters, the model, the device and the app version (`software_version`).
+SAM 3 rows include the number of detections (`sam3_raw_count`), visible particles after resolving overlaps (`sam3_count`), model (`sam3_model`), phrase (`sam3_prompt`), and detection and mask thresholds (`sam3_threshold`, `sam3_mask_threshold`).
+Both models use `final_count` for the count after manual corrections.
+Exporting an image again with the same model replaces its row. Columns you add yourself are kept.
 If the CSV is open in another program such as Excel, the export stops with a message; close the CSV and export again.
 
 ## Label images
@@ -134,8 +139,8 @@ Unless the column name contains `global`, coordinates are pixels of the cropped 
 - `input`: the source image (name, path, SHA-256 and size)
 - `reviewed`: whether **Reviewed (use for the ML dataset)** was ticked
 - `roi`, `cropped`: where the image was cropped
-- `sam2`: the model, the device, when SAM2 ran and the parameters
-- `counts`: the particles found by SAM2, removed as duplicates or as too large, and the final count
+- `sam2` or `sam3` records the model, device, run time and parameters, including the revision and prompt for SAM 3
+- `counts`: the particles found by the model, removed as duplicates or as too large, and the final count
 - `hand_edits`: how many pixels were changed by hand
 - `software`: the versions of Python, the app and the packages that shape the result
 

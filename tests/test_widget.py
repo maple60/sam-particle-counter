@@ -682,7 +682,7 @@ def test_export_button_uses_the_folder_and_mark_in_the_panel(flow, monkeypatch, 
 def test_export_before_sam2_explains_what_to_do(flow, tmp_path):
     crop(flow)
     assert flow.controller.export(tmp_path / "out") is None
-    assert flow.warnings == ["Run SAM2 first."]
+    assert flow.warnings == ["Run a model in 3. Find particles first."]
     assert not (tmp_path / "out").exists()
 
 
@@ -978,6 +978,185 @@ def test_export_records_the_source_file(from_file):
     metadata = yaml.safe_load((from_file.export_dir / "metadata.yaml").read_text(encoding="utf-8"))
     assert metadata["input"]["path"] == str(from_file.image.resolve())
     assert len(metadata["input"]["sha256"]) == 64
+
+
+def test_switch_models_and_reopen_the_recorded_run(from_file, monkeypatch):
+    from sam_particle_counter.sam3_model import REVISION, Sam3Params
+
+    flow = from_file
+    c = flow.controls
+    assert c.model_combo.currentData() == "sam2" and c.sam3_parameters.isHidden()
+    c.set_model("sam3")
+    assert c.parameters_section.isHidden() and not c.sam3_parameters.isHidden()
+    assert c.run_button.text() == "Run SAM 3"
+    c.sam3_parameters.set_value(Sam3Params("seeds", 0.75, 0.4))
+    c.reviewed_checkbox.setChecked(True)
+    c.output_dir_input.setText(str(flow.out))
+    calls = []
+
+    def predict(image, params):
+        calls.append(params)
+        np.testing.assert_array_equal(image, flow.source[5:25, 10:40])
+        return box_mask((20, 30), 1, 1, 6, 8)[None], np.array([0.9])
+
+    monkeypatch.setattr(flow.controller.sam3_models, "load", lambda: None)
+    monkeypatch.setattr(flow.controller.sam3_models, "predict", predict)
+    c.run_button.click()
+    assert not c.model_combo.isEnabled()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+    assert calls == [Sam3Params("seeds", 0.75, 0.4)]
+    assert flow.questions[-1] == "Run SAM 3 again"
+    assert not c.reviewed_checkbox.isChecked()
+    assert "sample_cropped_sam2_auto_labels" not in flow.viewer.layers
+    assert "sample_cropped_sam3_auto_ids" in flow.viewer.layers
+    labels = flow.controller.labels_layer()
+    assert labels.name == "sample_cropped_sam3_auto_labels"
+    assert labels.editable and not flow.controller.original_labels_layer().editable
+    labels.paint((15, 20), 2)
+    c.set_model("sam2")
+    c.sam3_parameters.prompt.setText("other prompt")
+    flow.widget.refresh()
+    assert c.count_label.text() == "Particles: 2 (SAM 3 found 1)"
+    result = flow.widget.export()
+    assert result.folder == flow.out / "sample_sam3"
+    assert result.metadata["sam3"]["revision"] == REVISION
+    assert result.metadata["sam3"]["auto_params"]["prompt"] == "seeds"
+    assert "sam2" not in result.metadata
+    assert (result.folder / "sam3_labels.npy").is_file()
+    assert (flow.out / "sample" / "sam2_labels.npy").is_file()
+    assert flow.widget.reopen(result.folder)
+    assert c.model_combo.currentData() == "sam3"
+    assert c.sam3_parameters.value() == calls[0]
+    assert flow.controller.particle_counts() == (2, 1)
+    second = flow.widget.export()
+    assert second.folder == result.folder
+    assert second.metadata["sam3"] == result.metadata["sam3"]
+    with second.summary_csv.open(encoding="utf-8-sig") as stream:
+        original, new = csv.DictReader(stream)
+    assert original["backend"] == "sam2" and original["sam2_count"] == "3"
+    assert new["backend"] == "sam3" and new["sam2_count"] == ""
+    assert new["sam3_count"] == "1" and new["sam3_prompt"] == "seeds"
+    assert new["sam3_threshold"] == "0.75" and new["sam3_mask_threshold"] == "0.4"
+    # Re-run with the initial backend on the same crop.
+    c.set_model("sam2")
+    c.run_button.click()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+    assert "sample_cropped_sam3_auto_labels" not in flow.viewer.layers
+    assert int(labels_of(flow).data.max()) == 3
+
+
+@pytest.mark.parametrize("cached", [False, True])
+def test_the_first_sam3_run_says_it_downloads(from_file, monkeypatch, cached):
+    from sam_particle_counter import sam3_model
+
+    flow = from_file
+    c = flow.controls
+    c.set_model("sam3")
+    checkpoint = Path("model.safetensors") if cached else None
+    monkeypatch.setattr(sam3_model, "cached_checkpoint", lambda: checkpoint)
+    model = flow.controller.sam3_models
+    gate = threading.Event()
+    monkeypatch.setattr(model, "load", lambda: gate.wait(10))
+    monkeypatch.setattr(model, "predict", lambda *_: (np.empty((0, 1, 1)), np.empty(0)))
+    c.run_button.click()
+    flow.widget._show_job()
+    text = c.progress_label.text()
+    gate.set()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+    if cached:
+        assert text == "Loading SAM 3..."
+    else:
+        assert text.startswith("Downloading and loading SAM 3 (first run only, about 3.4 GB)... ")
+
+
+def test_sam3_empty_prompt_no_detections_and_cancel_keep_edits(from_file, monkeypatch):
+    import sam_particle_counter._widget as widget_module
+
+    flow = from_file
+    old = labels_of(flow)
+    c = flow.controls
+    c.set_model("sam3")
+    monkeypatch.setattr(widget_module, "show_warning", flow.warnings.append)
+    c.sam3_parameters.prompt.clear()
+    assert not flow.widget.run_segmentation()
+    assert "brown objects" in flow.warnings[-1] and not flow.questions
+    c.sam3_parameters.prompt.setText("seeds")
+    model = flow.controller.sam3_models
+    monkeypatch.setattr(model, "load", lambda: None)
+    monkeypatch.setattr(model, "predict", lambda *_: (np.empty((0, 1, 1)), np.empty(0)))
+    c.run_button.click()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+    assert "SAM 3 found no particles" in flow.warnings[-1]
+    assert labels_of(flow) is old and old.editable
+    gate = threading.Event()
+    monkeypatch.setattr(model, "load", lambda: gate.wait(10))
+    c.run_button.click()
+    c.cancel_button.click()
+    gate.set()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+    assert labels_of(flow) is old and old.editable
+    assert c.progress_label.text() == "Canceled."
+
+
+@pytest.mark.parametrize("other_device, kept", [("cuda", True), ("cpu", False), ("mps", False)])
+def test_the_other_model_stays_loaded_only_on_an_nvidia_gpu(flow, monkeypatch, other_device, kept):
+    import sam_particle_counter.controller as controller_module
+    from sam_particle_counter.sam3_model import Sam3Params
+
+    controller = flow.controller
+    controller.sam2_models.device = other_device
+    monkeypatch.setattr(controller_module.segmentation, "segment", lambda models, *a, **k: models)
+    image = np.zeros((4, 4, 3), dtype=np.uint8)
+    assert controller.predict(image, Sam3Params()) is controller.sam3_models
+    assert (controller.sam2_models.device == other_device) is kept
+
+
+def test_out_of_gpu_memory_releases_the_other_model_and_tries_again(flow, monkeypatch):
+    import torch
+
+    import sam_particle_counter.controller as controller_module
+    from sam_particle_counter.sam3_model import Sam3Params
+
+    controller = flow.controller
+    controller.sam2_models.device = "cuda"
+    seen = []
+
+    def segment(models, *args, **kwargs):
+        seen.append(controller.sam2_models.device)
+        if len(seen) == 1:
+            raise torch.cuda.OutOfMemoryError("CUDA out of memory")
+        return "result"
+
+    monkeypatch.setattr(controller_module.segmentation, "segment", segment)
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: None)
+    image = np.zeros((4, 4, 3), dtype=np.uint8)
+    assert controller.predict(image, Sam3Params()) == "result"
+    assert seen == ["cuda", None]
+
+    # With nothing left to free, the error reaches the panel as before.
+    def out_of_memory(*args, **kwargs):
+        raise torch.cuda.OutOfMemoryError("CUDA out of memory")
+
+    monkeypatch.setattr(controller_module.segmentation, "segment", out_of_memory)
+    with pytest.raises(torch.cuda.OutOfMemoryError):
+        controller.predict(image, Sam3Params())
+
+
+def test_save_sam3_settings_and_reset_to_sam2(flow):
+    from sam_particle_counter.sam3_model import Sam3Params
+
+    c = flow.controls
+    c.set_model("sam3")
+    c.sam3_parameters.set_value(Sam3Params("seeds: red", 0.66, 0.4))
+    c.save_defaults_button.click()
+    c.set_model("sam2")
+    c.sam3_parameters.prompt.clear()
+    c.reload_settings_button.click()
+    assert c.model_combo.currentData() == "sam3"
+    assert c.sam3_parameters.value() == Sam3Params("seeds: red", 0.66, 0.4)
+    c.reset_settings_button.click()
+    assert c.model_combo.currentData() == "sam2"
+    assert c.sam3_parameters.value() == Sam3Params()
 
 
 def test_opening_an_image_asks_to_replace_the_open_one(from_file, tmp_path):

@@ -1,7 +1,7 @@
 """What an export was made from, for checking and repeating it later (no napari).
 
 ``metadata.yaml`` in each export folder (see :mod:`.export`) records the
-input image with its SHA-256, the ROI, the SAM2 model and parameters, the
+input image with its SHA-256, the ROI, the model and parameters, the
 counts, how much was fixed by hand, and the software versions. The SHA-256
 lets :mod:`.resume` confirm that an image is the one the analysis was made
 from, even after it has been moved or renamed.
@@ -23,6 +23,7 @@ PACKAGES = (
     "torch",
     "torchvision",
     "SAM-2",
+    "transformers",
     "huggingface-hub",
 )
 

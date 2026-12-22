@@ -6,10 +6,11 @@ import cv2
 import numpy as np
 import pytest
 import tifffile
+import yaml
 
 from sam_particle_counter import dataset
 
-from test_export import export_sample  # noqa: E402  (tests/ is on sys.path)
+from test_export import export_sample, write_image  # noqa: E402  (tests/ is on sys.path)
 
 
 @pytest.fixture
@@ -179,3 +180,37 @@ def test_problems_are_reported(tmp_path, sample):
     assert result.image_count == 1
     assert result.skipped == ["broken: final_labels.tif missing"]
     assert len(result.warnings) == 1 and "paper: one particle covers 9" in result.warnings[0]
+
+
+def set_exported_at(folder, when):
+    path = folder / "metadata.yaml"
+    record = yaml.safe_load(path.read_text(encoding="utf-8"))
+    record["exported_at"] = when
+    path.write_text(yaml.safe_dump(record, sort_keys=False), encoding="utf-8")
+
+
+@pytest.mark.parametrize("later", ["sam2", "sam3"])
+def test_an_image_with_two_reviewed_exports_is_used_once(tmp_path, sample, later):
+    source = write_image(tmp_path / "images" / "seeds.png", sample["source"])
+    out = tmp_path / "out"
+    folders = {
+        backend: export_sample(
+            out, sample, source_path=source, image_name="seeds", reviewed=True, backend=backend
+        ).folder
+        for backend in ("sam2", "sam3")
+    }
+    assert sorted(f.name for f in folders.values()) == ["seeds", "seeds_sam3"]
+    earlier = "sam3" if later == "sam2" else "sam2"
+    set_exported_at(folders[earlier], "2026-12-18T10:00:00+09:00")
+    set_exported_at(folders[later], "2026-12-18T11:00:00+09:00")
+    # Another image is not affected.
+    export_sample(out, sample, image_name="other", reviewed=True)
+
+    result = dataset.build_dataset(out)
+    assert result.image_count == 2
+    names = [i["export_folder"] for i in load_coco(out / "ml_dataset")["images"]]
+    assert names == sorted(["other", folders[later].name], key=str.casefold)
+    assert result.skipped == [
+        f"{folders[earlier].name}: {folders[later].name} is a later reviewed export "
+        "of the same image"
+    ]

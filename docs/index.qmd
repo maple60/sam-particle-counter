@@ -4,7 +4,7 @@ toc: false
 ---
 
 SAM Particle Counter counts particles in images.
-[SAM2](https://ai.meta.com/research/sam2/) finds the particles in the area you choose, you check and fix its result in [napari](https://napari.org/stable/), and the app exports the count, measurements of every particle and a record of how the image was analysed.
+[SAM2](https://ai.meta.com/research/sam2/) or [SAM 3](https://huggingface.co/facebook/sam3) finds the particles in the area you choose, you check and fix its result in [napari](https://napari.org/stable/), and the app exports the count, measurements of every particle and a record of how the image was analysed.
 
 ![The SAM Particle Counter panel (right) after SAM2 has found the particles](images/en/sam2_segmentation.webp)
 
@@ -15,7 +15,7 @@ Its numbered sections follow the work:
 
 1. **Image**: open an image, or reopen an exported analysis
 2. **Area to count (ROI)**: draw a rectangle and crop the image to it
-3. **Find particles with SAM2**: run SAM2 on the cropped image
+3. **Find particles** with SAM2 (automatic) or SAM 3 (text prompt)
 4. **Fix by hand**: correct the labels
 5. **Export**: save the results
 6. **Settings**: keep your own starting values

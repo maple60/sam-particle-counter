@@ -241,17 +241,17 @@ def test_metadata_counts_and_record():
         cropped_layer_name="img_cropped",
         cropped_shape_hw=(5, 5),
         roi_bbox_yx=[1, 6, 2, 7],
-        sam2_model={"model": "m", "checkpoint": "c.pt", "config": "cfg.yaml"},
-        sam2_run={
+        model_info={"model": "m", "checkpoint": "c.pt", "config": "cfg.yaml"},
+        run={
             "sam2_params": {"points_per_side": 56},
             "dedup_removed_count": 4,
             "large_removed_count": 1,
             "device": "cuda",
             "run_at": "2026-12-06T20:00:00+09:00",
         },
-        sam2_labels=sam2,
+        auto_labels=sam2,
         final_labels=final,
-        sam2_layer_name="sam2",
+        auto_layer_name="sam2",
         final_layer_name="final",
         exported_at=datetime(2026, 12, 6, 11, 5, tzinfo=timezone.utc),
     )
@@ -328,8 +328,20 @@ def sample():
     return {"source": source, "bbox": [5, 25, 10, 40], "sam2": sam2, "final": final}
 
 
-def export_sample(output_dir, sample, source_path=None, image_name="sample", reviewed=False):
+def export_sample(
+    output_dir, sample, source_path=None, image_name="sample", reviewed=False, backend="sam2"
+):
     ymin, ymax, xmin, xmax = sample["bbox"]
+    if backend == "sam3":
+        model_info = {"model": "facebook/sam3", "revision": "r", "checkpoint": "model.safetensors"}
+        run = {
+            "backend": "sam3",
+            "sam3_params": {"prompt": "seeds", "threshold": 0.5, "mask_threshold": 0.5},
+            "raw_count": 3,
+        }
+    else:
+        model_info = {"model": "m", "checkpoint": "c.pt", "config": "cfg.yaml"}
+        run = {"sam2_params": {"points_per_side": 56}, "dedup_removed_count": 1}
     return export.write_export(
         output_dir,
         image_name=image_name,
@@ -337,13 +349,13 @@ def export_sample(output_dir, sample, source_path=None, image_name="sample", rev
         source_rgb=sample["source"],
         cropped_rgb=sample["source"][ymin:ymax, xmin:xmax],
         cropped_layer_name=f"{image_name}_cropped",
-        sam2_labels=sample["sam2"],
+        auto_labels=sample["sam2"],
         final_labels=sample["final"],
-        sam2_layer_name=f"{image_name}_sam2_auto_labels_original",
-        final_layer_name=f"{image_name}_sam2_auto_labels",
+        auto_layer_name=f"{image_name}_cropped_{backend}_auto_labels_original",
+        final_layer_name=f"{image_name}_cropped_{backend}_auto_labels",
         roi_bbox_yx=sample["bbox"],
-        sam2_model={"model": "m", "checkpoint": "c.pt", "config": "cfg.yaml"},
-        sam2_run={"sam2_params": {"points_per_side": 56}, "dedup_removed_count": 1},
+        model_info=model_info,
+        run=run,
         reviewed=reviewed,
     )
 

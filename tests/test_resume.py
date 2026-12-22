@@ -30,13 +30,13 @@ def exported(tmp_path):
         source_rgb=source,
         cropped_rgb=source[5:25, 10:40],
         cropped_layer_name="sample_cropped",
-        sam2_labels=sam2,
+        auto_labels=sam2,
         final_labels=final,
-        sam2_layer_name="sample_sam2_auto_labels_original",
+        auto_layer_name="sample_sam2_auto_labels_original",
         final_layer_name="sample_sam2_auto_labels",
         roi_bbox_yx=[5, 25, 10, 40],
-        sam2_model={"model": "m", "checkpoint": "c.pt", "config": "cfg.yaml"},
-        sam2_run={
+        model_info={"model": "m", "checkpoint": "c.pt", "config": "cfg.yaml"},
+        run={
             "sam2_params": {"points_per_side": 32},
             "dedup_removed_count": 3,
             "large_removed_count": 2,
@@ -63,9 +63,12 @@ def test_reads_back_what_was_exported(exported):
         assert analysis.source_path == image.resolve()
         assert analysis.source_shape_hw == (40, 50)
         assert analysis.roi_bbox_yx == [5, 25, 10, 40]
-        assert np.array_equal(analysis.sam2_labels, sam2)
+        assert np.array_equal(analysis.auto_labels, sam2)
         assert np.array_equal(analysis.final_labels, final)
-        assert analysis.sam2_run == {
+        assert analysis.run == {
+            "backend": "sam2",
+            "model_info": {"model": "m", "checkpoint": "c.pt", "config": "cfg.yaml"},
+            "raw_count": None,
             "sam2_params": {"points_per_side": 32},
             "dedup_removed_count": 3,
             "large_removed_count": 2,

@@ -23,9 +23,26 @@ title: Troubleshooting
 - Retry with a smaller ROI
 - Retry with a lower **Points per side**, or with **Crop layers** set to 0
 
+## SAM 3 download or login fails {#sam3-download}
+
+Check the [first-use steps](getting-started.qmd#sam3-setup) in order.
+
+- **The `hf` command is missing**. Run the launcher with `--check` from the folder containing `pyproject.toml`. Once it succeeds, use the login command under `.venv` in that folder.
+- **Authentication error (401 or 403)**. Compare the username shown by `auth whoami` with the account approved for [facebook/sam3](https://huggingface.co/facebook/sam3).
+  If they differ, repeat `auth login`. If the request is pending, wait for approval before retrying.
+- **Browser login is unavailable**. Choose **Paste an access token** during `auth login`.
+  Use the approved account to [create a token](https://huggingface.co/settings/tokens) with read access to `facebook/sam3` and paste it only at the prompt.
+  Keep the token out of settings files, command arguments, GitHub posts and screenshots.
+- **Download interrupted**. Check the network and free space on the drive holding the cache, then click **Run SAM 3** again.
+  If `--check` reports `not downloaded or incomplete (optional)`, some model files are still missing.
+- **A warning about symlinks on Windows**. During the download, the terminal may say that symlinks need Developer Mode. You can ignore it: Hugging Face then copies the files instead of linking them, and SAM 3 works the same.
+
+If SAM 3 reports that it found no particles, the model loaded successfully.
+Try changing the [phrase or detection threshold](workflow.qmd#sam3-prompt).
+
 ## Export fails
 
-- **Export** is grayed out until SAM2 has run on the cropped image
+- **Export** is grayed out until SAM2 or SAM 3 has found particles in the crop
 - Confirm write permission for the output folder
 - If `particle_counts.csv` is open in another program such as Excel, close it and export again
 

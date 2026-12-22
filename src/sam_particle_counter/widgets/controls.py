@@ -30,7 +30,8 @@ from qtpy.QtWidgets import (
 )
 
 from ..controller import Stage
-from ..i18n import LANGUAGES, tr
+from ..i18n import LANGUAGES, MODEL_NAMES, tr
+from ..sam3_model import Sam3Params
 from ..segmentation import PARAMETER_NAMES, PARAMETER_RANGES, AutoParams
 from ..settings import BRUSH_SIZE_RANGE, DEFAULT_SETTINGS, LANGUAGE_AUTO
 
@@ -173,6 +174,37 @@ class ParameterControls(QWidget):
             self.inputs[name].setEnabled(dedupe)
 
 
+class Sam3Controls(QWidget):
+    """Text and confidence thresholds for one SAM 3 prediction."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        form = QFormLayout(self)
+        form.setContentsMargins(0, 0, 0, 0)
+        self.prompt = QLineEdit()
+        self.prompt.setPlaceholderText("brown objects")
+        form.addRow(tr("sam3.prompt"), self.prompt)
+        self.threshold = QDoubleSpinBox()
+        self.mask_threshold = QDoubleSpinBox()
+        for name, widget in (("threshold", self.threshold), ("mask_threshold", self.mask_threshold)):
+            widget.setRange(0, 1)
+            widget.setSingleStep(0.05)
+            widget.setToolTip(tr(f"sam3.{name}.tip"))
+            form.addRow(tr(f"sam3.{name}"), widget)
+        form.addRow(hint(tr("sam3.hint")))
+        self.set_value(Sam3Params())
+
+    def value(self) -> Sam3Params:
+        return Sam3Params(
+            self.prompt.text().strip(), self.threshold.value(), self.mask_threshold.value()
+        )
+
+    def set_value(self, params: Sam3Params) -> None:
+        self.prompt.setText(params.prompt)
+        self.threshold.setValue(params.threshold)
+        self.mask_threshold.setValue(params.mask_threshold)
+
+
 class PanelControls:
     """All controls of the panel. Create with ``PanelControls()``, then ``create_layout()``."""
 
@@ -188,8 +220,11 @@ class PanelControls:
         # 2. ROI
         self.roi_hint = hint()
         self.crop_button = QPushButton(tr("crop"))
-        # 3. SAM2
-        self.run_button = QPushButton(tr("run"))
+        # 3. Find particles
+        self.model_combo = QComboBox()
+        for backend in MODEL_NAMES:
+            self.model_combo.addItem(tr(f"model.{backend}"), backend)
+        self.run_button = QPushButton()
         self.cancel_button = QPushButton(tr("cancel"))
         self.progress_bar = QProgressBar()
         self.progress_bar.setTextVisible(False)
@@ -197,6 +232,8 @@ class PanelControls:
         self.progress_label.setWordWrap(True)
         self.parameters = ParameterControls()
         self.parameters_section = CollapsibleSection(tr("section.parameters"), self.parameters)
+        self.sam3_parameters = Sam3Controls()
+        self.model_combo.currentIndexChanged.connect(self._update_model)
         # 4. Fix
         self.fix_hint = hint()
         self.tool_buttons = {mode: QPushButton(tr(f"tool.{mode}")) for mode in FIX_TOOLS}
@@ -269,6 +306,10 @@ class PanelControls:
 
         segment = QWidget()
         segment_layout = QVBoxLayout(segment)
+        model_form = QFormLayout()
+        model_form.addRow(tr("model"), self.model_combo)
+        segment_layout.addLayout(model_form)
+        segment_layout.addWidget(self.sam3_parameters)
         run_row = QHBoxLayout()
         run_row.addWidget(self.run_button, stretch=1)
         run_row.addWidget(self.cancel_button)
@@ -276,6 +317,7 @@ class PanelControls:
         segment_layout.addWidget(self.progress_bar)
         segment_layout.addWidget(self.progress_label)
         segment_layout.addWidget(self.parameters_section)
+        self._update_model()
 
         fix = QWidget()
         fix_layout = QVBoxLayout(fix)
@@ -365,8 +407,18 @@ class PanelControls:
         for key, section in self.sections.items():
             section.set_expanded(key in keys)
 
+    def set_model(self, backend: str) -> None:
+        self.model_combo.setCurrentIndex(self.model_combo.findData(backend))
+
+    def _update_model(self) -> None:
+        backend = self.model_combo.currentData()
+        self.parameters_section.setVisible(backend == "sam2")
+        self.sam3_parameters.setVisible(backend == "sam3")
+        self.run_button.setText(tr("run", model=MODEL_NAMES[backend]))
+        self.show_progress(None)
+
     def set_stage(self, stage: Stage, busy: bool) -> None:
-        """Enable what can be done at ``stage``; while SAM2 runs, only Cancel."""
+        """Enable what can be done at ``stage``; while a model runs, only Cancel."""
         idle = not busy
         self.open_image_button.setEnabled(idle)
         self.reopen_button.setEnabled(idle)
@@ -374,6 +426,9 @@ class PanelControls:
         self.crop_button.setEnabled(idle and stage >= Stage.IMAGE)
         self.run_button.setEnabled(idle and stage >= Stage.CROPPED)
         self.parameters.setEnabled(idle)
+        self.model_combo.setEnabled(idle)
+        self.sam3_parameters.setEnabled(idle)
+        self.sections[SECTION_SETTINGS].setEnabled(idle)
         self.cancel_button.setVisible(busy)
         self.export_button.setEnabled(idle and stage >= Stage.SEGMENTED)
         self.dataset_button.setEnabled(idle)
@@ -437,11 +492,13 @@ class PanelControls:
                 tr("image.current", name=name, height=shape_hw[0], width=shape_hw[1])
             )
 
-    def set_counts(self, counts: tuple[int, int] | None) -> None:
+    def set_counts(self, counts: tuple[int, int] | None, backend: str) -> None:
         if counts is None:
             self.count_label.setText("")
         else:
-            self.count_label.setText(tr("fix.count", count=counts[0], sam2=counts[1]))
+            self.count_label.setText(
+                tr("fix.count", count=counts[0], model=MODEL_NAMES[backend], automatic=counts[1])
+            )
 
     def show_progress(self, done: int | None, total: int = 0, text: str = "") -> None:
         """``done`` None hides the bar; ``total`` 0 shows a busy bar of unknown length."""

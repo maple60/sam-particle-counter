@@ -4,10 +4,10 @@ The image and mask processing lives in napari-independent modules
 (:mod:`.masks`, :mod:`.segmentation`, :mod:`.export`, :mod:`.resume`,
 :mod:`.dataset`); this module finds the layers, passes their arrays to those
 functions and adds the results back as layers. The panel (:mod:`._widget`)
-calls these methods; it runs SAM2 itself in a background thread and hands
+calls these methods; it runs inference in a background thread and hands
 the result to :meth:`WorkflowController.apply_segmentation`.
 
-One image is analysed at a time. Its layers are named after it::
+One image is analysed at a time. For example, with SAM2::
 
     sample                                  the image
     sample_ROI                              the rectangle to count in
@@ -36,9 +36,10 @@ from qtpy.QtCore import QTimer
 from qtpy.QtWidgets import QFileDialog, QMessageBox
 
 from . import dataset, export, masks, resume, segmentation
-from .i18n import tr
+from .i18n import MODEL_NAMES, tr
 from .roi import latest_rectangle_bbox, rectangle_to_bbox
 from .sam2_model import Sam2Models, model_record
+from .sam3_model import Sam3Models, Sam3Params
 
 # Key under which this package stores its own information in layer.metadata.
 METADATA_KEY = "sam_particle_counter"
@@ -65,6 +66,7 @@ class Stage(IntEnum):
 @dataclass(frozen=True)
 class LayerNames:
     image: str
+    backend: str = "sam2"
 
     @property
     def roi(self) -> str:
@@ -76,15 +78,15 @@ class LayerNames:
 
     @property
     def labels(self) -> str:
-        return f"{self.cropped}_sam2_auto_labels"
+        return f"{self.cropped}_{self.backend}_auto_labels"
 
     @property
     def labels_original(self) -> str:
-        return f"{self.cropped}_sam2_auto_labels_original"
+        return f"{self.cropped}_{self.backend}_auto_labels_original"
 
     @property
     def ids(self) -> str:
-        return f"{self.cropped}_sam2_auto_ids"
+        return f"{self.cropped}_{self.backend}_auto_ids"
 
     def derived(self) -> tuple[str, ...]:
         """Layers made from the crop; they go stale when the image is cropped again."""
@@ -129,6 +131,7 @@ class WorkflowController:
     ):
         self.viewer = viewer
         self.sam2_models = sam2_models or Sam2Models(notify=show_info)
+        self.sam3_models = Sam3Models()
         # Parent widget for dialogs (the dock widget).
         self.dialog_parent = dialog_parent
         self.on_change = on_change or (lambda: None)
@@ -203,7 +206,7 @@ class WorkflowController:
         return Stage.IMAGE
 
     def particle_counts(self) -> tuple[int, int] | None:
-        """(particles now, particles SAM2 found), or None before SAM2 has run."""
+        """(particles now, particles found automatically), or None before a run."""
         labels = self.labels_layer()
         if labels is None:
             return None
@@ -239,6 +242,10 @@ class WorkflowController:
     def adopt(self, layer: Image) -> None:
         """Make ``layer`` the current image and get its ROI layer ready for drawing."""
         self.names = LayerNames(layer.name)
+        # A reopened panel can inherit a previous SAM 3 result.
+        sam3_names = LayerNames(layer.name, "sam3")
+        if role_of(self._layer(sam3_names.labels, Labels)) == ROLE_LABELS:
+            self.names = sam3_names
         roi = self.roi_layer()
         if roi is None:
             roi = self.viewer.add_shapes(
@@ -413,10 +420,10 @@ class WorkflowController:
             return None
         return latest_rectangle_bbox(roi.data, image.data.shape[:2])
 
-    # --- 3. SAM2 ------------------------------------------------------------------
+    # --- 3. Find particles ------------------------------------------------------------------
 
-    def prepare_segmentation(self) -> np.ndarray | None:
-        """The cropped image for SAM2 (RGB uint8), or None if SAM2 cannot run now.
+    def prepare_segmentation(self, backend: str = "sam2") -> np.ndarray | None:
+        """The RGB uint8 crop, or None if inference cannot run now.
 
         Asks first when running again would discard fixes made by hand.
         """
@@ -427,18 +434,21 @@ class WorkflowController:
         try:
             image_rgb = masks.to_rgb_uint8(cropped.data)
         except ValueError as error:
-            show_warning(tr("msg.sam2_failed", error=error))
+            show_warning(tr("msg.segment_failed", model=MODEL_NAMES[backend], error=error))
             return None
         labels, original = self.labels_layer(), self.original_labels_layer()
         edited = labels is not None and (
             original is None or not np.array_equal(labels.data, original.data)
         )
-        if edited and not self.confirm(tr("confirm.rerun.title"), tr("confirm.rerun")):
+        if edited and not self.confirm(
+            tr("confirm.rerun.title", model=MODEL_NAMES[backend]),
+            tr("confirm.rerun", model=MODEL_NAMES[backend]),
+        ):
             return None
         return image_rgb
 
     def lock_labels(self, locked: bool) -> None:
-        """Stop hand edits while SAM2 runs (its result replaces the labels), or allow them again.
+        """Stop hand edits while inference runs or allow them again.
 
         napari leaves the paint tools and switches to pan/zoom while a layer is locked.
         """
@@ -449,7 +459,7 @@ class WorkflowController:
     def apply_segmentation(
         self, result: segmentation.SegmentationResult, image_name: str
     ) -> Labels | None:
-        """Show a SAM2 result as the labels to edit. ``image_name`` is the image it was run on."""
+        """Show a result as the labels to edit. ``image_name`` is the image it was run on."""
         cropped = self.cropped_layer()
         if (
             self.names is None
@@ -457,11 +467,12 @@ class WorkflowController:
             or cropped is None
             or cropped.data.shape[:2] != result.labels.shape
         ):
-            # The image was closed or cropped again while SAM2 was running.
+            # The image was closed or cropped again during inference.
             show_warning(tr("msg.result_outdated"))
             return None
+        backend = segmentation.backend_for(result.params)
         if result.count == 0:
-            show_warning(tr("msg.no_masks"))
+            show_warning(tr("sam3.no_masks" if backend == "sam3" else "msg.no_masks"))
             return None
         run = {
             **result.run_record(),
@@ -470,20 +481,49 @@ class WorkflowController:
         }
         return self._add_labels_layers(result.labels, result.labels.copy(), run)
 
+    def predict(
+        self, image_rgb: np.ndarray, params: segmentation.RunParams, **callbacks: Any
+    ) -> segmentation.SegmentationResult:
+        """Worker entry point: run the model ``params`` belong to.
+
+        On an NVIDIA GPU the other model stays loaded, so switching back does
+        not load it again: on the example, a second SAM 3 run took 1.5 s
+        instead of 17 s. Both together used at most 6.8 GB there; if the GPU
+        runs out of memory, the other model is released and the run is tried
+        once more. On the CPU or an Apple GPU
+        only the selected model is kept, to save memory.
+        """
+        import torch  # loaded with the models anyway
+
+        if isinstance(params, Sam3Params):
+            models, other = self.sam3_models, self.sam2_models
+        else:
+            models, other = self.sam2_models, self.sam3_models
+        if not (other.device or "").startswith("cuda"):
+            other.release()
+        try:
+            return segmentation.segment(models, image_rgb, params, **callbacks)
+        except torch.cuda.OutOfMemoryError:
+            if other.device is None:  # nothing to free
+                raise
+        other.release()
+        torch.cuda.empty_cache()
+        return segmentation.segment(models, image_rgb, params, **callbacks)
+
     def run_segmentation(
-        self, params: segmentation.AutoParams | None = None
+        self, params: segmentation.RunParams | None = None
     ) -> Labels | None:
-        """Run SAM2 on the crop in this thread (the panel runs it in the background)."""
-        image_rgb = self.prepare_segmentation()
+        """Run on the crop in this thread (the panel runs it in the background)."""
+        params = params or segmentation.AutoParams()
+        backend = segmentation.backend_for(params)
+        image_rgb = self.prepare_segmentation(backend)
         if image_rgb is None:
             return None
         image_name = self.names.image
         try:
-            result = segmentation.segment(
-                self.sam2_models, image_rgb, params or segmentation.AutoParams()
-            )
+            result = self.predict(image_rgb, params)
         except Exception as error:  # noqa: BLE001 - shown to the user
-            show_warning(tr("msg.sam2_failed", error=error))
+            show_warning(tr("msg.segment_failed", model=MODEL_NAMES[backend], error=error))
             traceback.print_exc()
             return None
         return self.apply_segmentation(result, image_name)
@@ -491,12 +531,10 @@ class WorkflowController:
     def _add_labels_layers(
         self, labels: np.ndarray, original_labels: np.ndarray, run: dict
     ) -> Labels:
-        """Add the editable labels, a hidden read-only copy of SAM2's result and the IDs.
-
-        Layers of the same names are replaced.
-        """
-        names = self.names
-        self._remove((names.labels, names.labels_original, names.ids))
+        """Replace the previous layers only after a successful run or reopen."""
+        old = self.names
+        self._remove((old.labels, old.labels_original, old.ids))
+        self.names = names = LayerNames(old.image, run.get("backend", "sam2"))
         translate = self.cropped_layer().translate
         colormap = CyclicLabelColormap(colors=["transparent", *export.label_palette()])
         labels_layer = self.viewer.add_labels(
@@ -592,7 +630,7 @@ class WorkflowController:
     # --- 5. Export ----------------------------------------------------------------
 
     def export(self, output_dir: str | Path, reviewed: bool = False) -> export.ExportResult | None:
-        """Write the current analysis to ``<output_dir>/<image name>/``."""
+        """Write the current analysis to the image's folder for this model."""
         labels = self.labels_layer()
         if labels is None:
             show_warning(tr("msg.segment_first"))
@@ -601,6 +639,8 @@ class WorkflowController:
         if original is None:
             original = labels
         cropped, source = self.cropped_layer(), self.image_layer()
+        run = layer_payload(original)
+        backend = self.names.backend
         try:
             source_rgb = masks.to_rgb_uint8(source.data)
             result = export.write_export(
@@ -611,13 +651,14 @@ class WorkflowController:
                 source_rgb=source_rgb,
                 cropped_rgb=masks.to_rgb_uint8(cropped.data),
                 cropped_layer_name=cropped.name,
-                sam2_labels=np.asarray(original.data, dtype=np.int32),
+                auto_labels=np.asarray(original.data, dtype=np.int32),
                 final_labels=np.asarray(labels.data, dtype=np.int32),
-                sam2_layer_name=original.name,
+                auto_layer_name=original.name,
                 final_layer_name=labels.name,
                 roi_bbox_yx=self.crop_bbox(),
-                sam2_model=model_record(),
-                sam2_run=layer_payload(original),
+                # Layers from older panels only used SAM2 and lacked model_info.
+                model_info=run.get("model_info") or model_record(),
+                run=run,
                 reviewed=reviewed,
             )
         except Exception as error:  # noqa: BLE001 - shown to the user
@@ -629,7 +670,8 @@ class WorkflowController:
             tr(
                 "msg.exported",
                 folder=result.folder,
-                sam2=counts["sam2_after_dedup_count"],
+                model=MODEL_NAMES[backend],
+                automatic=counts["sam3_count" if backend == "sam3" else "sam2_after_dedup_count"],
                 final=counts["final_count"],
             )
         )
@@ -697,12 +739,12 @@ class WorkflowController:
         )
         self._add_cropped_layer(image, analysis.roi_bbox_yx)
         run = {
-            **analysis.sam2_run,
+            **analysis.run,
             "image_layer": self.names.cropped,
-            "mask_count_after_processing": export.count_positive_labels(analysis.sam2_labels),
+            "mask_count_after_processing": export.count_positive_labels(analysis.auto_labels),
             "reopened_from": str(analysis.folder),
         }
-        labels = self._add_labels_layers(analysis.final_labels, analysis.sam2_labels, run)
+        labels = self._add_labels_layers(analysis.final_labels, analysis.auto_labels, run)
         # Opening the image queued a switch to the ROI layer (drawing mode);
         # select the labels after it, ready for editing.
         QTimer.singleShot(0, lambda: self._select_if_present(labels))

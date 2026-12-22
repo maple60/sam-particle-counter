@@ -49,11 +49,11 @@ BLOB_CSV_COLUMNS = [
     "bbox_global_y_min",
 ]
 
-# One folder per image inside the output folder, overwritten when the same
-# image is exported again, plus one summary row per image:
+# One folder per image and model. SAM 3 uses the <image name>_sam3 folder
+# and sam3_ prefixes so comparison runs cannot overwrite a SAM2 analysis.
 #
 #   <output dir>/
-#   ├─ particle_counts.csv      one row per image (summary_row)
+#   ├─ particle_counts.csv      one row per export (summary_row)
 #   └─ <image name>/
 #      ├─ metadata.yaml         what the export was made from (build_metadata);
 #      │                        also used to reopen the analysis (resume.py)
@@ -72,13 +72,13 @@ RESERVED_NAMES = {DATASET_DIR_NAME}
 EXPORT_FILES = (
     "cropped_image.png",
     "source_with_roi.png",
-    "sam2_only_overlay.png",
+    "{backend}_only_overlay.png",
     "final_overlay.png",
-    "sam2_labels.npy",
-    "sam2_labels.tif",
+    "{backend}_labels.npy",
+    "{backend}_labels.tif",
     "final_labels.npy",
     "final_labels.tif",
-    "sam2_blobs.csv",
+    "{backend}_blobs.csv",
     "final_blobs.csv",
 )
 SUMMARY_PARAM_COLUMNS = [
@@ -112,6 +112,13 @@ SUMMARY_COLUMNS = [
     "sam2_model",
     "device",
     "software_version",
+    "backend",
+    "sam3_model",
+    "sam3_count",
+    "sam3_raw_count",
+    "sam3_prompt",
+    "sam3_threshold",
+    "sam3_mask_threshold",
 ]
 
 # Output of glasbey.create_palette(palette_size=12, colorblind_safe=True)
@@ -416,10 +423,13 @@ def count_positive_labels(labels: np.ndarray) -> int:
 
 
 def count_summary(
-    sam2_labels: np.ndarray,
+    auto_labels: np.ndarray,
     final_labels: np.ndarray,
     dedup_removed_count: int,
     large_removed_count: int = 0,
+    *,
+    backend: str = "sam2",
+    raw_count: int | None = None,
 ) -> dict[str, int]:
     """Particle counts before and after deduplication and manual fixes.
 
@@ -427,12 +437,22 @@ def count_summary(
     large ones (``large_removed_count``) were dropped.
     """
     dedup_removed = int(dedup_removed_count)
-    sam2_after_dedup = count_positive_labels(sam2_labels)
+    automatic = count_positive_labels(auto_labels)
     final_count = count_positive_labels(final_labels)
-    manual_net = final_count - sam2_after_dedup
+    manual_net = final_count - automatic
+    if backend == "sam3":
+        # A prediction completely hidden by a higher scoring one is not a visible label.
+        counts = {
+            "sam3_raw_count": int(raw_count) if raw_count is not None else automatic,
+            "sam3_count": automatic,
+        }
+    else:
+        counts = {
+            "sam2_raw_count_before_dedup": automatic + dedup_removed,
+            "sam2_after_dedup_count": automatic,
+        }
     return {
-        "sam2_raw_count_before_dedup": sam2_after_dedup + dedup_removed,
-        "sam2_after_dedup_count": sam2_after_dedup,
+        **counts,
         "dedup_removed_count": dedup_removed,
         "large_removed_count": int(large_removed_count),
         "final_count": final_count,
@@ -451,11 +471,11 @@ def build_metadata(
     cropped_layer_name: str,
     cropped_shape_hw: Sequence[int],
     roi_bbox_yx: list[int] | None,
-    sam2_model: Mapping[str, Any],
-    sam2_run: Mapping[str, Any],
-    sam2_labels: np.ndarray,
+    model_info: Mapping[str, Any],
+    run: Mapping[str, Any],
+    auto_labels: np.ndarray,
     final_labels: np.ndarray,
-    sam2_layer_name: str,
+    auto_layer_name: str,
     final_layer_name: str,
     exported_at: datetime,
     reviewed: bool = False,
@@ -465,7 +485,8 @@ def build_metadata(
     ``reviewed`` marks a result the user has checked; only those go into
     the machine-learning dataset (dataset.py).
     """
-    changed = int(np.count_nonzero(np.asarray(sam2_labels) != np.asarray(final_labels)))
+    backend = run.get("backend", "sam2")
+    changed = int(np.count_nonzero(np.asarray(auto_labels) != np.asarray(final_labels)))
     return {
         "metadata_version": METADATA_VERSION,
         "exported_at": exported_at.isoformat(timespec="seconds"),
@@ -490,28 +511,30 @@ def build_metadata(
             "height_px": int(cropped_shape_hw[0]),
             "width_px": int(cropped_shape_hw[1]),
         },
-        "sam2": {
-            **dict(sam2_model),
-            "device": sam2_run.get("device"),
-            "run_at": sam2_run.get("run_at"),
-            "auto_params": dict(sam2_run.get("sam2_params") or {}),
+        backend: {
+            **dict(model_info),
+            "device": run.get("device"),
+            "run_at": run.get("run_at"),
+            "auto_params": dict(run.get(f"{backend}_params") or {}),
         },
         "counts": count_summary(
-            sam2_labels,
+            auto_labels,
             final_labels,
-            int(sam2_run.get("dedup_removed_count", 0)),
-            int(sam2_run.get("large_removed_count", 0)),
+            int(run.get("dedup_removed_count", 0)),
+            int(run.get("large_removed_count", 0)),
+            backend=backend,
+            raw_count=run.get("raw_count"),
         ),
         "hand_edits": {
-            # Pixels whose label differs between the SAM2 result and the final one.
+            # Pixels whose label differs between the automatic result and the final one.
             "changed_pixels": changed,
             "changed_fraction": round(changed / max(1, np.asarray(final_labels).size), 6),
         },
         "layers_used": {
-            "sam2_layer": sam2_layer_name,
+            f"{backend}_layer": auto_layer_name,
             "final_layer": final_layer_name,
         },
-        "files": sorted([*EXPORT_FILES, METADATA_FILENAME]),
+        "files": sorted([name.format(backend=backend) for name in EXPORT_FILES] + [METADATA_FILENAME]),
         "software": software_versions(),
     }
 
@@ -535,12 +558,17 @@ def read_summary_rows(csv_path: Path) -> tuple[list[str], list[dict[str, str]]]:
         return list(reader.fieldnames or []), list(reader)
 
 
-def same_image(row: Mapping[str, Any], *, sha256: str, file_path: str, output_name: str) -> bool:
+def same_image(
+    row: Mapping[str, Any], *, sha256: str, file_path: str, output_name: str, backend: str
+) -> bool:
     """Whether a summary row is about this image.
 
     By content (SHA-256) when both sides know it, else by file path, and for
     images that did not come from a file, by export folder name.
     """
+    # Older summary rows predate the model selector and always belong to SAM2.
+    if (row.get("backend") or "sam2") != backend:
+        return False
     if sha256 and row.get("file_sha256"):
         return row.get("file_sha256") == sha256
     if file_path and row.get("file_path"):
@@ -548,7 +576,7 @@ def same_image(row: Mapping[str, Any], *, sha256: str, file_path: str, output_na
     return (row.get("output_name") or "").casefold() == output_name.casefold()
 
 
-def _folder_belongs_to_other_image(folder: Path, sha256: str) -> bool:
+def _folder_belongs_to_other_image(folder: Path, sha256: str, backend: str) -> bool:
     """Whether ``folder`` holds the export of a different image.
 
     Only a recorded SHA-256 proves that; an image that did not come from a
@@ -561,38 +589,39 @@ def _folder_belongs_to_other_image(folder: Path, sha256: str) -> bool:
         record = yaml.safe_load(metadata_path.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError):
         return False
-    other = (record.get("input") or {}).get("sha256") if isinstance(record, dict) else None
+    if not isinstance(record, dict):
+        return False
+    if ("sam3" if "sam3" in record else "sam2") != backend:
+        return True
+    other = (record.get("input") or {}).get("sha256")
     return bool(other) and other != sha256
 
 
 def choose_output_name(
-    output_dir: Path, rows: list[dict[str, str]], image_name: str, sha256: str, file_path: str
+    output_dir: Path, rows: list[dict[str, str]], image_name: str, sha256: str, file_path: str,
+    backend: str = "sam2",
 ) -> str:
     """Folder name for this image's export inside ``output_dir``.
 
-    An image exported before (same SHA-256, even if moved or renamed) gets its
+    An image exported before with this model (same SHA-256) gets its
     old folder back, so exporting again overwrites it. Otherwise the folder is
     named after the image; when a different image already uses that name, the
     first 8 characters of the SHA-256 are added.
     """
-    base = safe_name(image_name)
+    base = safe_name(image_name) + ("_sam3" if backend == "sam3" else "")
     for row in rows:
-        if same_image(row, sha256=sha256, file_path=file_path, output_name=base) and row.get(
-            "output_name"
+        if row.get("output_name") and same_image(
+            row, sha256=sha256, file_path=file_path, output_name=base, backend=backend
         ):
             return row["output_name"]
 
     # Windows does not tell upper and lower case apart in file names.
-    used = {
-        (row.get("output_name") or "").casefold()
-        for row in rows
-        if not same_image(row, sha256=sha256, file_path=file_path, output_name=base)
-    }
+    used = {(row.get("output_name") or "").casefold() for row in rows}
     used |= {name.casefold() for name in RESERVED_NAMES}
 
     def available(name: str) -> bool:
         return name.casefold() not in used and not _folder_belongs_to_other_image(
-            Path(output_dir) / name, sha256
+            Path(output_dir) / name, sha256, backend
         )
 
     candidates = [base]
@@ -609,11 +638,12 @@ def choose_output_name(
 
 
 def summary_row(metadata: Mapping[str, Any], output_name: str) -> dict[str, Any]:
-    """One summary CSV row (one image) from the contents of metadata.yaml."""
+    """One summary CSV row (one image and model) from the contents of metadata.yaml."""
     source = metadata["input"]
     roi = metadata["roi"]["bbox_yx"] or [None] * 4
-    sam2 = metadata["sam2"]
-    params = sam2["auto_params"]
+    backend = "sam3" if "sam3" in metadata else "sam2"
+    model = metadata[backend]
+    params = model["auto_params"]
     counts = metadata["counts"]
     return {
         "output_name": output_name,
@@ -623,8 +653,14 @@ def summary_row(metadata: Mapping[str, Any], output_name: str) -> dict[str, Any]
         "exported_at": metadata["exported_at"],
         "reviewed": bool(metadata.get("reviewed", False)),
         "final_count": counts["final_count"],
-        "sam2_count": counts["sam2_after_dedup_count"],
-        "sam2_raw_count": counts["sam2_raw_count_before_dedup"],
+        "backend": backend,
+        "sam2_count": counts.get("sam2_after_dedup_count", ""),
+        "sam2_raw_count": counts.get("sam2_raw_count_before_dedup", ""),
+        "sam3_count": counts.get("sam3_count", ""),
+        "sam3_raw_count": counts.get("sam3_raw_count", ""),
+        "sam3_prompt": params.get("prompt", ""),
+        "sam3_threshold": params.get("threshold", ""),
+        "sam3_mask_threshold": params.get("mask_threshold", ""),
         "dedup_removed_count": counts["dedup_removed_count"],
         # Not in exports made before 4b.
         "large_removed_count": counts.get("large_removed_count", ""),
@@ -633,8 +669,8 @@ def summary_row(metadata: Mapping[str, Any], output_name: str) -> dict[str, Any]
         "roi_x_min": roi[2],
         "roi_x_max": roi[3],
         **{name: params.get(name, "") for name in SUMMARY_PARAM_COLUMNS},
-        "sam2_model": sam2.get("model", ""),
-        "device": sam2.get("device") or "",
+        f"{backend}_model": model.get("model", ""),
+        "device": model.get("device") or "",
         "software_version": metadata["software"].get("sam-particle-counter", ""),
     }
 
@@ -704,21 +740,21 @@ def write_export(
     source_rgb: np.ndarray,
     cropped_rgb: np.ndarray,
     cropped_layer_name: str,
-    sam2_labels: np.ndarray,
+    auto_labels: np.ndarray,
     final_labels: np.ndarray,
-    sam2_layer_name: str,
+    auto_layer_name: str,
     final_layer_name: str,
     roi_bbox_yx: list[int] | None,
-    sam2_model: Mapping[str, Any],
-    sam2_run: Mapping[str, Any],
+    model_info: Mapping[str, Any],
+    run: Mapping[str, Any],
     reviewed: bool = False,
 ) -> ExportResult:
     """Write one image's export folder and its row of the summary CSV.
 
-    ``sam2_labels`` is the SAM2 result before manual fixes and
+    ``auto_labels`` is the automatic result before manual fixes and
     ``final_labels`` the fixed one; both are label images of the cropped
     image. ``roi_bbox_yx`` is the crop box in source-image pixels.
-    ``sam2_run`` is what the SAM2 run recorded: its parameters, the number
+    ``run`` is what the run recorded: its parameters, the number
     of masks removed as duplicates, the device and the time.
 
     The summary CSV is written last, so a failed export leaves no row
@@ -733,20 +769,23 @@ def write_export(
 
     summary_csv = output_dir / SUMMARY_CSV_NAME
     _, rows = read_summary_rows(summary_csv)
-    output_name = choose_output_name(output_dir, rows, image_name, sha256, file_path)
+    backend = run.get("backend", "sam2")
+    if backend not in ("sam2", "sam3"):
+        raise ValueError(f"Unknown segmentation model: {backend}")
+    output_name = choose_output_name(output_dir, rows, image_name, sha256, file_path, backend)
     folder = output_dir / output_name
     folder.mkdir(parents=True, exist_ok=True)
 
-    sam2_labels = np.asarray(sam2_labels, dtype=np.int32)
+    auto_labels = np.asarray(auto_labels, dtype=np.int32)
     final_labels = np.asarray(final_labels, dtype=np.int32)
 
-    _write_rgb_png(folder / "sam2_only_overlay.png", build_overlay_with_ids(cropped_rgb, sam2_labels))
+    _write_rgb_png(folder / f"{backend}_only_overlay.png", build_overlay_with_ids(cropped_rgb, auto_labels))
     _write_rgb_png(folder / "final_overlay.png", build_overlay_with_ids(cropped_rgb, final_labels))
     _write_rgb_png(folder / "cropped_image.png", cropped_rgb)
     _write_rgb_png(folder / "source_with_roi.png", build_roi_overlay(source_rgb, roi_bbox_yx))
-    write_label_artifacts(folder / "sam2_labels", sam2_labels)
+    write_label_artifacts(folder / f"{backend}_labels", auto_labels)
     write_label_artifacts(folder / "final_labels", final_labels)
-    write_blob_csv(folder / "sam2_blobs.csv", sam2_labels, roi_bbox_yx=roi_bbox_yx)
+    write_blob_csv(folder / f"{backend}_blobs.csv", auto_labels, roi_bbox_yx=roi_bbox_yx)
     write_blob_csv(folder / "final_blobs.csv", final_labels, roi_bbox_yx=roi_bbox_yx)
 
     metadata = build_metadata(
@@ -757,11 +796,11 @@ def write_export(
         cropped_layer_name=cropped_layer_name,
         cropped_shape_hw=cropped_rgb.shape[:2],
         roi_bbox_yx=roi_bbox_yx,
-        sam2_model=sam2_model,
-        sam2_run=sam2_run,
-        sam2_labels=sam2_labels,
+        model_info=model_info,
+        run=run,
+        auto_labels=auto_labels,
         final_labels=final_labels,
-        sam2_layer_name=sam2_layer_name,
+        auto_layer_name=auto_layer_name,
         final_layer_name=final_layer_name,
         exported_at=datetime.now().astimezone(),
         reviewed=reviewed,

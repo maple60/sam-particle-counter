@@ -16,6 +16,7 @@ uv は起動用スクリプトが確認したうえで入れ、Python 3.12 と�
 
 ```bash
 git clone https://github.com/maple60/sam-particle-counter.git
+cd sam-particle-counter
 ```
 
 [GitHub](https://github.com/maple60/sam-particle-counter) の `Code > Download ZIP` からダウンロードしても動きます。
@@ -56,7 +57,7 @@ NVIDIA の GPU があるのに CPU で動く場合は、ドライバが古いな
 アプリを起動せずに、各ソフトの版、GPU、チェックポイントの場所を確かめるには、起動用スクリプトに `--check` を付けて実行します。
 
 ```powershell
-setup\run_windows.bat --check
+.\setup\run_windows.bat --check
 ```
 
 ```bash
@@ -69,7 +70,75 @@ PyTorch: 2.10.0+cu128 (CUDA build: 12.8)
 NVIDIA GPU: NVIDIA GeForce RTX 4060 Ti, driver 610.88
 SAM2 runs on the GPU: NVIDIA GeForce RTX 4060 Ti (CUDA 12.8).
 SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.pt
+SAM 3 checkpoint (facebook/sam3): not downloaded or incomplete (optional)
 ```
+
+`--check` はこの PC にあるモデルファイルを調べます。
+チェックポイントのダウンロードや Hugging Face の認証確認は行いません。
+初めての PC では `not downloaded yet` や `not downloaded or incomplete (optional)` と表示されても正常です。
+
+## SAM 3 の初回設定 {#sam3-setup}
+
+**どちらのモデルも、チェックポイントの手動配置は不要です。**
+標準の [SAM2](https://huggingface.co/facebook/sam2.1-hiera-large) は利用申請なしで使えます。
+SAM 3 では起動環境に加えて約 3.4 GB の空き容量と、初回取得時のインターネット接続が必要です。
+
+### 1. ブラウザで利用を申請する
+
+1. 利用者本人のアカウントで [Hugging Face にログイン](https://huggingface.co/login)します。
+   アカウントがなければ[新規登録](https://huggingface.co/join)します。
+2. [facebook/sam3](https://huggingface.co/facebook/sam3) を開き、利用条件と Meta に共有される情報を確認します。
+   同意する場合は、必要事項を入力して利用を申請します。
+3. そのアカウントでモデルのファイルにアクセスできるようになったら次に進みます。
+   [承認待ち](https://huggingface.co/docs/hub/models-gated#access-gated-models-as-a-user)の間も SAM2 で作業できます。
+
+### 2. アプリを使う PC でログインする
+
+ブラウザでの利用申請と、アプリからダウンロードするためのログインは別の操作です。
+`pyproject.toml` があるフォルダで、下のコマンドを 1 行ずつ実行します。
+1 行目で起動用スクリプトが Python 環境と Hugging Face のコマンド `hf` を用意します。
+
+**Windows** ではエクスプローラーでアプリのフォルダを開き、アドレスバーに `powershell` と入力して Enter を押します。
+
+```powershell
+.\setup\run_windows.bat --check
+.\.venv\Scripts\hf.exe auth login
+.\.venv\Scripts\hf.exe auth whoami
+```
+
+**macOS・Linux** ではアプリのフォルダでターミナルを開きます。
+
+```bash
+./setup/run.sh --check
+./.venv/bin/hf auth login
+./.venv/bin/hf auth whoami
+```
+
+- 2 行目の `auth login` で **Log in with your browser** を選びます。
+  表示された URL をブラウザで開き、表示されたコードを入力して、利用が承認されたアカウントで許可します。
+- 3 行目の `auth whoami` で、そのアカウントのユーザー名が表示されることを確認します。
+  すでにログイン済みなら、3 行目でアカウントを確認するだけで十分です。
+  [Hugging Face のログイン手順](https://huggingface.co/docs/huggingface_hub/guides/cli#hf-auth-login)も参照してください。
+- `hf` が `hf update` の実行を勧めることがありますが、実行する必要はありません。起動用スクリプトが、動作を確かめた版のパッケージをそのまま使います。
+
+### 3. 作例でダウンロードと動作を確認する
+
+1. [通常の方法で起動](#アプリを起動する)して、`examples/data/example_01.jpg` を開きます。
+2. 粒を囲む長方形を描き、**ROI で切り抜く** を押します。
+3. **3. 粒を見つける** で **SAM 3（語句で指定）** を選び、**対象（英語）** に `brown objects` と入力して **SAM 3 を実行** を押します。
+4. 初回はアプリが `model.safetensors` と設定・語句処理用のファイルをまとめて取得します。
+   その間、パネルには「SAM 3 をダウンロードして読み込んでいます」と経過時間が出ます。
+   しばらく待って、粒に色と番号が付き、個数が表示されたら完了です。
+   画像と語句は手元の PC で処理します。
+
+### ファイルの保存場所
+
+同じ版のファイルがそろっていれば、次回からはそのまま再利用します。
+[Hugging Face のキャッシュ](https://huggingface.co/docs/huggingface_hub/guides/manage-cache)の標準の場所は Windows では `%USERPROFILE%\.cache\huggingface\hub`、macOS・Linux では `~/.cache/huggingface/hub` です。
+実際の場所は `--check` をもう一度実行し、`SAM 3 checkpoint (facebook/sam3)` の行で確認できます。
+`sam3.pt` や重みだけを `sam2_repo/checkpoints/` に置いても、このアプリの SAM 3 は読み込めません。
+
+うまくいかない場合は[認証とダウンロードの確認](troubleshooting.qmd#sam3-download)に進んでください。
 
 ## 0.1.0 から移る場合
 

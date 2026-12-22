@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sam-particle-counter"
 version = "0.2.0"
-description = "Desktop workflow for counting particles from image data with SAM2-assisted segmentation and Napari visualization"
+description = "Desktop workflow for counting particles with SAM2 or SAM 3 and napari"
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
@@ -28,6 +28,8 @@ dependencies = [
     # One tested torch release on every platform; raise both together.
     "torch==2.10.*",
     "torchvision==0.25.*",
+    # SAM 3 uses the same torch installation. Its weights load only on request.
+    "transformers==5.27.0",
 ]
 
 [project.urls]
