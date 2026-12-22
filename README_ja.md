@@ -88,26 +88,28 @@ SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.p
 
 ## クイックスタート手順
 
-[napari](https://napari.org/stable/) 上で粒子カウントを行うための標準的な操作フローです。記載はパネルのボタン名に合わせてあるため、README の手順をそのまま UI に対応付けできます。
+作業はすべて、右側の SAM Particle Counter のパネルで、番号の付いたセクションの順に進めます。太字はパネルのボタンの名前です（日本語のパネルでの名前）。
 
-1. **画像を読み込む**  
-   [napari](https://napari.org/stable/) で画像を開きます（ドラッグ＆ドロップ、または `File > Open...`）。最初の画像が追加されると、対応する ROI レイヤー（`<image_name>_ROI`）が自動で作成されます。
-2. **ROI レイヤーを作成/選択し、矩形を描画**  
-   `*_ROI` レイヤーを選択し、Shapes ツールで矩形 ROI を 1 つ描画します（複数ある場合は、最後に描画した ROI が使用されます）。
-3. **Crop を実行**  
-   右側ドックの **`Crop to ROI`** を実行して、`<image_name>_cropped` レイヤーを作成します。
-4. **SAM2 自動セグメンテーションを実行**  
-   `<image_name>_cropped` 画像レイヤーを選択し、右側ドックの **`Run SAM2 auto segmentation`** を実行します。必要に応じて `Output mode` などのパラメータを調整してください。
-5. **粒子数を確認してエクスポート**  
-   セグメンテーション結果を確認後、右側ドックの **`Export segmentation artifacts`** を実行します。完了メッセージ内の `sam2=...` および `final=...` が粒子数を示します。結果は `outputs/<画像の名前>/` に入り、全画像の粒子数は `outputs/particle_counts.csv` にまとまります。
+1. **画像を開く**  
+   **`画像を開く...`** を押します（画像をウィンドウにドラッグ＆ドロップしても開けます）。ROI レイヤー（`<image_name>_ROI`）ができ、そのまま長方形を描けます。
+2. **長方形を描いて切り抜く**  
+   数える範囲を囲む長方形を 1 つ描き（複数あるときは最後に描いたものを使います）、**`ROI で切り抜く`** を押します。
+3. **SAM2 を実行する**  
+   **`SAM2 を実行`** を押します。進み具合と残り時間の目安がバーの下に出て、**`中止`** で止められます。パラメータは「SAM2 のパラメータ」にあります。
+4. **手で直す**  
+   `<image_name>_cropped_sam2_auto_labels` レイヤーを napari のラベル編集の道具で直します。直すたびに、パネルの粒の数が更新されます。
+5. **出力する**  
+   **`出力する`** を押します。結果は `outputs/<画像の名前>/` に入り、全画像の粒子数は `outputs/particle_counts.csv` にまとまります。
 6. **必要ならあとで開き直す**  
-   出力したフォルダを選んで **`Reopen exported analysis`** を実行すると、続きから編集できます。もう一度出力すると、同じフォルダが更新されます。
+   **`解析を開き直す...`** を押して出力したフォルダを選ぶと、続きから編集できます。もう一度出力すると、同じフォルダが更新されます。
 
-**reviewed** の印を付けて出力した結果は、**`Build ML dataset`** で物体検出やセグメンテーションのモデルを学習させるためのデータセット（COCO 形式とラベル画像）にまとめられます。詳しくは[マニュアル](https://maple60.github.io/sam-particle-counter/manual/index_ja.html#機械学習用のデータセットを作る)を見てください。
+**確認済み** の印を付けて出力した結果は、**`機械学習用データセットを作る`** で物体検出やセグメンテーションのモデルを学習させるためのデータセット（COCO 形式とラベル画像）にまとめられます。詳しくは[マニュアル](https://maple60.github.io/sam-particle-counter/manual/index_ja.html#機械学習用のデータセットを作る)を見てください。
+
+パネルは、パソコンの言語が日本語なら日本語で、それ以外なら英語で表示されます。言語を決めておきたいときは、環境変数 `SAM_PARTICLE_COUNTER_LANGUAGE` を `ja` か `en` にします。
 
 ## 開発
 
-コードは `src/sam_particle_counter/` にあります。画像とマスクの処理（`masks.py`、`export.py`、`roi.py`）、解析の記録と開き直し（`provenance.py`、`resume.py`）、機械学習用のデータセット（`dataset.py`）、SAM2 の読み込み（`sam2_model.py`）、GPU の確認（`environment.py`）は napari を読み込みません。napari の画面部分は `controller.py` と `_widget.py` です。
+コードは `src/sam_particle_counter/` にあります。画像とマスクの処理（`masks.py`、`export.py`、`roi.py`）、進み具合の表示と中止ができる SAM2 の実行（`segmentation.py`）、解析の記録と開き直し（`provenance.py`、`resume.py`）、機械学習用のデータセット（`dataset.py`）、SAM2 の読み込み（`sam2_model.py`）、GPU の確認（`environment.py`）、パネルの英語と日本語の文言（`i18n.py`）は napari を読み込みません。napari 側は、`controller.py`（レイヤーと各ボタンの処理）、`_widget.py`（パネルと SAM2 のスレッド）、`widgets/`（Qt の部品）です。
 
 起動用スクリプトを使わずに起動するときは `uv run sam-particle-counter` を実行します。テストは次のコマンドで実行します。
 

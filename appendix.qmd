@@ -6,7 +6,7 @@ SAM2 automatic segmentation can sometimes return multiple masks for the same par
 This can happen when the same object is detected from different prompt points or crop regions.
 If those masks are counted as separate particles, the final particle count becomes too high.
 
-When `deduplicate masks` is enabled, this app compares every pair of SAM2 masks and removes likely duplicates before creating the editable label layer.
+When **Remove duplicate masks** (`deduplicate_masks`) is on, this app compares every pair of SAM2 masks and removes likely duplicates before creating the editable label layer.
 
 ## Overlap measures
 
@@ -35,14 +35,14 @@ This is useful when two masks have similar size and shape.
 A pair of masks is treated as a duplicate candidate when either of the following is true:
 
 ```text
-contain >= contain thresh
-iou >= iou thresh
+contain >= contain_thresh
+iou >= iou_thresh
 ```
 
 The default settings are:
 
-- `contain thresh`: **0.90**
-- `iou thresh`: **0.70**
+- **Containment threshold** (`contain_thresh`): **0.90**
+- **Overlap (IoU) threshold** (`iou_thresh`): **0.70**
 
 Using both measures helps cover two common duplicate patterns:
 
@@ -51,8 +51,7 @@ Using both measures helps cover two common duplicate patterns:
 
 ## Which mask is kept
 
-When two masks are judged to be duplicates, the app compares the score specified by `score key`.
-By default, this is `predicted_iou`, which is SAM2's predicted mask quality score.
+When two masks are judged to be duplicates, the app compares their `predicted_iou`, which is SAM2's predicted mask quality score (recorded as `score_key`).
 The mask with the higher score is kept, and the lower-scoring mask is removed.
 
 If the scores are equal, the earlier mask in the sorted mask list is kept.
@@ -60,10 +59,10 @@ Masks are sorted by centroid position before deduplication, so label IDs remain 
 
 ## Parameter adjustment guide
 
-If too many masks are removed, increase `contain thresh` or `iou thresh`.
+If too many masks are removed, increase the containment or overlap (IoU) threshold.
 This makes duplicate removal more conservative.
 
-If obvious duplicate masks remain, decrease `contain thresh` or `iou thresh`.
+If obvious duplicate masks remain, decrease the containment or overlap (IoU) threshold.
 This makes duplicate removal more aggressive.
 
 For particle-counting workflows, it is usually better to start with the default values, inspect the overlay, and adjust only when duplicate detections or over-removal are visible.

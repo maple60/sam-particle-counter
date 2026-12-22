@@ -59,7 +59,6 @@ def test_one_model_is_shared_by_all_parameter_sets(monkeypatch):
     pytest.importorskip("sam2")
     import sam2.automatic_mask_generator
     import sam2.build_sam
-    import sam2.sam2_image_predictor
 
     builds = []
     monkeypatch.setattr(
@@ -71,12 +70,7 @@ def test_one_model_is_shared_by_all_parameter_sets(monkeypatch):
             self.model = model
             self.params = params
 
-    class FakePredictor:
-        def __init__(self, model):
-            self.model = model
-
     monkeypatch.setattr(sam2.automatic_mask_generator, "SAM2AutomaticMaskGenerator", FakeGenerator)
-    monkeypatch.setattr(sam2.sam2_image_predictor, "SAM2ImagePredictor", FakePredictor)
     monkeypatch.setattr(sam2_model, "ensure_checkpoint", lambda notify=None: Path("ckpt.pt"))
     monkeypatch.setattr(sam2_model, "select_device", lambda: "cpu")
     monkeypatch.setattr(
@@ -88,11 +82,10 @@ def test_one_model_is_shared_by_all_parameter_sets(monkeypatch):
     first = models.mask_generator(56, 0.84, 0.9, 1, 1)
     again = models.mask_generator(56, 0.84, 0.9, 1, 1)
     other = models.mask_generator(32, 0.8, 0.9, 0, 1)
-    predictor = models.image_predictor()
 
     assert first is again and first is not other
     assert len(builds) == 1
-    assert first.model is other.model is predictor.model
+    assert first.model is other.model
     assert builds[0][0] == (sam2_model.MODEL_CFG, "ckpt.pt")
     assert builds[0][1] == {"device": "cpu", "apply_postprocessing": False}
     assert first.params["points_per_side"] == 56 and other.params["crop_n_layers"] == 0

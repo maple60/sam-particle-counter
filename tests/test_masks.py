@@ -55,24 +55,6 @@ def test_masks_to_label_image_numbers_masks_in_order():
     assert np.count_nonzero(labels) == 18
 
 
-def test_mask_polygons_are_yx_and_skip_tiny_contours():
-    mask = box_mask((10, 10), 2, 4, 6, 9)
-    mask[0, 0] = True  # a single pixel has fewer than 3 contour points
-    polygons = masks.mask_polygons_yx(mask)
-    assert len(polygons) == 1
-    ys, xs = polygons[0][:, 0], polygons[0][:, 1]
-    assert (ys.min(), ys.max(), xs.min(), xs.max()) == (2, 5, 4, 8)
-
-
-def test_masks_to_polygons_carries_scores():
-    shape = (10, 10)
-    polygons, scores = masks.masks_to_polygons(
-        [ann(box_mask(shape, 0, 0, 4, 4), 0.8), {"segmentation": None}]
-    )
-    assert len(polygons) == 1
-    assert scores == [pytest.approx(0.8)]
-
-
 def test_sort_by_centroid_goes_top_to_bottom_then_left_to_right():
     shape = (20, 20)
     low = ann(box_mask(shape, 15, 0, 18, 3))
@@ -133,3 +115,52 @@ class TestDeduplicate:
         b = ann(box_mask(shape, 2, 2, 6, 6), 0.8)
         kept, _ = masks.deduplicate_masks([a, b], contain_thresh=0.2, iou_thresh=0.9)
         assert kept == [a]
+
+
+
+def reference_deduplicate(anns, contain_thresh, iou_thresh):
+    """The plain version: compare every pair of whole masks."""
+    removed, pairs = set(), []
+    for i in range(len(anns)):
+        if i in removed:
+            continue
+        for j in range(i + 1, len(anns)):
+            if j in removed:
+                continue
+            stats = masks.mask_overlap_stats(anns[i]["segmentation"], anns[j]["segmentation"])
+            if stats["contain"] < contain_thresh and stats["iou"] < iou_thresh:
+                continue
+            if anns[i]["predicted_iou"] >= anns[j]["predicted_iou"]:
+                removed.add(j)
+                pairs.append((i, j))
+            else:
+                removed.add(i)
+                pairs.append((j, i))
+                break
+    return removed, pairs
+
+
+@pytest.mark.parametrize("contain, iou", [(0.9, 0.7), (0.5, 0.3), (0.0, 0.0)])
+def test_deduplication_matches_comparing_whole_masks(contain, iou):
+    rng = np.random.default_rng(1)
+    shape = (60, 80)
+    anns = []
+    for _ in range(40):
+        y, x = rng.integers(0, 50), rng.integers(0, 70)
+        h, w = rng.integers(1, 20), rng.integers(1, 20)
+        anns.append(ann(box_mask(shape, y, x, y + h, x + w), score=float(rng.random())))
+    anns.append({"segmentation": np.zeros(shape, dtype=bool), "predicted_iou": 0.5})
+
+    kept, pairs = masks.deduplicate_masks(anns, contain_thresh=contain, iou_thresh=iou)
+
+    removed, expected_pairs = reference_deduplicate(anns, contain, iou)
+    assert [(a, b) for a, b, _ in pairs] == expected_pairs
+    assert [id(m) for m in kept] == [id(m) for i, m in enumerate(anns) if i not in removed]
+    for a, b, stats in pairs:
+        expected = masks.mask_overlap_stats(anns[a]["segmentation"], anns[b]["segmentation"])
+        for key in ("intersection", "iou", "contain"):
+            assert stats[key] == pytest.approx(expected[key])
+        # area_a is the mask compared first, which may be the removed one.
+        assert sorted([stats["area_a"], stats["area_b"]]) == sorted(
+            [expected["area_a"], expected["area_b"]]
+        )

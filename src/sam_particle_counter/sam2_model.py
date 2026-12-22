@@ -70,12 +70,11 @@ class Sam2Models:
         self._notify = notify or (lambda _message: None)
         self._model: Any = None
         self._mask_generators: dict[tuple[int, float, float, int, int], Any] = {}
-        self._image_predictor: Any = None
         # "cuda", "mps" or "cpu" once the model is loaded; recorded with each run.
         self.device: str | None = None
 
     def _shared_model(self):
-        """One SAM2 model for all generators and the predictor.
+        """One SAM2 model for all parameter sets.
 
         Loading a model per parameter set would add about 1 GB of GPU memory
         each time the parameters change.
@@ -126,13 +125,3 @@ class Sam2Models:
         )
         self._mask_generators[key] = mask_generator
         return mask_generator
-
-    def image_predictor(self):
-        """SAM2ImagePredictor for point prompts (cached)."""
-        if self._image_predictor is not None:
-            return self._image_predictor
-
-        from sam2.sam2_image_predictor import SAM2ImagePredictor
-
-        self._image_predictor = SAM2ImagePredictor(self._shared_model())
-        return self._image_predictor
