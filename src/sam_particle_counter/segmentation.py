@@ -38,6 +38,8 @@ class AutoParams:
     stability_score_thresh: float = 0.90
     crop_n_layers: int = 1
     crop_n_points_downscale_factor: int = 1
+    # Masks larger than this share of the crop are dropped (the background).
+    max_area_fraction: float = 0.30
     deduplicate_masks: bool = True
     contain_thresh: float = 0.90
     iou_thresh: float = 0.70
@@ -70,6 +72,7 @@ class SegmentationResult:
     labels: np.ndarray  # 0 background, 1.. one particle each, numbered top-left first
     raw_count: int  # masks SAM2 returned
     removed_count: int  # masks dropped as duplicates
+    large_removed_count: int  # masks dropped as too large (the background)
     params: AutoParams
     device: str | None
     run_at: str
@@ -85,6 +88,7 @@ class SegmentationResult:
         return {
             "sam2_params": self.params.as_dict(),
             "dedup_removed_count": self.removed_count,
+            "large_removed_count": self.large_removed_count,
             "device": self.device,
             "run_at": self.run_at,
         }
@@ -173,6 +177,12 @@ def segment(
     sam2_masks = _generate(generator, image_rgb, progress, is_cancelled)
     raw_count = len(sam2_masks)
 
+    # Before deduplication: a background mask with a high score would
+    # otherwise remove every particle it contains.
+    height, width = image_rgb.shape[:2]
+    sam2_masks, too_large = masks.drop_large_masks(
+        sam2_masks, params.max_area_fraction * height * width
+    )
     sam2_masks = masks.sort_masks_by_position(sam2_masks, method="centroid")
     removed: list = []
     if params.deduplicate_masks:
@@ -187,6 +197,7 @@ def segment(
         labels=labels,
         raw_count=raw_count,
         removed_count=len(removed),
+        large_removed_count=len(too_large),
         params=params,
         device=getattr(models, "device", None),
         run_at=run_at,

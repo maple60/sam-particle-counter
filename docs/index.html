@@ -210,6 +210,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#troubleshooting" id="toc-troubleshooting" class="nav-link" data-scroll-target="#troubleshooting">Troubleshooting</a>
   <ul class="collapse">
   <li><a href="#crop-to-roi-does-not-crop" id="toc-crop-to-roi-does-not-crop" class="nav-link" data-scroll-target="#crop-to-roi-does-not-crop">Crop to ROI does not crop</a></li>
+  <li><a href="#the-paper-background-is-counted-as-a-particle" id="toc-the-paper-background-is-counted-as-a-particle" class="nav-link" data-scroll-target="#the-paper-background-is-counted-as-a-particle">The paper background is counted as a particle</a></li>
   <li><a href="#sam2-fails" id="toc-sam2-fails" class="nav-link" data-scroll-target="#sam2-fails">SAM2 fails</a></li>
   <li><a href="#export-fails" id="toc-export-fails" class="nav-link" data-scroll-target="#export-fails">Export fails</a></li>
   </ul></li>
@@ -404,6 +405,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <figcaption>SAM2 result</figcaption>
 </figure>
 </div>
+<p>SAM2 usually also returns the paper background as one big mask. Masks larger than <strong>Largest mask (share of the crop)</strong>, 30% of the cropped image by default, are removed first, so the background is not counted. When SAM2 finishes, a message at the bottom right of the window says how many particles were found and how many masks were removed as too large and as duplicates.</p>
 <p>The first run also loads the SAM2 model, which takes about 10 seconds more. With the default parameters, SAM2 took about 1 minute on the 1360 × 1221 pixel crop above with an NVIDIA GeForce RTX 4060 Ti; on a CPU it takes much longer.</p>
 <p>Running SAM2 again replaces the labels. If you have fixed them by hand, you are asked first. While it runs, the labels cannot be edited, so no fix is lost; if you cancel, they stay as they were.</p>
 <section id="sam2-parameters" class="level4">
@@ -450,18 +452,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><strong>1</strong></td>
 </tr>
 <tr class="even">
+<td>Largest mask (share of the crop)</td>
+<td><code>max_area_fraction</code></td>
+<td>Masks covering more than this share of the cropped image are removed before duplicates are, so the paper background is not counted. Raise it if a single particle can be that large; 1.00 keeps every mask.</td>
+<td><strong>0.30</strong></td>
+</tr>
+<tr class="odd">
 <td>Remove duplicate masks</td>
 <td><code>deduplicate_masks</code></td>
 <td>Removes masks that SAM2 returned more than once for the same particle. Of two duplicates, the one with the higher <code>predicted_iou</code> is kept. For details, see the <a href="./appendix.html">duplicate mask removal appendix</a>.</td>
 <td><strong>On</strong></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Containment threshold</td>
 <td><code>contain_thresh</code></td>
 <td>How much of a mask must lie inside another for the two to count as duplicates. Lower values remove more masks.</td>
 <td><strong>0.90</strong></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Overlap (IoU) threshold</td>
 <td><code>iou_thresh</code></td>
 <td>IoU (Intersection over Union) at which two overlapping masks count as duplicates. Lower values remove more partly overlapping masks.</td>
@@ -473,19 +481,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="step-4.-fix-by-hand-optional" class="level3">
 <h3 class="anchored" data-anchor-id="step-4.-fix-by-hand-optional">Step 4. Fix by hand (optional)</h3>
-<p>Fix the labels as needed to make the count accurate.</p>
-<ol type="1">
-<li>The <code>&lt;image_name&gt;_cropped_sam2_auto_labels</code> layer is selected when SAM2 finishes</li>
-<li>Edit it with napari’s label tools in the layer controls at the top left</li>
-</ol>
-<p><strong>4. Fix by hand</strong> shows the number of particles now and the number SAM2 found, and is updated as you edit. The particle numbers drawn on the image are not updated by edits.</p>
-<p>For basic label editing operations, see the <a href="https://napari.org/stable/howtos/layers/labels.html#creating-deleting-merging-and-splitting-connected-components">official napari documentation</a>.</p>
+<p>Fix the labels as needed to make the count accurate. The tools are in <strong>4. Fix by hand</strong>, and they edit the <code>&lt;image_name&gt;_cropped_sam2_auto_labels</code> layer.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="manual/assets/manual_refinement_01.webp" class="img-fluid figure-img"></p>
-<figcaption>Label editing example</figcaption>
+<p><img src="manual/assets/fix_tools.webp" class="img-fluid figure-img"></p>
+<figcaption>The fix tools, with a new particle number ready to paint</figcaption>
 </figure>
 </div>
+<ul>
+<li><strong>Move</strong>: move and zoom the image without changing the labels</li>
+<li><strong>Paint</strong>: paint with the label number; <strong>Brush size</strong> sets the width</li>
+<li><strong>Polygon</strong>: click around a particle, then double-click to fill the outline with the label number</li>
+<li><strong>Fill</strong>: click a particle to change all of it to the label number; with label number 0, the particle is removed</li>
+<li><strong>Erase</strong>: erase what you brush over back to the background</li>
+<li><strong>Pick</strong>: click a particle to paint with its number</li>
+</ul>
+<p>Each particle has its own <strong>Label number</strong>, and 0 is the background. <strong>New Particle</strong> switches to a number that no particle has yet and selects <strong>Paint</strong>. <strong>Undo</strong> and <strong>Redo</strong> (Ctrl+Z and Ctrl+Shift+Z) take back an edit or do it again. The particle count under the tools and the numbers on the image follow your edits.</p>
+<p>The same tools are in napari’s layer controls at the top left (paint <img src="manual/assets/icons/paint.svg" class="img-fluid" width="24">, fill <img src="manual/assets/icons/fill.svg" class="img-fluid" width="24">, erase <img src="manual/assets/icons/erase.svg" class="img-fluid" width="24"> and pick <img src="manual/assets/icons/picker.svg" class="img-fluid" width="24">, among others), and the panel follows whichever you use. For more on them, see the <a href="https://napari.org/stable/howtos/layers/labels.html#creating-deleting-merging-and-splitting-connected-components">official napari documentation</a>.</p>
 <div class="callout callout-style-default callout-tip callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -496,26 +508,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<section id="when-you-want-to-add-particles" class="level3">
-<h3 class="anchored" data-anchor-id="when-you-want-to-add-particles">When you want to add particles</h3>
-<p>After SAM2 runs, the label number in the layer controls is set to the first unused number. Draw the missed particle with the paint tool <img src="manual/assets/icons/paint.svg" class="img-fluid" width="24">, then increase the label number by one before drawing the next one. You can adjust brush thickness via brush size.</p>
+<section id="add-a-missed-particle" class="level3">
+<h3 class="anchored" data-anchor-id="add-a-missed-particle">Add a missed particle</h3>
+<p>Click <strong>New Particle</strong> and paint the particle. Click <strong>New Particle</strong> again before the next one, so that each particle gets its own number.</p>
 </section>
-<section id="when-you-want-to-split-particles" class="level3">
-<h3 class="anchored" data-anchor-id="when-you-want-to-split-particles">When you want to split particles</h3>
-<p>If multiple particles are connected, erase one side with the eraser tool <img src="manual/assets/icons/erase.svg" class="img-fluid" width="24">, then change the label number to an unused one and repaint a new particle mask.</p>
+<section id="split-particles-that-are-joined" class="level3">
+<h3 class="anchored" data-anchor-id="split-particles-that-are-joined">Split particles that are joined</h3>
+<p>Erase a line between them with <strong>Erase</strong>. Then click <strong>New Particle</strong>, choose <strong>Fill</strong> and click one of the parts: it gets the new number.</p>
 </section>
-<section id="when-you-want-to-erase-a-wide-area" class="level3">
-<h3 class="anchored" data-anchor-id="when-you-want-to-erase-a-wide-area">When you want to erase a wide area</h3>
-<p>If background is falsely detected as a mask, click an empty area with the picker tool <img src="manual/assets/icons/picker.svg" class="img-fluid" width="24"> to select background, then click the background mask with fill tool <img src="manual/assets/icons/fill.svg" class="img-fluid" width="24"> to erase in bulk.</p>
-<p>Similarly, to erase particles in chunks, pick the particle color with the picker tool <img src="manual/assets/icons/picker.svg" class="img-fluid" width="24"> and then click that particle with fill tool <img src="manual/assets/icons/fill.svg" class="img-fluid" width="24"> to erase in bulk.</p>
+<section id="remove-dust-and-other-false-particles" class="level3">
+<h3 class="anchored" data-anchor-id="remove-dust-and-other-false-particles">Remove dust and other false particles</h3>
+<p>Set <strong>Label number</strong> to 0 and click the particle with <strong>Fill</strong>, or brush over it with <strong>Erase</strong>.</p>
 </section>
-<section id="when-you-want-to-remove-falsely-detected-particles" class="level3">
-<h3 class="anchored" data-anchor-id="when-you-want-to-remove-falsely-detected-particles">When you want to remove falsely detected particles</h3>
-<p>If noise (e.g., dust) is falsely detected as particles, erase it with the eraser tool <img src="manual/assets/icons/erase.svg" class="img-fluid" width="24">.</p>
+<section id="join-two-masks-of-one-particle" class="level3">
+<h3 class="anchored" data-anchor-id="join-two-masks-of-one-particle">Join two masks of one particle</h3>
+<p>Click one of them with <strong>Pick</strong>, then click the other with <strong>Fill</strong>.</p>
 </section>
-<section id="when-you-want-to-inspect-mask-by-mask" class="level3">
-<h3 class="anchored" data-anchor-id="when-you-want-to-inspect-mask-by-mask">When you want to inspect mask by mask</h3>
-<p>Enable show selected to display only the selected label ID mask. While this is enabled, changing label lets you inspect masks one by one.</p>
+<section id="look-at-the-particles-one-by-one" class="level3">
+<h3 class="anchored" data-anchor-id="look-at-the-particles-one-by-one">Look at the particles one by one</h3>
+<p>Turn on <strong>show selected</strong> in napari’s layer controls: only the particle with the current label number is shown, and changing the number steps through them.</p>
 </section>
 </div>
 </div>
@@ -586,7 +597,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <section id="particle-counts-of-all-images" class="level4">
 <h4 class="anchored" data-anchor-id="particle-counts-of-all-images">Particle counts of all images</h4>
-<p><code>particle_counts.csv</code> in the output directory has one row per image: the folder name (<code>output_name</code>), the image name, path and SHA-256, the export time, whether it was marked reviewed (<code>reviewed</code>), the counts (<code>final_count</code>, <code>sam2_count</code>, <code>sam2_raw_count</code>, <code>dedup_removed_count</code>), the ROI, the SAM2 parameters, the model, the device and the app version. Exporting an image again replaces its row. Columns you add yourself are kept. If the CSV is open in another program such as Excel, the export stops with a message; close the CSV and export again.</p>
+<p><code>particle_counts.csv</code> in the output directory has one row per image: the folder name (<code>output_name</code>), the image name, path and SHA-256, the export time, whether it was marked reviewed (<code>reviewed</code>), the counts (<code>final_count</code>, <code>sam2_count</code>, <code>sam2_raw_count</code>, <code>dedup_removed_count</code>, <code>large_removed_count</code>), the ROI, the SAM2 parameters, the model, the device and the app version. Exporting an image again replaces its row. Columns you add yourself are kept. If the CSV is open in another program such as Excel, the export stops with a message; close the CSV and export again.</p>
 </section>
 <section id="label-images" class="level4">
 <h4 class="anchored" data-anchor-id="label-images">Label images</h4>
@@ -726,6 +737,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li>Confirm a rectangle has been drawn on the <code>*_ROI</code> layer and that it overlaps the image</li>
 <li>The message at the bottom right of the window says what is missing</li>
+</ul>
+</section>
+<section id="the-paper-background-is-counted-as-a-particle" class="level3">
+<h3 class="anchored" data-anchor-id="the-paper-background-is-counted-as-a-particle">The paper background is counted as a particle</h3>
+<ul>
+<li>Lower <strong>Largest mask (share of the crop)</strong> in <strong>SAM2 parameters</strong> and run SAM2 again</li>
+<li>Or remove it by hand: set <strong>Label number</strong> to 0 and click it with <strong>Fill</strong></li>
 </ul>
 </section>
 <section id="sam2-fails" class="level3">
@@ -1409,331 +1427,351 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-115"><a href="#cb3-115" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-116"><a href="#cb3-116" aria-hidden="true" tabindex="-1"></a><span class="al">![SAM2 result](manual/assets/sam2_segmentation.webp)</span></span>
 <span id="cb3-117"><a href="#cb3-117" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-118"><a href="#cb3-118" aria-hidden="true" tabindex="-1"></a>The first run also loads the SAM2 model, which takes about 10 seconds more.</span>
-<span id="cb3-119"><a href="#cb3-119" aria-hidden="true" tabindex="-1"></a>With the default parameters, SAM2 took about 1 minute on the 1360 × 1221 pixel crop above with an NVIDIA GeForce RTX 4060 Ti; on a CPU it takes much longer.</span>
-<span id="cb3-120"><a href="#cb3-120" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-121"><a href="#cb3-121" aria-hidden="true" tabindex="-1"></a>Running SAM2 again replaces the labels.</span>
-<span id="cb3-122"><a href="#cb3-122" aria-hidden="true" tabindex="-1"></a>If you have fixed them by hand, you are asked first.</span>
-<span id="cb3-123"><a href="#cb3-123" aria-hidden="true" tabindex="-1"></a>While it runs, the labels cannot be edited, so no fix is lost; if you cancel, they stay as they were.</span>
+<span id="cb3-118"><a href="#cb3-118" aria-hidden="true" tabindex="-1"></a>SAM2 usually also returns the paper background as one big mask.</span>
+<span id="cb3-119"><a href="#cb3-119" aria-hidden="true" tabindex="-1"></a>Masks larger than **Largest mask (share of the crop)**, 30% of the cropped image by default, are removed first, so the background is not counted.</span>
+<span id="cb3-120"><a href="#cb3-120" aria-hidden="true" tabindex="-1"></a>When SAM2 finishes, a message at the bottom right of the window says how many particles were found and how many masks were removed as too large and as duplicates.</span>
+<span id="cb3-121"><a href="#cb3-121" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-122"><a href="#cb3-122" aria-hidden="true" tabindex="-1"></a>The first run also loads the SAM2 model, which takes about 10 seconds more.</span>
+<span id="cb3-123"><a href="#cb3-123" aria-hidden="true" tabindex="-1"></a>With the default parameters, SAM2 took about 1 minute on the 1360 × 1221 pixel crop above with an NVIDIA GeForce RTX 4060 Ti; on a CPU it takes much longer.</span>
 <span id="cb3-124"><a href="#cb3-124" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-125"><a href="#cb3-125" aria-hidden="true" tabindex="-1"></a><span class="fu">#### SAM2 parameters</span></span>
-<span id="cb3-126"><a href="#cb3-126" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-127"><a href="#cb3-127" aria-hidden="true" tabindex="-1"></a>The parameters are under **SAM2 parameters** in section 3.</span>
-<span id="cb3-128"><a href="#cb3-128" aria-hidden="true" tabindex="-1"></a>Point at a parameter to see what it does, and click **Reset to Defaults** to go back to the values below.</span>
-<span id="cb3-129"><a href="#cb3-129" aria-hidden="true" tabindex="-1"></a>The values used are recorded in <span class="in">`metadata.yaml`</span> and <span class="in">`particle_counts.csv`</span> under the names in the second column.</span>
+<span id="cb3-125"><a href="#cb3-125" aria-hidden="true" tabindex="-1"></a>Running SAM2 again replaces the labels.</span>
+<span id="cb3-126"><a href="#cb3-126" aria-hidden="true" tabindex="-1"></a>If you have fixed them by hand, you are asked first.</span>
+<span id="cb3-127"><a href="#cb3-127" aria-hidden="true" tabindex="-1"></a>While it runs, the labels cannot be edited, so no fix is lost; if you cancel, they stay as they were.</span>
+<span id="cb3-128"><a href="#cb3-128" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-129"><a href="#cb3-129" aria-hidden="true" tabindex="-1"></a><span class="fu">#### SAM2 parameters</span></span>
 <span id="cb3-130"><a href="#cb3-130" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-131"><a href="#cb3-131" aria-hidden="true" tabindex="-1"></a>::: {.list-table}</span>
-<span id="cb3-132"><a href="#cb3-132" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Parameter</span>
-<span id="cb3-133"><a href="#cb3-133" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Recorded as</span>
-<span id="cb3-134"><a href="#cb3-134" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Description</span>
-<span id="cb3-135"><a href="#cb3-135" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Default</span>
-<span id="cb3-136"><a href="#cb3-136" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-137"><a href="#cb3-137" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Points per side</span>
-<span id="cb3-138"><a href="#cb3-138" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`points_per_side`</span></span>
-<span id="cb3-139"><a href="#cb3-139" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 looks for particles from a grid of points with this many points per side.</span>
-<span id="cb3-140"><a href="#cb3-140" aria-hidden="true" tabindex="-1"></a>    More points find smaller particles, but the time grows with the square of this value.</span>
-<span id="cb3-141"><a href="#cb3-141" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**56**</span>
-<span id="cb3-142"><a href="#cb3-142" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-143"><a href="#cb3-143" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Predicted IoU threshold</span>
-<span id="cb3-144"><a href="#cb3-144" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`pred_iou_thresh`</span></span>
-<span id="cb3-145"><a href="#cb3-145" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Threshold for SAM2's own estimate of a mask's quality.</span>
-<span id="cb3-146"><a href="#cb3-146" aria-hidden="true" tabindex="-1"></a>    Higher values keep only more confident masks and tend to reduce false positives, but may increase missed detections.</span>
-<span id="cb3-147"><a href="#cb3-147" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.84**</span>
-<span id="cb3-148"><a href="#cb3-148" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-149"><a href="#cb3-149" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Stability threshold</span>
-<span id="cb3-150"><a href="#cb3-150" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`stability_score_thresh`</span></span>
-<span id="cb3-151"><a href="#cb3-151" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Threshold for how stable a mask's outline is.</span>
-<span id="cb3-152"><a href="#cb3-152" aria-hidden="true" tabindex="-1"></a>    Higher values keep only masks with stable boundaries; particles with unclear outlines or very small particles may be dropped.</span>
-<span id="cb3-153"><a href="#cb3-153" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.90**</span>
-<span id="cb3-154"><a href="#cb3-154" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-155"><a href="#cb3-155" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Crop layers</span>
-<span id="cb3-156"><a href="#cb3-156" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`crop_n_layers`</span></span>
-<span id="cb3-157"><a href="#cb3-157" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 also runs on the image cut into 2 × 2 tiles (and 4 × 4 with 2), which helps with small particles.</span>
-<span id="cb3-158"><a href="#cb3-158" aria-hidden="true" tabindex="-1"></a>    With 0 it runs on the whole image only, about 5 times faster.</span>
-<span id="cb3-159"><a href="#cb3-159" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**1**</span>
-<span id="cb3-160"><a href="#cb3-160" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-161"><a href="#cb3-161" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Point reduction per layer</span>
-<span id="cb3-162"><a href="#cb3-162" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`crop_n_points_downscale_factor`</span></span>
-<span id="cb3-163"><a href="#cb3-163" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Divides the points per side by this value on each crop layer.</span>
-<span id="cb3-164"><a href="#cb3-164" aria-hidden="true" tabindex="-1"></a>    Higher values make the tiles faster, but may miss small particles.</span>
-<span id="cb3-165"><a href="#cb3-165" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**1**</span>
-<span id="cb3-166"><a href="#cb3-166" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-167"><a href="#cb3-167" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Remove duplicate masks</span>
-<span id="cb3-168"><a href="#cb3-168" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`deduplicate_masks`</span></span>
-<span id="cb3-169"><a href="#cb3-169" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Removes masks that SAM2 returned more than once for the same particle.</span>
-<span id="cb3-170"><a href="#cb3-170" aria-hidden="true" tabindex="-1"></a>    Of two duplicates, the one with the higher <span class="in">`predicted_iou`</span> is kept.</span>
-<span id="cb3-171"><a href="#cb3-171" aria-hidden="true" tabindex="-1"></a>    For details, see the <span class="co">[</span><span class="ot">duplicate mask removal appendix</span><span class="co">](appendix.qmd)</span>.</span>
-<span id="cb3-172"><a href="#cb3-172" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**On**</span>
-<span id="cb3-173"><a href="#cb3-173" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-174"><a href="#cb3-174" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Containment threshold</span>
-<span id="cb3-175"><a href="#cb3-175" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`contain_thresh`</span></span>
-<span id="cb3-176"><a href="#cb3-176" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>How much of a mask must lie inside another for the two to count as duplicates.</span>
-<span id="cb3-177"><a href="#cb3-177" aria-hidden="true" tabindex="-1"></a>    Lower values remove more masks.</span>
-<span id="cb3-178"><a href="#cb3-178" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.90**</span>
-<span id="cb3-179"><a href="#cb3-179" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-180"><a href="#cb3-180" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Overlap (IoU) threshold</span>
-<span id="cb3-181"><a href="#cb3-181" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`iou_thresh`</span></span>
-<span id="cb3-182"><a href="#cb3-182" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>IoU (Intersection over Union) at which two overlapping masks count as duplicates.</span>
-<span id="cb3-183"><a href="#cb3-183" aria-hidden="true" tabindex="-1"></a>    Lower values remove more partly overlapping masks.</span>
-<span id="cb3-184"><a href="#cb3-184" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.70**</span>
-<span id="cb3-185"><a href="#cb3-185" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb3-186"><a href="#cb3-186" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-187"><a href="#cb3-187" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 4. Fix by hand (optional)</span></span>
-<span id="cb3-188"><a href="#cb3-188" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-189"><a href="#cb3-189" aria-hidden="true" tabindex="-1"></a>Fix the labels as needed to make the count accurate.</span>
-<span id="cb3-190"><a href="#cb3-190" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-191"><a href="#cb3-191" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>The <span class="in">`&lt;image_name&gt;_cropped_sam2_auto_labels`</span> layer is selected when SAM2 finishes</span>
-<span id="cb3-192"><a href="#cb3-192" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>Edit it with napari's label tools in the layer controls at the top left</span>
-<span id="cb3-193"><a href="#cb3-193" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-194"><a href="#cb3-194" aria-hidden="true" tabindex="-1"></a>**4. Fix by hand** shows the number of particles now and the number SAM2 found, and is updated as you edit.</span>
-<span id="cb3-195"><a href="#cb3-195" aria-hidden="true" tabindex="-1"></a>The particle numbers drawn on the image are not updated by edits.</span>
+<span id="cb3-131"><a href="#cb3-131" aria-hidden="true" tabindex="-1"></a>The parameters are under **SAM2 parameters** in section 3.</span>
+<span id="cb3-132"><a href="#cb3-132" aria-hidden="true" tabindex="-1"></a>Point at a parameter to see what it does, and click **Reset to Defaults** to go back to the values below.</span>
+<span id="cb3-133"><a href="#cb3-133" aria-hidden="true" tabindex="-1"></a>The values used are recorded in <span class="in">`metadata.yaml`</span> and <span class="in">`particle_counts.csv`</span> under the names in the second column.</span>
+<span id="cb3-134"><a href="#cb3-134" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-135"><a href="#cb3-135" aria-hidden="true" tabindex="-1"></a>::: {.list-table}</span>
+<span id="cb3-136"><a href="#cb3-136" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Parameter</span>
+<span id="cb3-137"><a href="#cb3-137" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Recorded as</span>
+<span id="cb3-138"><a href="#cb3-138" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Description</span>
+<span id="cb3-139"><a href="#cb3-139" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Default</span>
+<span id="cb3-140"><a href="#cb3-140" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-141"><a href="#cb3-141" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Points per side</span>
+<span id="cb3-142"><a href="#cb3-142" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`points_per_side`</span></span>
+<span id="cb3-143"><a href="#cb3-143" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 looks for particles from a grid of points with this many points per side.</span>
+<span id="cb3-144"><a href="#cb3-144" aria-hidden="true" tabindex="-1"></a>    More points find smaller particles, but the time grows with the square of this value.</span>
+<span id="cb3-145"><a href="#cb3-145" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**56**</span>
+<span id="cb3-146"><a href="#cb3-146" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-147"><a href="#cb3-147" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Predicted IoU threshold</span>
+<span id="cb3-148"><a href="#cb3-148" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`pred_iou_thresh`</span></span>
+<span id="cb3-149"><a href="#cb3-149" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Threshold for SAM2's own estimate of a mask's quality.</span>
+<span id="cb3-150"><a href="#cb3-150" aria-hidden="true" tabindex="-1"></a>    Higher values keep only more confident masks and tend to reduce false positives, but may increase missed detections.</span>
+<span id="cb3-151"><a href="#cb3-151" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.84**</span>
+<span id="cb3-152"><a href="#cb3-152" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-153"><a href="#cb3-153" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Stability threshold</span>
+<span id="cb3-154"><a href="#cb3-154" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`stability_score_thresh`</span></span>
+<span id="cb3-155"><a href="#cb3-155" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Threshold for how stable a mask's outline is.</span>
+<span id="cb3-156"><a href="#cb3-156" aria-hidden="true" tabindex="-1"></a>    Higher values keep only masks with stable boundaries; particles with unclear outlines or very small particles may be dropped.</span>
+<span id="cb3-157"><a href="#cb3-157" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.90**</span>
+<span id="cb3-158"><a href="#cb3-158" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-159"><a href="#cb3-159" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Crop layers</span>
+<span id="cb3-160"><a href="#cb3-160" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`crop_n_layers`</span></span>
+<span id="cb3-161"><a href="#cb3-161" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>SAM2 also runs on the image cut into 2 × 2 tiles (and 4 × 4 with 2), which helps with small particles.</span>
+<span id="cb3-162"><a href="#cb3-162" aria-hidden="true" tabindex="-1"></a>    With 0 it runs on the whole image only, about 5 times faster.</span>
+<span id="cb3-163"><a href="#cb3-163" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**1**</span>
+<span id="cb3-164"><a href="#cb3-164" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-165"><a href="#cb3-165" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Point reduction per layer</span>
+<span id="cb3-166"><a href="#cb3-166" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`crop_n_points_downscale_factor`</span></span>
+<span id="cb3-167"><a href="#cb3-167" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Divides the points per side by this value on each crop layer.</span>
+<span id="cb3-168"><a href="#cb3-168" aria-hidden="true" tabindex="-1"></a>    Higher values make the tiles faster, but may miss small particles.</span>
+<span id="cb3-169"><a href="#cb3-169" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**1**</span>
+<span id="cb3-170"><a href="#cb3-170" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-171"><a href="#cb3-171" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Largest mask (share of the crop)</span>
+<span id="cb3-172"><a href="#cb3-172" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`max_area_fraction`</span></span>
+<span id="cb3-173"><a href="#cb3-173" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Masks covering more than this share of the cropped image are removed before duplicates are, so the paper background is not counted.</span>
+<span id="cb3-174"><a href="#cb3-174" aria-hidden="true" tabindex="-1"></a>    Raise it if a single particle can be that large; 1.00 keeps every mask.</span>
+<span id="cb3-175"><a href="#cb3-175" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.30**</span>
+<span id="cb3-176"><a href="#cb3-176" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-177"><a href="#cb3-177" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Remove duplicate masks</span>
+<span id="cb3-178"><a href="#cb3-178" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`deduplicate_masks`</span></span>
+<span id="cb3-179"><a href="#cb3-179" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Removes masks that SAM2 returned more than once for the same particle.</span>
+<span id="cb3-180"><a href="#cb3-180" aria-hidden="true" tabindex="-1"></a>    Of two duplicates, the one with the higher <span class="in">`predicted_iou`</span> is kept.</span>
+<span id="cb3-181"><a href="#cb3-181" aria-hidden="true" tabindex="-1"></a>    For details, see the <span class="co">[</span><span class="ot">duplicate mask removal appendix</span><span class="co">](appendix.qmd)</span>.</span>
+<span id="cb3-182"><a href="#cb3-182" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**On**</span>
+<span id="cb3-183"><a href="#cb3-183" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-184"><a href="#cb3-184" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Containment threshold</span>
+<span id="cb3-185"><a href="#cb3-185" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`contain_thresh`</span></span>
+<span id="cb3-186"><a href="#cb3-186" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>How much of a mask must lie inside another for the two to count as duplicates.</span>
+<span id="cb3-187"><a href="#cb3-187" aria-hidden="true" tabindex="-1"></a>    Lower values remove more masks.</span>
+<span id="cb3-188"><a href="#cb3-188" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.90**</span>
+<span id="cb3-189"><a href="#cb3-189" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-190"><a href="#cb3-190" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Overlap (IoU) threshold</span>
+<span id="cb3-191"><a href="#cb3-191" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`iou_thresh`</span></span>
+<span id="cb3-192"><a href="#cb3-192" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>IoU (Intersection over Union) at which two overlapping masks count as duplicates.</span>
+<span id="cb3-193"><a href="#cb3-193" aria-hidden="true" tabindex="-1"></a>    Lower values remove more partly overlapping masks.</span>
+<span id="cb3-194"><a href="#cb3-194" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>**0.70**</span>
+<span id="cb3-195"><a href="#cb3-195" aria-hidden="true" tabindex="-1"></a>:::</span>
 <span id="cb3-196"><a href="#cb3-196" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-197"><a href="#cb3-197" aria-hidden="true" tabindex="-1"></a>For basic label editing operations, see the <span class="co">[</span><span class="ot">official napari documentation</span><span class="co">](https://napari.org/stable/howtos/layers/labels.html#creating-deleting-merging-and-splitting-connected-components)</span>.</span>
+<span id="cb3-197"><a href="#cb3-197" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 4. Fix by hand (optional)</span></span>
 <span id="cb3-198"><a href="#cb3-198" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-199"><a href="#cb3-199" aria-hidden="true" tabindex="-1"></a><span class="al">![Label editing example](manual/assets/manual_refinement_01.webp)</span></span>
-<span id="cb3-200"><a href="#cb3-200" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-201"><a href="#cb3-201" aria-hidden="true" tabindex="-1"></a>::: {.callout-tip}</span>
-<span id="cb3-202"><a href="#cb3-202" aria-hidden="true" tabindex="-1"></a><span class="fu">## Tips for manual editing</span></span>
+<span id="cb3-199"><a href="#cb3-199" aria-hidden="true" tabindex="-1"></a>Fix the labels as needed to make the count accurate.</span>
+<span id="cb3-200"><a href="#cb3-200" aria-hidden="true" tabindex="-1"></a>The tools are in **4. Fix by hand**, and they edit the <span class="in">`&lt;image_name&gt;_cropped_sam2_auto_labels`</span> layer.</span>
+<span id="cb3-201"><a href="#cb3-201" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-202"><a href="#cb3-202" aria-hidden="true" tabindex="-1"></a><span class="al">![The fix tools, with a new particle number ready to paint](manual/assets/fix_tools.webp)</span></span>
 <span id="cb3-203"><a href="#cb3-203" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-204"><a href="#cb3-204" aria-hidden="true" tabindex="-1"></a><span class="fu">### When you want to add particles</span></span>
-<span id="cb3-205"><a href="#cb3-205" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-206"><a href="#cb3-206" aria-hidden="true" tabindex="-1"></a>After SAM2 runs, the label number in the layer controls is set to the first unused number.</span>
-<span id="cb3-207"><a href="#cb3-207" aria-hidden="true" tabindex="-1"></a>Draw the missed particle with the paint tool <span class="al">![](manual/assets/icons/paint.svg)</span>{width="24"}, then increase the label number by one before drawing the next one.</span>
-<span id="cb3-208"><a href="#cb3-208" aria-hidden="true" tabindex="-1"></a>You can adjust brush thickness via brush size.</span>
-<span id="cb3-209"><a href="#cb3-209" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-210"><a href="#cb3-210" aria-hidden="true" tabindex="-1"></a><span class="fu">### When you want to split particles</span></span>
-<span id="cb3-211"><a href="#cb3-211" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-212"><a href="#cb3-212" aria-hidden="true" tabindex="-1"></a>If multiple particles are connected, erase one side with the eraser tool <span class="al">![](manual/assets/icons/erase.svg)</span>{width="24"}, then change the label number to an unused one and repaint a new particle mask.</span>
-<span id="cb3-213"><a href="#cb3-213" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-214"><a href="#cb3-214" aria-hidden="true" tabindex="-1"></a><span class="fu">### When you want to erase a wide area</span></span>
+<span id="cb3-204"><a href="#cb3-204" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Move**: move and zoom the image without changing the labels</span>
+<span id="cb3-205"><a href="#cb3-205" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Paint**: paint with the label number; **Brush size** sets the width</span>
+<span id="cb3-206"><a href="#cb3-206" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Polygon**: click around a particle, then double-click to fill the outline with the label number</span>
+<span id="cb3-207"><a href="#cb3-207" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Fill**: click a particle to change all of it to the label number; with label number 0, the particle is removed</span>
+<span id="cb3-208"><a href="#cb3-208" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Erase**: erase what you brush over back to the background</span>
+<span id="cb3-209"><a href="#cb3-209" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Pick**: click a particle to paint with its number</span>
+<span id="cb3-210"><a href="#cb3-210" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-211"><a href="#cb3-211" aria-hidden="true" tabindex="-1"></a>Each particle has its own **Label number**, and 0 is the background.</span>
+<span id="cb3-212"><a href="#cb3-212" aria-hidden="true" tabindex="-1"></a>**New Particle** switches to a number that no particle has yet and selects **Paint**.</span>
+<span id="cb3-213"><a href="#cb3-213" aria-hidden="true" tabindex="-1"></a>**Undo** and **Redo** (Ctrl+Z and Ctrl+Shift+Z) take back an edit or do it again.</span>
+<span id="cb3-214"><a href="#cb3-214" aria-hidden="true" tabindex="-1"></a>The particle count under the tools and the numbers on the image follow your edits.</span>
 <span id="cb3-215"><a href="#cb3-215" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-216"><a href="#cb3-216" aria-hidden="true" tabindex="-1"></a>If background is falsely detected as a mask, click an empty area with the picker tool <span class="al">![](manual/assets/icons/picker.svg)</span>{width="24"} to select background, then click the background mask with fill tool <span class="al">![](manual/assets/icons/fill.svg)</span>{width="24"} to erase in bulk.</span>
-<span id="cb3-217"><a href="#cb3-217" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-218"><a href="#cb3-218" aria-hidden="true" tabindex="-1"></a>Similarly, to erase particles in chunks, pick the particle color with the picker tool <span class="al">![](manual/assets/icons/picker.svg)</span>{width="24"} and then click that particle with fill tool <span class="al">![](manual/assets/icons/fill.svg)</span>{width="24"} to erase in bulk.</span>
-<span id="cb3-219"><a href="#cb3-219" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-220"><a href="#cb3-220" aria-hidden="true" tabindex="-1"></a><span class="fu">### When you want to remove falsely detected particles</span></span>
+<span id="cb3-216"><a href="#cb3-216" aria-hidden="true" tabindex="-1"></a>The same tools are in napari's layer controls at the top left (paint <span class="al">![](manual/assets/icons/paint.svg)</span>{width="24"}, fill <span class="al">![](manual/assets/icons/fill.svg)</span>{width="24"}, erase <span class="al">![](manual/assets/icons/erase.svg)</span>{width="24"} and pick <span class="al">![](manual/assets/icons/picker.svg)</span>{width="24"}, among others), and the panel follows whichever you use.</span>
+<span id="cb3-217"><a href="#cb3-217" aria-hidden="true" tabindex="-1"></a>For more on them, see the <span class="co">[</span><span class="ot">official napari documentation</span><span class="co">](https://napari.org/stable/howtos/layers/labels.html#creating-deleting-merging-and-splitting-connected-components)</span>.</span>
+<span id="cb3-218"><a href="#cb3-218" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-219"><a href="#cb3-219" aria-hidden="true" tabindex="-1"></a>::: {.callout-tip}</span>
+<span id="cb3-220"><a href="#cb3-220" aria-hidden="true" tabindex="-1"></a><span class="fu">## Tips for manual editing</span></span>
 <span id="cb3-221"><a href="#cb3-221" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-222"><a href="#cb3-222" aria-hidden="true" tabindex="-1"></a>If noise (e.g., dust) is falsely detected as particles, erase it with the eraser tool <span class="al">![](manual/assets/icons/erase.svg)</span>{width="24"}.</span>
+<span id="cb3-222"><a href="#cb3-222" aria-hidden="true" tabindex="-1"></a><span class="fu">### Add a missed particle</span></span>
 <span id="cb3-223"><a href="#cb3-223" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-224"><a href="#cb3-224" aria-hidden="true" tabindex="-1"></a><span class="fu">### When you want to inspect mask by mask</span></span>
-<span id="cb3-225"><a href="#cb3-225" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-226"><a href="#cb3-226" aria-hidden="true" tabindex="-1"></a>Enable show selected to display only the selected label ID mask.</span>
-<span id="cb3-227"><a href="#cb3-227" aria-hidden="true" tabindex="-1"></a>While this is enabled, changing label lets you inspect masks one by one.</span>
-<span id="cb3-228"><a href="#cb3-228" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb3-229"><a href="#cb3-229" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-230"><a href="#cb3-230" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 5. Export results</span></span>
+<span id="cb3-224"><a href="#cb3-224" aria-hidden="true" tabindex="-1"></a>Click **New Particle** and paint the particle.</span>
+<span id="cb3-225"><a href="#cb3-225" aria-hidden="true" tabindex="-1"></a>Click **New Particle** again before the next one, so that each particle gets its own number.</span>
+<span id="cb3-226"><a href="#cb3-226" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-227"><a href="#cb3-227" aria-hidden="true" tabindex="-1"></a><span class="fu">### Split particles that are joined</span></span>
+<span id="cb3-228"><a href="#cb3-228" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-229"><a href="#cb3-229" aria-hidden="true" tabindex="-1"></a>Erase a line between them with **Erase**.</span>
+<span id="cb3-230"><a href="#cb3-230" aria-hidden="true" tabindex="-1"></a>Then click **New Particle**, choose **Fill** and click one of the parts: it gets the new number.</span>
 <span id="cb3-231"><a href="#cb3-231" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-232"><a href="#cb3-232" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>After manual editing is complete, click **Export** in **5. Export**.</span>
-<span id="cb3-233"><a href="#cb3-233" aria-hidden="true" tabindex="-1"></a>   The **Output folder** is `outputs` in the app folder unless you choose another with **Browse...**; it is created if needed.</span>
-<span id="cb3-234"><a href="#cb3-234" aria-hidden="true" tabindex="-1"></a>   Tick **Reviewed (use for the ML dataset)** when you have checked and fixed the labels; only reviewed images go into the <span class="co">[</span><span class="ot">machine-learning dataset</span><span class="co">](#make-a-machine-learning-dataset)</span>.</span>
-<span id="cb3-235"><a href="#cb3-235" aria-hidden="true" tabindex="-1"></a>   The mark is cleared when another image is opened.</span>
-<span id="cb3-236"><a href="#cb3-236" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-237"><a href="#cb3-237" aria-hidden="true" tabindex="-1"></a>   <span class="al">![Export](manual/assets/export.webp)</span></span>
-<span id="cb3-238"><a href="#cb3-238" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-239"><a href="#cb3-239" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>When export completes, the results are in a folder named after the image, such as <span class="in">`outputs/example_01/`</span>.</span>
-<span id="cb3-240"><a href="#cb3-240" aria-hidden="true" tabindex="-1"></a>   Exporting the same image again overwrites that folder.</span>
-<span id="cb3-241"><a href="#cb3-241" aria-hidden="true" tabindex="-1"></a>   The image is recognized by its contents (SHA-256), so this also holds after it has been moved or renamed.</span>
-<span id="cb3-242"><a href="#cb3-242" aria-hidden="true" tabindex="-1"></a>   If a different image with the same name was exported before, the first 8 characters of the SHA-256 are added to the folder name (for example <span class="in">`example_01_30de3312`</span>).</span>
-<span id="cb3-243"><a href="#cb3-243" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-244"><a href="#cb3-244" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
-<span id="cb3-245"><a href="#cb3-245" aria-hidden="true" tabindex="-1"></a><span class="in">outputs/</span></span>
-<span id="cb3-246"><a href="#cb3-246" aria-hidden="true" tabindex="-1"></a><span class="in">├─ particle_counts.csv    one row per image</span></span>
-<span id="cb3-247"><a href="#cb3-247" aria-hidden="true" tabindex="-1"></a><span class="in">└─ example_01/            one folder per image</span></span>
-<span id="cb3-248"><a href="#cb3-248" aria-hidden="true" tabindex="-1"></a><span class="in">   ├─ metadata.yaml</span></span>
-<span id="cb3-249"><a href="#cb3-249" aria-hidden="true" tabindex="-1"></a><span class="in">   └─ ...</span></span>
-<span id="cb3-250"><a href="#cb3-250" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-232"><a href="#cb3-232" aria-hidden="true" tabindex="-1"></a><span class="fu">### Remove dust and other false particles</span></span>
+<span id="cb3-233"><a href="#cb3-233" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-234"><a href="#cb3-234" aria-hidden="true" tabindex="-1"></a>Set **Label number** to 0 and click the particle with **Fill**, or brush over it with **Erase**.</span>
+<span id="cb3-235"><a href="#cb3-235" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-236"><a href="#cb3-236" aria-hidden="true" tabindex="-1"></a><span class="fu">### Join two masks of one particle</span></span>
+<span id="cb3-237"><a href="#cb3-237" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-238"><a href="#cb3-238" aria-hidden="true" tabindex="-1"></a>Click one of them with **Pick**, then click the other with **Fill**.</span>
+<span id="cb3-239"><a href="#cb3-239" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-240"><a href="#cb3-240" aria-hidden="true" tabindex="-1"></a><span class="fu">### Look at the particles one by one</span></span>
+<span id="cb3-241"><a href="#cb3-241" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-242"><a href="#cb3-242" aria-hidden="true" tabindex="-1"></a>Turn on **show selected** in napari's layer controls: only the particle with the current label number is shown, and changing the number steps through them.</span>
+<span id="cb3-243"><a href="#cb3-243" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb3-244"><a href="#cb3-244" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-245"><a href="#cb3-245" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 5. Export results</span></span>
+<span id="cb3-246"><a href="#cb3-246" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-247"><a href="#cb3-247" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>After manual editing is complete, click **Export** in **5. Export**.</span>
+<span id="cb3-248"><a href="#cb3-248" aria-hidden="true" tabindex="-1"></a>   The **Output folder** is `outputs` in the app folder unless you choose another with **Browse...**; it is created if needed.</span>
+<span id="cb3-249"><a href="#cb3-249" aria-hidden="true" tabindex="-1"></a>   Tick **Reviewed (use for the ML dataset)** when you have checked and fixed the labels; only reviewed images go into the <span class="co">[</span><span class="ot">machine-learning dataset</span><span class="co">](#make-a-machine-learning-dataset)</span>.</span>
+<span id="cb3-250"><a href="#cb3-250" aria-hidden="true" tabindex="-1"></a>   The mark is cleared when another image is opened.</span>
 <span id="cb3-251"><a href="#cb3-251" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-252"><a href="#cb3-252" aria-hidden="true" tabindex="-1"></a>The folder of each image includes the following files:</span>
+<span id="cb3-252"><a href="#cb3-252" aria-hidden="true" tabindex="-1"></a>   <span class="al">![Export](manual/assets/export.webp)</span></span>
 <span id="cb3-253"><a href="#cb3-253" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-254"><a href="#cb3-254" aria-hidden="true" tabindex="-1"></a>::: {.list-table}</span>
-<span id="cb3-255"><a href="#cb3-255" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-256"><a href="#cb3-256" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Filename</span>
-<span id="cb3-257"><a href="#cb3-257" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Description</span>
+<span id="cb3-254"><a href="#cb3-254" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>When export completes, the results are in a folder named after the image, such as <span class="in">`outputs/example_01/`</span>.</span>
+<span id="cb3-255"><a href="#cb3-255" aria-hidden="true" tabindex="-1"></a>   Exporting the same image again overwrites that folder.</span>
+<span id="cb3-256"><a href="#cb3-256" aria-hidden="true" tabindex="-1"></a>   The image is recognized by its contents (SHA-256), so this also holds after it has been moved or renamed.</span>
+<span id="cb3-257"><a href="#cb3-257" aria-hidden="true" tabindex="-1"></a>   If a different image with the same name was exported before, the first 8 characters of the SHA-256 are added to the folder name (for example <span class="in">`example_01_30de3312`</span>).</span>
 <span id="cb3-258"><a href="#cb3-258" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-259"><a href="#cb3-259" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`source_with_roi.png`</span></span>
-<span id="cb3-260"><a href="#cb3-260" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Source image with ROI box overlay</span>
-<span id="cb3-261"><a href="#cb3-261" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-262"><a href="#cb3-262" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`cropped_image.png`</span></span>
-<span id="cb3-263"><a href="#cb3-263" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Cropped analysis region image</span>
-<span id="cb3-264"><a href="#cb3-264" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-265"><a href="#cb3-265" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`sam2_only_overlay.png`</span></span>
-<span id="cb3-266"><a href="#cb3-266" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Overlay image of SAM2 auto segmentation result</span>
-<span id="cb3-267"><a href="#cb3-267" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-268"><a href="#cb3-268" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`final_overlay.png`</span></span>
-<span id="cb3-269"><a href="#cb3-269" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Overlay image of the final adopted labels</span>
+<span id="cb3-259"><a href="#cb3-259" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
+<span id="cb3-260"><a href="#cb3-260" aria-hidden="true" tabindex="-1"></a><span class="in">outputs/</span></span>
+<span id="cb3-261"><a href="#cb3-261" aria-hidden="true" tabindex="-1"></a><span class="in">├─ particle_counts.csv    one row per image</span></span>
+<span id="cb3-262"><a href="#cb3-262" aria-hidden="true" tabindex="-1"></a><span class="in">└─ example_01/            one folder per image</span></span>
+<span id="cb3-263"><a href="#cb3-263" aria-hidden="true" tabindex="-1"></a><span class="in">   ├─ metadata.yaml</span></span>
+<span id="cb3-264"><a href="#cb3-264" aria-hidden="true" tabindex="-1"></a><span class="in">   └─ ...</span></span>
+<span id="cb3-265"><a href="#cb3-265" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-266"><a href="#cb3-266" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-267"><a href="#cb3-267" aria-hidden="true" tabindex="-1"></a>The folder of each image includes the following files:</span>
+<span id="cb3-268"><a href="#cb3-268" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-269"><a href="#cb3-269" aria-hidden="true" tabindex="-1"></a>::: {.list-table}</span>
 <span id="cb3-270"><a href="#cb3-270" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-271"><a href="#cb3-271" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`sam2_labels.tif`</span>, <span class="in">`sam2_labels.npy`</span></span>
-<span id="cb3-272"><a href="#cb3-272" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Label image of the SAM2 auto segmentation result</span>
+<span id="cb3-271"><a href="#cb3-271" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Filename</span>
+<span id="cb3-272"><a href="#cb3-272" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Description</span>
 <span id="cb3-273"><a href="#cb3-273" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-274"><a href="#cb3-274" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`final_labels.tif`</span>, <span class="in">`final_labels.npy`</span></span>
-<span id="cb3-275"><a href="#cb3-275" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Label image of the final adopted labels</span>
+<span id="cb3-274"><a href="#cb3-274" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`source_with_roi.png`</span></span>
+<span id="cb3-275"><a href="#cb3-275" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Source image with ROI box overlay</span>
 <span id="cb3-276"><a href="#cb3-276" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-277"><a href="#cb3-277" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`sam2_blobs.csv`</span></span>
-<span id="cb3-278"><a href="#cb3-278" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Per-particle measurements based on SAM2 auto segmentation result</span>
+<span id="cb3-277"><a href="#cb3-277" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`cropped_image.png`</span></span>
+<span id="cb3-278"><a href="#cb3-278" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Cropped analysis region image</span>
 <span id="cb3-279"><a href="#cb3-279" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-280"><a href="#cb3-280" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`final_blobs.csv`</span></span>
-<span id="cb3-281"><a href="#cb3-281" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Per-particle measurements based on the final adopted labels</span>
+<span id="cb3-280"><a href="#cb3-280" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`sam2_only_overlay.png`</span></span>
+<span id="cb3-281"><a href="#cb3-281" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Overlay image of SAM2 auto segmentation result</span>
 <span id="cb3-282"><a href="#cb3-282" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-283"><a href="#cb3-283" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`metadata.yaml`</span></span>
-<span id="cb3-284"><a href="#cb3-284" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Record of the analysis: the source image (path and SHA-256), whether it was marked reviewed, the ROI, the SAM2 model, parameters and device, the counts, how many pixels were changed by hand, and the software versions. **Reopen Analysis...** reads it</span>
-<span id="cb3-285"><a href="#cb3-285" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb3-286"><a href="#cb3-286" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-287"><a href="#cb3-287" aria-hidden="true" tabindex="-1"></a><span class="fu">#### Particle counts of all images</span></span>
+<span id="cb3-283"><a href="#cb3-283" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`final_overlay.png`</span></span>
+<span id="cb3-284"><a href="#cb3-284" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Overlay image of the final adopted labels</span>
+<span id="cb3-285"><a href="#cb3-285" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-286"><a href="#cb3-286" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`sam2_labels.tif`</span>, <span class="in">`sam2_labels.npy`</span></span>
+<span id="cb3-287"><a href="#cb3-287" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Label image of the SAM2 auto segmentation result</span>
 <span id="cb3-288"><a href="#cb3-288" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-289"><a href="#cb3-289" aria-hidden="true" tabindex="-1"></a><span class="in">`particle_counts.csv`</span> in the output directory has one row per image: the folder name (<span class="in">`output_name`</span>), the image name, path and SHA-256, the export time, whether it was marked reviewed (<span class="in">`reviewed`</span>), the counts (<span class="in">`final_count`</span>, <span class="in">`sam2_count`</span>, <span class="in">`sam2_raw_count`</span>, <span class="in">`dedup_removed_count`</span>), the ROI, the SAM2 parameters, the model, the device and the app version.</span>
-<span id="cb3-290"><a href="#cb3-290" aria-hidden="true" tabindex="-1"></a>Exporting an image again replaces its row. Columns you add yourself are kept.</span>
-<span id="cb3-291"><a href="#cb3-291" aria-hidden="true" tabindex="-1"></a>If the CSV is open in another program such as Excel, the export stops with a message; close the CSV and export again.</span>
-<span id="cb3-292"><a href="#cb3-292" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-293"><a href="#cb3-293" aria-hidden="true" tabindex="-1"></a><span class="fu">#### Label images</span></span>
+<span id="cb3-289"><a href="#cb3-289" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`final_labels.tif`</span>, <span class="in">`final_labels.npy`</span></span>
+<span id="cb3-290"><a href="#cb3-290" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Label image of the final adopted labels</span>
+<span id="cb3-291"><a href="#cb3-291" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-292"><a href="#cb3-292" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`sam2_blobs.csv`</span></span>
+<span id="cb3-293"><a href="#cb3-293" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Per-particle measurements based on SAM2 auto segmentation result</span>
 <span id="cb3-294"><a href="#cb3-294" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-295"><a href="#cb3-295" aria-hidden="true" tabindex="-1"></a>The label images have the same size as <span class="in">`cropped_image.png`</span>.</span>
-<span id="cb3-296"><a href="#cb3-296" aria-hidden="true" tabindex="-1"></a>Each pixel holds a particle ID (32-bit integer): 0 is background, and 1 or more is a particle.</span>
-<span id="cb3-297"><a href="#cb3-297" aria-hidden="true" tabindex="-1"></a>The IDs match the <span class="in">`id`</span> column of <span class="in">`sam2_blobs.csv`</span> (for <span class="in">`sam2_labels`</span>) and <span class="in">`final_blobs.csv`</span> (for <span class="in">`final_labels`</span>).</span>
-<span id="cb3-298"><a href="#cb3-298" aria-hidden="true" tabindex="-1"></a>The <span class="in">`.tif`</span> file uses Deflate compression and can be read with <span class="in">`tifffile`</span> (also used by napari) or OpenCV.</span>
-<span id="cb3-299"><a href="#cb3-299" aria-hidden="true" tabindex="-1"></a>The <span class="in">`.npy`</span> file holds the same array and can be read with <span class="in">`numpy.load`</span>.</span>
-<span id="cb3-300"><a href="#cb3-300" aria-hidden="true" tabindex="-1"></a>Together with <span class="in">`cropped_image.png`</span>, these files can be used as instance masks, for example as training data for segmentation models. To collect them from many images at once, see <span class="co">[</span><span class="ot">Make a machine-learning dataset</span><span class="co">](#make-a-machine-learning-dataset)</span>.</span>
+<span id="cb3-295"><a href="#cb3-295" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`final_blobs.csv`</span></span>
+<span id="cb3-296"><a href="#cb3-296" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Per-particle measurements based on the final adopted labels</span>
+<span id="cb3-297"><a href="#cb3-297" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-298"><a href="#cb3-298" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`metadata.yaml`</span></span>
+<span id="cb3-299"><a href="#cb3-299" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Record of the analysis: the source image (path and SHA-256), whether it was marked reviewed, the ROI, the SAM2 model, parameters and device, the counts, how many pixels were changed by hand, and the software versions. **Reopen Analysis...** reads it</span>
+<span id="cb3-300"><a href="#cb3-300" aria-hidden="true" tabindex="-1"></a>:::</span>
 <span id="cb3-301"><a href="#cb3-301" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-302"><a href="#cb3-302" aria-hidden="true" tabindex="-1"></a><span class="fu">#### CSV columns</span></span>
+<span id="cb3-302"><a href="#cb3-302" aria-hidden="true" tabindex="-1"></a><span class="fu">#### Particle counts of all images</span></span>
 <span id="cb3-303"><a href="#cb3-303" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-304"><a href="#cb3-304" aria-hidden="true" tabindex="-1"></a>Each row of <span class="in">`sam2_blobs.csv`</span> and <span class="in">`final_blobs.csv`</span> is one particle.</span>
-<span id="cb3-305"><a href="#cb3-305" aria-hidden="true" tabindex="-1"></a>Unless the column name contains <span class="in">`global`</span>, coordinates are pixels of the cropped image (x to the right, y downward).</span>
-<span id="cb3-306"><a href="#cb3-306" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-307"><a href="#cb3-307" aria-hidden="true" tabindex="-1"></a>::: {.list-table}</span>
-<span id="cb3-308"><a href="#cb3-308" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-309"><a href="#cb3-309" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Column</span>
-<span id="cb3-310"><a href="#cb3-310" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Description</span>
-<span id="cb3-311"><a href="#cb3-311" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-312"><a href="#cb3-312" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`id`</span></span>
-<span id="cb3-313"><a href="#cb3-313" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Particle ID, the same value as in the label image</span>
-<span id="cb3-314"><a href="#cb3-314" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-315"><a href="#cb3-315" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`area_px`</span></span>
-<span id="cb3-316"><a href="#cb3-316" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Area (number of pixels)</span>
-<span id="cb3-317"><a href="#cb3-317" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-318"><a href="#cb3-318" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`centroid_x`</span>, <span class="in">`centroid_y`</span></span>
-<span id="cb3-319"><a href="#cb3-319" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Centroid</span>
-<span id="cb3-320"><a href="#cb3-320" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-321"><a href="#cb3-321" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`bbox_x_min`</span>, <span class="in">`bbox_y_min`</span>, <span class="in">`bbox_x_max`</span>, <span class="in">`bbox_y_max`</span></span>
-<span id="cb3-322"><a href="#cb3-322" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Bounding box (the max values are included in the particle)</span>
+<span id="cb3-304"><a href="#cb3-304" aria-hidden="true" tabindex="-1"></a><span class="in">`particle_counts.csv`</span> in the output directory has one row per image: the folder name (<span class="in">`output_name`</span>), the image name, path and SHA-256, the export time, whether it was marked reviewed (<span class="in">`reviewed`</span>), the counts (<span class="in">`final_count`</span>, <span class="in">`sam2_count`</span>, <span class="in">`sam2_raw_count`</span>, <span class="in">`dedup_removed_count`</span>, <span class="in">`large_removed_count`</span>), the ROI, the SAM2 parameters, the model, the device and the app version.</span>
+<span id="cb3-305"><a href="#cb3-305" aria-hidden="true" tabindex="-1"></a>Exporting an image again replaces its row. Columns you add yourself are kept.</span>
+<span id="cb3-306"><a href="#cb3-306" aria-hidden="true" tabindex="-1"></a>If the CSV is open in another program such as Excel, the export stops with a message; close the CSV and export again.</span>
+<span id="cb3-307"><a href="#cb3-307" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-308"><a href="#cb3-308" aria-hidden="true" tabindex="-1"></a><span class="fu">#### Label images</span></span>
+<span id="cb3-309"><a href="#cb3-309" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-310"><a href="#cb3-310" aria-hidden="true" tabindex="-1"></a>The label images have the same size as <span class="in">`cropped_image.png`</span>.</span>
+<span id="cb3-311"><a href="#cb3-311" aria-hidden="true" tabindex="-1"></a>Each pixel holds a particle ID (32-bit integer): 0 is background, and 1 or more is a particle.</span>
+<span id="cb3-312"><a href="#cb3-312" aria-hidden="true" tabindex="-1"></a>The IDs match the <span class="in">`id`</span> column of <span class="in">`sam2_blobs.csv`</span> (for <span class="in">`sam2_labels`</span>) and <span class="in">`final_blobs.csv`</span> (for <span class="in">`final_labels`</span>).</span>
+<span id="cb3-313"><a href="#cb3-313" aria-hidden="true" tabindex="-1"></a>The <span class="in">`.tif`</span> file uses Deflate compression and can be read with <span class="in">`tifffile`</span> (also used by napari) or OpenCV.</span>
+<span id="cb3-314"><a href="#cb3-314" aria-hidden="true" tabindex="-1"></a>The <span class="in">`.npy`</span> file holds the same array and can be read with <span class="in">`numpy.load`</span>.</span>
+<span id="cb3-315"><a href="#cb3-315" aria-hidden="true" tabindex="-1"></a>Together with <span class="in">`cropped_image.png`</span>, these files can be used as instance masks, for example as training data for segmentation models. To collect them from many images at once, see <span class="co">[</span><span class="ot">Make a machine-learning dataset</span><span class="co">](#make-a-machine-learning-dataset)</span>.</span>
+<span id="cb3-316"><a href="#cb3-316" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-317"><a href="#cb3-317" aria-hidden="true" tabindex="-1"></a><span class="fu">#### CSV columns</span></span>
+<span id="cb3-318"><a href="#cb3-318" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-319"><a href="#cb3-319" aria-hidden="true" tabindex="-1"></a>Each row of <span class="in">`sam2_blobs.csv`</span> and <span class="in">`final_blobs.csv`</span> is one particle.</span>
+<span id="cb3-320"><a href="#cb3-320" aria-hidden="true" tabindex="-1"></a>Unless the column name contains <span class="in">`global`</span>, coordinates are pixels of the cropped image (x to the right, y downward).</span>
+<span id="cb3-321"><a href="#cb3-321" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-322"><a href="#cb3-322" aria-hidden="true" tabindex="-1"></a>::: {.list-table}</span>
 <span id="cb3-323"><a href="#cb3-323" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-324"><a href="#cb3-324" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`bbox_width`</span>, <span class="in">`bbox_height`</span></span>
-<span id="cb3-325"><a href="#cb3-325" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Width and height of the bounding box</span>
+<span id="cb3-324"><a href="#cb3-324" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- Column</span>
+<span id="cb3-325"><a href="#cb3-325" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Description</span>
 <span id="cb3-326"><a href="#cb3-326" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-327"><a href="#cb3-327" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`perimeter_px`</span></span>
-<span id="cb3-328"><a href="#cb3-328" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Length of the outer contour</span>
+<span id="cb3-327"><a href="#cb3-327" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`id`</span></span>
+<span id="cb3-328"><a href="#cb3-328" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Particle ID, the same value as in the label image</span>
 <span id="cb3-329"><a href="#cb3-329" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-330"><a href="#cb3-330" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`circularity`</span></span>
-<span id="cb3-331"><a href="#cb3-331" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>4π × area / perimeter² (1 for a perfect circle)</span>
+<span id="cb3-330"><a href="#cb3-330" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`area_px`</span></span>
+<span id="cb3-331"><a href="#cb3-331" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Area (number of pixels)</span>
 <span id="cb3-332"><a href="#cb3-332" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-333"><a href="#cb3-333" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`major_axis_length_px`</span>, <span class="in">`minor_axis_length_px`</span></span>
-<span id="cb3-334"><a href="#cb3-334" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Major and minor axis lengths of the ellipse with the same second moments as the particle</span>
+<span id="cb3-333"><a href="#cb3-333" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`centroid_x`</span>, <span class="in">`centroid_y`</span></span>
+<span id="cb3-334"><a href="#cb3-334" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Centroid</span>
 <span id="cb3-335"><a href="#cb3-335" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-336"><a href="#cb3-336" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`orientation_deg`</span></span>
-<span id="cb3-337"><a href="#cb3-337" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Angle of the major axis from the x axis, 0–180°. Because y points downward, angles increase clockwise on screen</span>
+<span id="cb3-336"><a href="#cb3-336" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`bbox_x_min`</span>, <span class="in">`bbox_y_min`</span>, <span class="in">`bbox_x_max`</span>, <span class="in">`bbox_y_max`</span></span>
+<span id="cb3-337"><a href="#cb3-337" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Bounding box (the max values are included in the particle)</span>
 <span id="cb3-338"><a href="#cb3-338" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-339"><a href="#cb3-339" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`aspect_ratio`</span></span>
-<span id="cb3-340"><a href="#cb3-340" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Major axis length / minor axis length</span>
+<span id="cb3-339"><a href="#cb3-339" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`bbox_width`</span>, <span class="in">`bbox_height`</span></span>
+<span id="cb3-340"><a href="#cb3-340" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Width and height of the bounding box</span>
 <span id="cb3-341"><a href="#cb3-341" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-342"><a href="#cb3-342" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`equivalent_diameter_px`</span></span>
-<span id="cb3-343"><a href="#cb3-343" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Diameter of a circle with the same area</span>
+<span id="cb3-342"><a href="#cb3-342" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`perimeter_px`</span></span>
+<span id="cb3-343"><a href="#cb3-343" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Length of the outer contour</span>
 <span id="cb3-344"><a href="#cb3-344" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-345"><a href="#cb3-345" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`convex_area_px`</span></span>
-<span id="cb3-346"><a href="#cb3-346" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Number of pixels inside the convex hull</span>
+<span id="cb3-345"><a href="#cb3-345" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`circularity`</span></span>
+<span id="cb3-346"><a href="#cb3-346" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>4π × area / perimeter² (1 for a perfect circle)</span>
 <span id="cb3-347"><a href="#cb3-347" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-348"><a href="#cb3-348" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`solidity`</span></span>
-<span id="cb3-349"><a href="#cb3-349" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Area / convex area (smaller for particles with concave outlines)</span>
+<span id="cb3-348"><a href="#cb3-348" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`major_axis_length_px`</span>, <span class="in">`minor_axis_length_px`</span></span>
+<span id="cb3-349"><a href="#cb3-349" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Major and minor axis lengths of the ellipse with the same second moments as the particle</span>
 <span id="cb3-350"><a href="#cb3-350" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-351"><a href="#cb3-351" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`extent`</span></span>
-<span id="cb3-352"><a href="#cb3-352" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Area / bounding box area</span>
+<span id="cb3-351"><a href="#cb3-351" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`orientation_deg`</span></span>
+<span id="cb3-352"><a href="#cb3-352" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Angle of the major axis from the x axis, 0–180°. Because y points downward, angles increase clockwise on screen</span>
 <span id="cb3-353"><a href="#cb3-353" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-354"><a href="#cb3-354" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`touches_border`</span></span>
-<span id="cb3-355"><a href="#cb3-355" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`True`</span> if the particle touches the edge of the cropped image, so it may be cut off by the ROI</span>
+<span id="cb3-354"><a href="#cb3-354" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`aspect_ratio`</span></span>
+<span id="cb3-355"><a href="#cb3-355" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Major axis length / minor axis length</span>
 <span id="cb3-356"><a href="#cb3-356" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-357"><a href="#cb3-357" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`centroid_global_x`</span>, <span class="in">`centroid_global_y`</span>, <span class="in">`bbox_global_x_min`</span>, <span class="in">`bbox_global_y_min`</span></span>
-<span id="cb3-358"><a href="#cb3-358" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Centroid and top-left corner of the bounding box in source image pixels (the crop position is added)</span>
-<span id="cb3-359"><a href="#cb3-359" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb3-360"><a href="#cb3-360" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-361"><a href="#cb3-361" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 6. Go on to the next image</span></span>
+<span id="cb3-357"><a href="#cb3-357" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`equivalent_diameter_px`</span></span>
+<span id="cb3-358"><a href="#cb3-358" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Diameter of a circle with the same area</span>
+<span id="cb3-359"><a href="#cb3-359" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-360"><a href="#cb3-360" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`convex_area_px`</span></span>
+<span id="cb3-361"><a href="#cb3-361" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Number of pixels inside the convex hull</span>
 <span id="cb3-362"><a href="#cb3-362" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-363"><a href="#cb3-363" aria-hidden="true" tabindex="-1"></a>Click **Open Image...** and choose the next image.</span>
-<span id="cb3-364"><a href="#cb3-364" aria-hidden="true" tabindex="-1"></a>The layers that are open are closed first, after you confirm; changes that were not exported are lost.</span>
-<span id="cb3-365"><a href="#cb3-365" aria-hidden="true" tabindex="-1"></a>To clear the window without opening another image, click **Close Image** in **1. Image**.</span>
-<span id="cb3-366"><a href="#cb3-366" aria-hidden="true" tabindex="-1"></a>Both remove **all layers in the viewer**, including ones that do not belong to the image.</span>
-<span id="cb3-367"><a href="#cb3-367" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-368"><a href="#cb3-368" aria-hidden="true" tabindex="-1"></a><span class="al">![Confirmation before closing](manual/assets/close_image.webp)</span></span>
-<span id="cb3-369"><a href="#cb3-369" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-370"><a href="#cb3-370" aria-hidden="true" tabindex="-1"></a><span class="fu">## Reopen an exported analysis</span></span>
+<span id="cb3-363"><a href="#cb3-363" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`solidity`</span></span>
+<span id="cb3-364"><a href="#cb3-364" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Area / convex area (smaller for particles with concave outlines)</span>
+<span id="cb3-365"><a href="#cb3-365" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-366"><a href="#cb3-366" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`extent`</span></span>
+<span id="cb3-367"><a href="#cb3-367" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Area / bounding box area</span>
+<span id="cb3-368"><a href="#cb3-368" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-369"><a href="#cb3-369" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`touches_border`</span></span>
+<span id="cb3-370"><a href="#cb3-370" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="in">`True`</span> if the particle touches the edge of the cropped image, so it may be cut off by the ROI</span>
 <span id="cb3-371"><a href="#cb3-371" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-372"><a href="#cb3-372" aria-hidden="true" tabindex="-1"></a>To check or fix an analysis later, reopen its export folder.</span>
-<span id="cb3-373"><a href="#cb3-373" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-374"><a href="#cb3-374" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>Click **Reopen Analysis...** in **1. Image** and choose the image's export folder (for example <span class="in">`outputs/example_01`</span>).</span>
-<span id="cb3-375"><a href="#cb3-375" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>The original image opens again with the ROI, the cropped image and the labels as they were exported. The labels layer is selected, so you can continue editing. Layers that are open are closed first, after you confirm.</span>
-<span id="cb3-376"><a href="#cb3-376" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>If the original image has been moved, you are asked where it is. A file is accepted only if its contents (SHA-256) match the record, so a different image cannot be used by mistake.</span>
-<span id="cb3-377"><a href="#cb3-377" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>Export again when you are done. The output folder is set to the one the analysis came from, so the same folder and the same row of <span class="in">`particle_counts.csv`</span> are updated.</span>
-<span id="cb3-378"><a href="#cb3-378" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-379"><a href="#cb3-379" aria-hidden="true" tabindex="-1"></a>Folders exported by earlier versions (named with a date and time, with <span class="in">`run_metadata.json`</span>) cannot be reopened, because they do not record the original image.</span>
-<span id="cb3-380"><a href="#cb3-380" aria-hidden="true" tabindex="-1"></a>When reopened, **Reviewed** is set as it was at the last export.</span>
-<span id="cb3-381"><a href="#cb3-381" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-382"><a href="#cb3-382" aria-hidden="true" tabindex="-1"></a><span class="fu">## Make a machine-learning dataset</span></span>
-<span id="cb3-383"><a href="#cb3-383" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-384"><a href="#cb3-384" aria-hidden="true" tabindex="-1"></a>The reviewed results can be gathered into one dataset for training detection or segmentation models.</span>
-<span id="cb3-385"><a href="#cb3-385" aria-hidden="true" tabindex="-1"></a>You do not need it to count particles; it is there for anyone who wants to train a model.</span>
+<span id="cb3-372"><a href="#cb3-372" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>- <span class="in">`centroid_global_x`</span>, <span class="in">`centroid_global_y`</span>, <span class="in">`bbox_global_x_min`</span>, <span class="in">`bbox_global_y_min`</span></span>
+<span id="cb3-373"><a href="#cb3-373" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span>Centroid and top-left corner of the bounding box in source image pixels (the crop position is added)</span>
+<span id="cb3-374"><a href="#cb3-374" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb3-375"><a href="#cb3-375" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-376"><a href="#cb3-376" aria-hidden="true" tabindex="-1"></a><span class="fu">### Step 6. Go on to the next image</span></span>
+<span id="cb3-377"><a href="#cb3-377" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-378"><a href="#cb3-378" aria-hidden="true" tabindex="-1"></a>Click **Open Image...** and choose the next image.</span>
+<span id="cb3-379"><a href="#cb3-379" aria-hidden="true" tabindex="-1"></a>The layers that are open are closed first, after you confirm; changes that were not exported are lost.</span>
+<span id="cb3-380"><a href="#cb3-380" aria-hidden="true" tabindex="-1"></a>To clear the window without opening another image, click **Close Image** in **1. Image**.</span>
+<span id="cb3-381"><a href="#cb3-381" aria-hidden="true" tabindex="-1"></a>Both remove **all layers in the viewer**, including ones that do not belong to the image.</span>
+<span id="cb3-382"><a href="#cb3-382" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-383"><a href="#cb3-383" aria-hidden="true" tabindex="-1"></a><span class="al">![Confirmation before closing](manual/assets/close_image.webp)</span></span>
+<span id="cb3-384"><a href="#cb3-384" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-385"><a href="#cb3-385" aria-hidden="true" tabindex="-1"></a><span class="fu">## Reopen an exported analysis</span></span>
 <span id="cb3-386"><a href="#cb3-386" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-387"><a href="#cb3-387" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>Export each checked image with **Reviewed (use for the ML dataset)** ticked.</span>
-<span id="cb3-388"><a href="#cb3-388" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>In **5. Export**, check that **Output folder** is the folder the images were exported to (for example `outputs`), then click **Build ML Dataset**.</span>
-<span id="cb3-389"><a href="#cb3-389" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-390"><a href="#cb3-390" aria-hidden="true" tabindex="-1"></a>The dataset is written to <span class="in">`ml_dataset`</span> in that directory:</span>
-<span id="cb3-391"><a href="#cb3-391" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-392"><a href="#cb3-392" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
-<span id="cb3-393"><a href="#cb3-393" aria-hidden="true" tabindex="-1"></a><span class="in">outputs/ml_dataset/</span></span>
-<span id="cb3-394"><a href="#cb3-394" aria-hidden="true" tabindex="-1"></a><span class="in">├─ annotations.json      COCO format, one category "particle"</span></span>
-<span id="cb3-395"><a href="#cb3-395" aria-hidden="true" tabindex="-1"></a><span class="in">├─ images/example_01.png cropped images</span></span>
-<span id="cb3-396"><a href="#cb3-396" aria-hidden="true" tabindex="-1"></a><span class="in">└─ masks/example_01.tif  label images (0 background, 1 or more one particle each)</span></span>
-<span id="cb3-397"><a href="#cb3-397" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-387"><a href="#cb3-387" aria-hidden="true" tabindex="-1"></a>To check or fix an analysis later, reopen its export folder.</span>
+<span id="cb3-388"><a href="#cb3-388" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-389"><a href="#cb3-389" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>Click **Reopen Analysis...** in **1. Image** and choose the image's export folder (for example <span class="in">`outputs/example_01`</span>).</span>
+<span id="cb3-390"><a href="#cb3-390" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>The original image opens again with the ROI, the cropped image and the labels as they were exported. The labels layer is selected, so you can continue editing. Layers that are open are closed first, after you confirm.</span>
+<span id="cb3-391"><a href="#cb3-391" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>If the original image has been moved, you are asked where it is. A file is accepted only if its contents (SHA-256) match the record, so a different image cannot be used by mistake.</span>
+<span id="cb3-392"><a href="#cb3-392" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>Export again when you are done. The output folder is set to the one the analysis came from, so the same folder and the same row of <span class="in">`particle_counts.csv`</span> are updated.</span>
+<span id="cb3-393"><a href="#cb3-393" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-394"><a href="#cb3-394" aria-hidden="true" tabindex="-1"></a>Folders exported by earlier versions (named with a date and time, with <span class="in">`run_metadata.json`</span>) cannot be reopened, because they do not record the original image.</span>
+<span id="cb3-395"><a href="#cb3-395" aria-hidden="true" tabindex="-1"></a>When reopened, **Reviewed** is set as it was at the last export.</span>
+<span id="cb3-396"><a href="#cb3-396" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-397"><a href="#cb3-397" aria-hidden="true" tabindex="-1"></a><span class="fu">## Make a machine-learning dataset</span></span>
 <span id="cb3-398"><a href="#cb3-398" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-399"><a href="#cb3-399" aria-hidden="true" tabindex="-1"></a>Only the cropped images are used, because the area outside the ROI was never checked.</span>
-<span id="cb3-400"><a href="#cb3-400" aria-hidden="true" tabindex="-1"></a><span class="in">`annotations.json`</span> is in COCO format, which most libraries read (Detectron2, MMDetection, torchvision, and others); Ultralytics can convert it to YOLO format.</span>
-<span id="cb3-401"><a href="#cb3-401" aria-hidden="true" tabindex="-1"></a>Each particle has its outline as polygons (along the pixel edges, so filling them in gives back exactly its pixels), its bounding box and its area, and <span class="in">`label_id`</span> gives its ID in the mask and in <span class="in">`final_blobs.csv`</span>.</span>
-<span id="cb3-402"><a href="#cb3-402" aria-hidden="true" tabindex="-1"></a><span class="in">`masks/`</span> keeps every particle's exact pixels, for tools that train on label images such as Cellpose or StarDist.</span>
-<span id="cb3-403"><a href="#cb3-403" aria-hidden="true" tabindex="-1"></a>The data is not split into training and validation sets; choose the split when you train.</span>
+<span id="cb3-399"><a href="#cb3-399" aria-hidden="true" tabindex="-1"></a>The reviewed results can be gathered into one dataset for training detection or segmentation models.</span>
+<span id="cb3-400"><a href="#cb3-400" aria-hidden="true" tabindex="-1"></a>You do not need it to count particles; it is there for anyone who wants to train a model.</span>
+<span id="cb3-401"><a href="#cb3-401" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-402"><a href="#cb3-402" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>Export each checked image with **Reviewed (use for the ML dataset)** ticked.</span>
+<span id="cb3-403"><a href="#cb3-403" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>In **5. Export**, check that **Output folder** is the folder the images were exported to (for example `outputs`), then click **Build ML Dataset**.</span>
 <span id="cb3-404"><a href="#cb3-404" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-405"><a href="#cb3-405" aria-hidden="true" tabindex="-1"></a>Building again replaces the dataset, so images that are no longer marked reviewed disappear from it. Files you add to <span class="in">`ml_dataset`</span> yourself are kept, also in <span class="in">`images`</span> and <span class="in">`masks`</span>.</span>
-<span id="cb3-406"><a href="#cb3-406" aria-hidden="true" tabindex="-1"></a>If one particle covers more than half of an image, a warning asks whether the background was erased: SAM2 often returns the paper background as one mask, which would teach a model that the background is a particle.</span>
-<span id="cb3-407"><a href="#cb3-407" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-408"><a href="#cb3-408" aria-hidden="true" tabindex="-1"></a><span class="fu">## QA checklist</span></span>
-<span id="cb3-409"><a href="#cb3-409" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-410"><a href="#cb3-410" aria-hidden="true" tabindex="-1"></a>Before accepting final results, check at least the following:</span>
-<span id="cb3-411"><a href="#cb3-411" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-412"><a href="#cb3-412" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>ROI includes required regions without major over/under coverage</span>
-<span id="cb3-413"><a href="#cb3-413" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Mask boundaries are reasonable at representative locations</span>
-<span id="cb3-414"><a href="#cb3-414" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Major merge/split errors have been corrected</span>
-<span id="cb3-415"><a href="#cb3-415" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Overlay display and CSV row counts are consistent</span>
-<span id="cb3-416"><a href="#cb3-416" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`metadata.yaml`</span> is saved together with image artifacts</span>
-<span id="cb3-417"><a href="#cb3-417" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-418"><a href="#cb3-418" aria-hidden="true" tabindex="-1"></a><span class="fu">## Troubleshooting</span></span>
+<span id="cb3-405"><a href="#cb3-405" aria-hidden="true" tabindex="-1"></a>The dataset is written to <span class="in">`ml_dataset`</span> in that directory:</span>
+<span id="cb3-406"><a href="#cb3-406" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-407"><a href="#cb3-407" aria-hidden="true" tabindex="-1"></a><span class="in">```text</span></span>
+<span id="cb3-408"><a href="#cb3-408" aria-hidden="true" tabindex="-1"></a><span class="in">outputs/ml_dataset/</span></span>
+<span id="cb3-409"><a href="#cb3-409" aria-hidden="true" tabindex="-1"></a><span class="in">├─ annotations.json      COCO format, one category "particle"</span></span>
+<span id="cb3-410"><a href="#cb3-410" aria-hidden="true" tabindex="-1"></a><span class="in">├─ images/example_01.png cropped images</span></span>
+<span id="cb3-411"><a href="#cb3-411" aria-hidden="true" tabindex="-1"></a><span class="in">└─ masks/example_01.tif  label images (0 background, 1 or more one particle each)</span></span>
+<span id="cb3-412"><a href="#cb3-412" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-413"><a href="#cb3-413" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-414"><a href="#cb3-414" aria-hidden="true" tabindex="-1"></a>Only the cropped images are used, because the area outside the ROI was never checked.</span>
+<span id="cb3-415"><a href="#cb3-415" aria-hidden="true" tabindex="-1"></a><span class="in">`annotations.json`</span> is in COCO format, which most libraries read (Detectron2, MMDetection, torchvision, and others); Ultralytics can convert it to YOLO format.</span>
+<span id="cb3-416"><a href="#cb3-416" aria-hidden="true" tabindex="-1"></a>Each particle has its outline as polygons (along the pixel edges, so filling them in gives back exactly its pixels), its bounding box and its area, and <span class="in">`label_id`</span> gives its ID in the mask and in <span class="in">`final_blobs.csv`</span>.</span>
+<span id="cb3-417"><a href="#cb3-417" aria-hidden="true" tabindex="-1"></a><span class="in">`masks/`</span> keeps every particle's exact pixels, for tools that train on label images such as Cellpose or StarDist.</span>
+<span id="cb3-418"><a href="#cb3-418" aria-hidden="true" tabindex="-1"></a>The data is not split into training and validation sets; choose the split when you train.</span>
 <span id="cb3-419"><a href="#cb3-419" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-420"><a href="#cb3-420" aria-hidden="true" tabindex="-1"></a><span class="fu">### Crop to ROI does not crop</span></span>
-<span id="cb3-421"><a href="#cb3-421" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-422"><a href="#cb3-422" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Confirm a rectangle has been drawn on the <span class="in">`*_ROI`</span> layer and that it overlaps the image</span>
-<span id="cb3-423"><a href="#cb3-423" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The message at the bottom right of the window says what is missing</span>
+<span id="cb3-420"><a href="#cb3-420" aria-hidden="true" tabindex="-1"></a>Building again replaces the dataset, so images that are no longer marked reviewed disappear from it. Files you add to <span class="in">`ml_dataset`</span> yourself are kept, also in <span class="in">`images`</span> and <span class="in">`masks`</span>.</span>
+<span id="cb3-421"><a href="#cb3-421" aria-hidden="true" tabindex="-1"></a>If one particle covers more than half of an image, a warning asks whether the background was erased: SAM2 often returns the paper background as one mask, which would teach a model that the background is a particle.</span>
+<span id="cb3-422"><a href="#cb3-422" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-423"><a href="#cb3-423" aria-hidden="true" tabindex="-1"></a><span class="fu">## QA checklist</span></span>
 <span id="cb3-424"><a href="#cb3-424" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-425"><a href="#cb3-425" aria-hidden="true" tabindex="-1"></a><span class="fu">### SAM2 fails</span></span>
+<span id="cb3-425"><a href="#cb3-425" aria-hidden="true" tabindex="-1"></a>Before accepting final results, check at least the following:</span>
 <span id="cb3-426"><a href="#cb3-426" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-427"><a href="#cb3-427" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Run the launcher with <span class="in">`--check`</span> (for example <span class="in">`setup\run_windows.bat --check`</span>) and confirm the GPU and checkpoint lines</span>
-<span id="cb3-428"><a href="#cb3-428" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Retry with a smaller ROI</span>
-<span id="cb3-429"><a href="#cb3-429" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Retry with a lower **Points per side**, or with **Crop layers** set to 0</span>
-<span id="cb3-430"><a href="#cb3-430" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-431"><a href="#cb3-431" aria-hidden="true" tabindex="-1"></a><span class="fu">### Export fails</span></span>
+<span id="cb3-427"><a href="#cb3-427" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>ROI includes required regions without major over/under coverage</span>
+<span id="cb3-428"><a href="#cb3-428" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Mask boundaries are reasonable at representative locations</span>
+<span id="cb3-429"><a href="#cb3-429" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Major merge/split errors have been corrected</span>
+<span id="cb3-430"><a href="#cb3-430" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Overlay display and CSV row counts are consistent</span>
+<span id="cb3-431"><a href="#cb3-431" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`metadata.yaml`</span> is saved together with image artifacts</span>
 <span id="cb3-432"><a href="#cb3-432" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-433"><a href="#cb3-433" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Export** is grayed out until SAM2 has run on the cropped image</span>
-<span id="cb3-434"><a href="#cb3-434" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Confirm write permission for the output folder</span>
-<span id="cb3-435"><a href="#cb3-435" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>If <span class="in">`particle_counts.csv`</span> is open in another program such as Excel, close it and export again</span>
+<span id="cb3-433"><a href="#cb3-433" aria-hidden="true" tabindex="-1"></a><span class="fu">## Troubleshooting</span></span>
+<span id="cb3-434"><a href="#cb3-434" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-435"><a href="#cb3-435" aria-hidden="true" tabindex="-1"></a><span class="fu">### Crop to ROI does not crop</span></span>
 <span id="cb3-436"><a href="#cb3-436" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-437"><a href="#cb3-437" aria-hidden="true" tabindex="-1"></a><span class="fu">## Icon Credits</span></span>
-<span id="cb3-438"><a href="#cb3-438" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-439"><a href="#cb3-439" aria-hidden="true" tabindex="-1"></a>Some interface icons used in this manual (<span class="in">`fill.svg`</span>, <span class="in">`paint.svg`</span>, <span class="in">`erase.svg`</span>, <span class="in">`picker.svg`</span>, and <span class="in">`rectangle.svg`</span>) are copied and/or adapted from the <span class="co">[</span><span class="ot">napari</span><span class="co">](https://github.com/napari/napari)</span> project.</span>
-<span id="cb3-440"><a href="#cb3-440" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-441"><a href="#cb3-441" aria-hidden="true" tabindex="-1"></a>Canonical source: <span class="co">[</span><span class="ot">`src/napari/resources/icons` @ `c3e6c4ab549eaeb67c6f98502851dd99e4804522`</span><span class="co">](https://github.com/napari/napari/tree/c3e6c4ab549eaeb67c6f98502851dd99e4804522/src/napari/resources/icons)</span>.</span>
-<span id="cb3-442"><a href="#cb3-442" aria-hidden="true" tabindex="-1"></a>These icon files are copyright (c) Napari and/or napari contributors and are redistributed under the <span class="co">[</span><span class="ot">BSD 3-Clause License</span><span class="co">](https://github.com/napari/napari/blob/c3e6c4ab549eaeb67c6f98502851dd99e4804522/LICENSE)</span>. See <span class="co">[</span><span class="ot">`LICENSES/napari-BSD-3-Clause.txt`</span><span class="co">](LICENSES/napari-BSD-3-Clause.txt)</span> for the full license text.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<span id="cb3-437"><a href="#cb3-437" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Confirm a rectangle has been drawn on the <span class="in">`*_ROI`</span> layer and that it overlaps the image</span>
+<span id="cb3-438"><a href="#cb3-438" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>The message at the bottom right of the window says what is missing</span>
+<span id="cb3-439"><a href="#cb3-439" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-440"><a href="#cb3-440" aria-hidden="true" tabindex="-1"></a><span class="fu">### The paper background is counted as a particle</span></span>
+<span id="cb3-441"><a href="#cb3-441" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-442"><a href="#cb3-442" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Lower **Largest mask (share of the crop)** in **SAM2 parameters** and run SAM2 again</span>
+<span id="cb3-443"><a href="#cb3-443" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Or remove it by hand: set **Label number** to 0 and click it with **Fill**</span>
+<span id="cb3-444"><a href="#cb3-444" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-445"><a href="#cb3-445" aria-hidden="true" tabindex="-1"></a><span class="fu">### SAM2 fails</span></span>
+<span id="cb3-446"><a href="#cb3-446" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-447"><a href="#cb3-447" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Run the launcher with <span class="in">`--check`</span> (for example <span class="in">`setup\run_windows.bat --check`</span>) and confirm the GPU and checkpoint lines</span>
+<span id="cb3-448"><a href="#cb3-448" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Retry with a smaller ROI</span>
+<span id="cb3-449"><a href="#cb3-449" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Retry with a lower **Points per side**, or with **Crop layers** set to 0</span>
+<span id="cb3-450"><a href="#cb3-450" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-451"><a href="#cb3-451" aria-hidden="true" tabindex="-1"></a><span class="fu">### Export fails</span></span>
+<span id="cb3-452"><a href="#cb3-452" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-453"><a href="#cb3-453" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Export** is grayed out until SAM2 has run on the cropped image</span>
+<span id="cb3-454"><a href="#cb3-454" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Confirm write permission for the output folder</span>
+<span id="cb3-455"><a href="#cb3-455" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>If <span class="in">`particle_counts.csv`</span> is open in another program such as Excel, close it and export again</span>
+<span id="cb3-456"><a href="#cb3-456" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-457"><a href="#cb3-457" aria-hidden="true" tabindex="-1"></a><span class="fu">## Icon Credits</span></span>
+<span id="cb3-458"><a href="#cb3-458" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-459"><a href="#cb3-459" aria-hidden="true" tabindex="-1"></a>Some interface icons used in this manual (<span class="in">`fill.svg`</span>, <span class="in">`paint.svg`</span>, <span class="in">`erase.svg`</span>, <span class="in">`picker.svg`</span>, and <span class="in">`rectangle.svg`</span>) are copied and/or adapted from the <span class="co">[</span><span class="ot">napari</span><span class="co">](https://github.com/napari/napari)</span> project.</span>
+<span id="cb3-460"><a href="#cb3-460" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-461"><a href="#cb3-461" aria-hidden="true" tabindex="-1"></a>Canonical source: <span class="co">[</span><span class="ot">`src/napari/resources/icons` @ `c3e6c4ab549eaeb67c6f98502851dd99e4804522`</span><span class="co">](https://github.com/napari/napari/tree/c3e6c4ab549eaeb67c6f98502851dd99e4804522/src/napari/resources/icons)</span>.</span>
+<span id="cb3-462"><a href="#cb3-462" aria-hidden="true" tabindex="-1"></a>These icon files are copyright (c) Napari and/or napari contributors and are redistributed under the <span class="co">[</span><span class="ot">BSD 3-Clause License</span><span class="co">](https://github.com/napari/napari/blob/c3e6c4ab549eaeb67c6f98502851dd99e4804522/LICENSE)</span>. See <span class="co">[</span><span class="ot">`LICENSES/napari-BSD-3-Clause.txt`</span><span class="co">](LICENSES/napari-BSD-3-Clause.txt)</span> for the full license text.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 

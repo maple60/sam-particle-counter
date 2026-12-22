@@ -95,9 +95,9 @@ SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.p
 2. **長方形を描いて切り抜く**  
    数える範囲を囲む長方形を 1 つ描き（複数あるときは最後に描いたものを使います）、**`ROI で切り抜く`** を押します。
 3. **SAM2 を実行する**  
-   **`SAM2 を実行`** を押します。進み具合と残り時間の目安がバーの下に出て、**`中止`** で止められます。パラメータは「SAM2 のパラメータ」にあります。
+   **`SAM2 を実行`** を押します。範囲の 30% より大きいマスク（たいていは背景の紙）は除かれます。進み具合と残り時間の目安がバーの下に出て、**`中止`** で止められます。パラメータは「SAM2 のパラメータ」にあります。
 4. **手で直す**  
-   `<image_name>_cropped_sam2_auto_labels` レイヤーを napari のラベル編集の道具で直します。直すたびに、パネルの粒の数が更新されます。
+   パネルの道具（塗る・塗りつぶし・消す・スポイトなど）で `<image_name>_cropped_sam2_auto_labels` レイヤーを直します。**`新しい粒`** を押すと、まだ使っていないラベル番号になります。直すたびに、粒の数が更新されます。
 5. **出力する**  
    **`出力する`** を押します。結果は `outputs/<画像の名前>/` に入り、全画像の粒子数は `outputs/particle_counts.csv` にまとまります。
 6. **必要ならあとで開き直す**  
@@ -109,7 +109,7 @@ SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.p
 
 ## 開発
 
-コードは `src/sam_particle_counter/` にあります。画像とマスクの処理（`masks.py`、`export.py`、`roi.py`）、進み具合の表示と中止ができる SAM2 の実行（`segmentation.py`）、解析の記録と開き直し（`provenance.py`、`resume.py`）、機械学習用のデータセット（`dataset.py`）、SAM2 の読み込み（`sam2_model.py`）、GPU の確認（`environment.py`）、パネルの英語と日本語の文言（`i18n.py`）は napari を読み込みません。napari 側は、`controller.py`（レイヤーと各ボタンの処理）、`_widget.py`（パネルと SAM2 のスレッド）、`widgets/`（Qt の部品）です。
+コードは `src/sam_particle_counter/` にあります。画像とマスクの処理（`masks.py`、`export.py`、`roi.py`）、進み具合の表示と中止ができる SAM2 の実行（`segmentation.py`）、解析の記録と開き直し（`provenance.py`、`resume.py`）、機械学習用のデータセット（`dataset.py`）、SAM2 の読み込み（`sam2_model.py`）、GPU の確認（`environment.py`）、パネルの英語と日本語の文言（`i18n.py`）は napari を読み込みません。napari 側は、`controller.py`（レイヤーと各ボタンの処理）、`_widget.py`（パネルと SAM2 のスレッド）、`widgets/`（Qt の部品。`fix.py` は、ラベルのレイヤーとつながった手で直す道具）です。
 
 起動用スクリプトを使わずに起動するときは `uv run sam-particle-counter` を実行します。テストは次のコマンドで実行します。
 

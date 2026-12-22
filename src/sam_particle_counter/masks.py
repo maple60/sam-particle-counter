@@ -141,6 +141,21 @@ def _overlap_stats(
     }
 
 
+def drop_large_masks(sam_masks: list[dict], max_area: float) -> tuple[list[dict], list[dict]]:
+    """Split masks into those of at most ``max_area`` pixels and the larger ones.
+
+    SAM2 often returns the background (the paper around the particles) as
+    one mask; it is far larger than any particle.
+    """
+    kept, dropped = [], []
+    for mask in sam_masks:
+        area = mask.get("area")
+        if area is None:
+            area = int(np.count_nonzero(mask["segmentation"]))
+        (dropped if area > max_area else kept).append(mask)
+    return kept, dropped
+
+
 def deduplicate_masks(
     masks: list[dict],
     contain_thresh: float = 0.9,

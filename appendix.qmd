@@ -8,6 +8,10 @@ If those masks are counted as separate particles, the final particle count becom
 
 When **Remove duplicate masks** (`deduplicate_masks`) is on, this app compares every pair of SAM2 masks and removes likely duplicates before creating the editable label layer.
 
+Before that, masks covering more than **Largest mask (share of the crop)** (`max_area_fraction`, 0.30 by default) of the cropped image are removed.
+SAM2 usually returns the paper background as one such mask.
+With a high score, it would otherwise be kept in the comparisons below and remove the particles that lie inside it.
+
 ## Overlap measures
 
 For two masks A and B, the app first calculates the number of pixels in their intersection, their individual areas, and their union.

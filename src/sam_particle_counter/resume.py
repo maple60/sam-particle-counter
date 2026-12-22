@@ -58,6 +58,7 @@ class SavedAnalysis:
         return {
             "sam2_params": dict(sam2.get("auto_params") or {}),
             "dedup_removed_count": int(counts.get("dedup_removed_count") or 0),
+            "large_removed_count": int(counts.get("large_removed_count") or 0),
             "device": sam2.get("device"),
             "run_at": sam2.get("run_at"),
         }

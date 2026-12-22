@@ -97,9 +97,9 @@ Every step is in the SAM Particle Counter panel on the right, in numbered sectio
 2. **Draw a rectangle and crop**  
    Draw one rectangle around the area to count (if there are several, the last one is used), then click **`Crop to ROI`**.
 3. **Run SAM2**  
-   Click **`Run SAM2`**. A progress bar shows how far SAM2 has got and about how long is left; **`Cancel`** stops it. The parameters are under *SAM2 parameters*.
+   Click **`Run SAM2`**. Masks larger than 30% of the crop (usually the paper background) are left out. A progress bar shows how far SAM2 has got and about how long is left; **`Cancel`** stops it. The parameters are under *SAM2 parameters*.
 4. **Fix by hand**  
-   Edit the `<image_name>_cropped_sam2_auto_labels` layer with napari's label tools. The panel shows the particle count as you edit.
+   Use the tools in the panel (Paint, Fill, Erase, Pick and more) to correct the `<image_name>_cropped_sam2_auto_labels` layer. **`New Particle`** picks an unused label number, and the particle count follows your edits.
 5. **Export**  
    Click **`Export`**. The results go to `outputs/<image name>/`, and `outputs/particle_counts.csv` lists the counts of all images.
 6. **Reopen later if needed**  
@@ -111,7 +111,7 @@ The panel is in Japanese on a computer set to Japanese and in English otherwise.
 
 ## Development
 
-The code is in `src/sam_particle_counter/`. The image and mask processing (`masks.py`, `export.py`, `roi.py`), running SAM2 with progress and cancel (`segmentation.py`), the analysis record and reopening (`provenance.py`, `resume.py`), the ML dataset (`dataset.py`), the SAM2 loading (`sam2_model.py`), the GPU check (`environment.py`) and the panel's English and Japanese texts (`i18n.py`) do not import napari. The napari side is `controller.py` (the layers and what each button does), `_widget.py` (the panel and the SAM2 thread) and `widgets/` (the Qt controls).
+The code is in `src/sam_particle_counter/`. The image and mask processing (`masks.py`, `export.py`, `roi.py`), running SAM2 with progress and cancel (`segmentation.py`), the analysis record and reopening (`provenance.py`, `resume.py`), the ML dataset (`dataset.py`), the SAM2 loading (`sam2_model.py`), the GPU check (`environment.py`) and the panel's English and Japanese texts (`i18n.py`) do not import napari. The napari side is `controller.py` (the layers and what each button does), `_widget.py` (the panel and the SAM2 thread) and `widgets/` (the Qt controls, and in `fix.py` the fix tools tied to the labels layer).
 
 Without the launcher, `uv run sam-particle-counter` starts the app. Run the tests with:
 

@@ -245,6 +245,7 @@ def test_metadata_counts_and_record():
         sam2_run={
             "sam2_params": {"points_per_side": 56},
             "dedup_removed_count": 4,
+            "large_removed_count": 1,
             "device": "cuda",
             "run_at": "2026-12-06T20:00:00+09:00",
         },
@@ -258,6 +259,7 @@ def test_metadata_counts_and_record():
         "sam2_raw_count_before_dedup": 7,
         "sam2_after_dedup_count": 3,
         "dedup_removed_count": 4,
+        "large_removed_count": 1,
         "final_count": 2,
         "manual_delta_count_net": -1,
         "manual_added_estimated": 0,
