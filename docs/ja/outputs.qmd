@@ -1,0 +1,224 @@
+---
+title: 出力
+---
+
+**5. 出力** の **出力する** は、画像の結果を **出力先**（選ばない限り、アプリのフォルダの中の `outputs`）に書き出します。
+
+```text
+outputs/
+├─ particle_counts.csv    1 画像 1 行の一覧
+└─ example_01/            画像ごとのフォルダ
+   ├─ metadata.yaml
+   └─ ...
+```
+
+## 画像ごとのフォルダ
+
+フォルダの名前は画像の名前で、同じ画像をもう一度出力すると、このフォルダを上書きします。
+画像は中身（SHA-256）で見分けるので、画像を移動したり名前を変えたりしたあとでも同じフォルダに出力されます。
+名前が同じで中身の違う画像を前に出力していた場合は、フォルダ名に SHA-256 の先頭 8 文字が付きます（例: `example_01_30de3312`）。
+
+画像ごとのフォルダには、以下のファイルが含まれます。
+
+::: {.list-table}
+
+- - ファイル名
+  - 説明
+
+- - `source_with_roi.png`
+  - 元画像に ROI ボックスを重ねた画像
+
+- - `cropped_image.png`
+  - クロップされた分析対象領域の画像
+
+- - `sam2_only_overlay.png`
+  - SAM2 の自動セグメンテーション結果のオーバーレイ画像
+
+- - `final_overlay.png`
+  - 最終的に採用したラベルのオーバーレイ画像
+
+- - `sam2_labels.tif`, `sam2_labels.npy`
+  - SAM2 の自動セグメンテーション結果のラベル画像
+
+- - `final_labels.tif`, `final_labels.npy`
+  - 最終的に採用したラベルのラベル画像
+
+- - `sam2_blobs.csv`
+  - SAM2 の自動セグメンテーション結果から求めた粒ごとの計測値
+
+- - `final_blobs.csv`
+  - 最終的に採用したラベルから求めた粒ごとの計測値
+
+- - `metadata.yaml`
+  - [解析の記録](#metadata.yaml)。**解析を開き直す...** はこのファイルを読みます
+:::
+
+## 全画像の粒の数
+
+出力先のフォルダにある `particle_counts.csv` には、1 画像につき 1 行で次の内容が入ります。フォルダ名（`output_name`）、画像の名前・パス・SHA-256、出力した日時、確認済みの印（`reviewed`）、粒の数（`final_count`、`sam2_count`、`sam2_raw_count`、`dedup_removed_count`、`large_removed_count`）、ROI、SAM2 のパラメータ、モデル、実行した装置、アプリの版（`software_version`）です。
+同じ画像を出力し直すと、その画像の行が置き換わります。自分で足した列は消えずに残ります。
+Excel などでこの CSV を開いたままだと、出力はメッセージを出して止まります。CSV を閉じてから、もう一度出力してください。
+
+## ラベル画像
+
+ラベル画像は `cropped_image.png` と同じ大きさで、各画素に粒の ID が 32 ビット整数で入っています。
+0 が背景、1 以上が粒です。
+ID は、`sam2_labels` なら `sam2_blobs.csv`、`final_labels` なら `final_blobs.csv` の `id` 列と対応しています。
+`.tif` は Deflate で圧縮してあり、`tifffile`（napari もこれで読み込みます）や OpenCV で読めます。
+`.npy` は同じ配列を NumPy の形式で保存したもので、`numpy.load` で読めます。
+`cropped_image.png` と組み合わせれば、粒ごとのマスクとして、セグメンテーションモデルの学習データなどに使えます。たくさんの画像からまとめて集めるときは、[機械学習用のデータセット](dataset.qmd)を見てください。
+
+## CSV の列
+
+`sam2_blobs.csv` と `final_blobs.csv` は、1 行が 1 粒です。
+列名に `global` が付いていない列の座標は、クロップした画像の画素座標です（x は右向き、y は下向き）。
+
+::: {.list-table}
+
+- - 列名
+  - 説明
+
+- - `id`
+  - 粒の ID。ラベル画像の値と同じ
+
+- - `area_px`
+  - 面積（画素数）
+
+- - `centroid_x`, `centroid_y`
+  - 重心
+
+- - `bbox_x_min`, `bbox_y_min`, `bbox_x_max`, `bbox_y_max`
+  - 外接矩形（max の画素も粒に含まれる）
+
+- - `bbox_width`, `bbox_height`
+  - 外接矩形の幅と高さ
+
+- - `perimeter_px`
+  - 外側の輪郭の長さ
+
+- - `circularity`
+  - 円形度。4π × 面積 / 周囲長²（真円で 1）
+
+- - `major_axis_length_px`, `minor_axis_length_px`
+  - 粒と同じ 2 次モーメントをもつ楕円の長軸と短軸の長さ
+
+- - `orientation_deg`
+  - x 軸から測った長軸の角度（0–180°）。y が下向きなので、画面上では時計回りに増える
+
+- - `aspect_ratio`
+  - 長軸の長さ / 短軸の長さ
+
+- - `equivalent_diameter_px`
+  - 面積が同じ円の直径
+
+- - `convex_area_px`
+  - 凸包の内側の画素数
+
+- - `solidity`
+  - 面積 / 凸包の面積。輪郭にくぼみがある粒ほど小さい
+
+- - `extent`
+  - 面積 / 外接矩形の面積
+
+- - `touches_border`
+  - クロップした画像の端に接している粒は `True`。ROI で切れている可能性がある
+
+- - `centroid_global_x`, `centroid_global_y`, `bbox_global_x_min`, `bbox_global_y_min`
+  - 元画像の画素座標で表した重心と外接矩形の左上（クロップの位置を足した値）
+:::
+
+## metadata.yaml {#metadata.yaml}
+
+`metadata.yaml` には、画像をどう解析したかが入っています。結果をあとからたどったり、[開き直したり](resume.qmd)するのに使います。
+
+- `input`: 元の画像（名前、パス、SHA-256、大きさ）
+- `reviewed`: **確認済み（機械学習用データセットに使う）** にチェックを入れたか
+- `roi`、`cropped`: 画像のどこを切り抜いたか
+- `sam2`: モデル、実行した装置、SAM2 を実行した日時、パラメータ
+- `counts`: SAM2 が見つけた粒、重なりや大きすぎるとして除いたマスク、最終的な粒の数
+- `hand_edits`: 手で変えた画素の数
+- `software`: Python、このアプリ、結果に関わるパッケージの版
+
+例の画像を初期設定のパラメータで出力したときの記録です（パスは短くしてあります）。
+
+```yaml
+metadata_version: 1
+exported_at: '2026-12-07T05:48:04+09:00'
+reviewed: false
+input:
+  image_name: example_01
+  path: C:\Users\you\sam-particle-counter\examples\data\example_01.jpg
+  sha256: 30de33128fbf6990ae834414c6f20a8d77046b2dbfd7d25e1e55413df07d0033
+  height_px: 3024
+  width_px: 3024
+roi:
+  bbox_yx:
+  - 826
+  - 2047
+  - 845
+  - 2205
+  coordinates: '[y_min, y_max, x_min, x_max] in pixels of the input image; the max
+    values are exclusive, as in NumPy slices'
+cropped:
+  layer_name: example_01_cropped
+  height_px: 1221
+  width_px: 1360
+sam2:
+  model: facebook/sam2.1-hiera-large
+  checkpoint: sam2.1_hiera_large.pt
+  config: configs/sam2.1/sam2.1_hiera_l.yaml
+  device: cuda
+  run_at: '2026-12-07T05:47:11+09:00'
+  auto_params:
+    points_per_side: 56
+    pred_iou_thresh: 0.84
+    stability_score_thresh: 0.9
+    crop_n_layers: 1
+    crop_n_points_downscale_factor: 1
+    max_area_fraction: 0.3
+    deduplicate_masks: true
+    contain_thresh: 0.9
+    iou_thresh: 0.7
+    score_key: predicted_iou
+counts:
+  sam2_raw_count_before_dedup: 95
+  sam2_after_dedup_count: 82
+  dedup_removed_count: 13
+  large_removed_count: 1
+  final_count: 82
+  manual_delta_count_net: 0
+  manual_added_estimated: 0
+  manual_removed_estimated: 0
+hand_edits:
+  changed_pixels: 0
+  changed_fraction: 0.0
+layers_used:
+  sam2_layer: example_01_cropped_sam2_auto_labels_original
+  final_layer: example_01_cropped_sam2_auto_labels
+files:
+- cropped_image.png
+- final_blobs.csv
+- final_labels.npy
+- final_labels.tif
+- final_overlay.png
+- metadata.yaml
+- sam2_blobs.csv
+- sam2_labels.npy
+- sam2_labels.tif
+- sam2_only_overlay.png
+- source_with_roi.png
+software:
+  python: 3.12.11
+  platform: Windows-11-10.0.26300-SP0
+  sam-particle-counter: 0.2.0
+  napari: 0.7.0
+  numpy: 2.4.2
+  opencv-python: 4.13.0.92
+  torch: 2.10.0+cu128
+  torchvision: 0.25.0+cu128
+  SAM-2: 1.0 (https://github.com/facebookresearch/sam2/archive/2b90b9f5ceec907a1c18123530e92e794ad901a4.zip)
+  huggingface-hub: 2.6.0
+```
+
+`sam2_raw_count_before_dedup` は、大きすぎるマスクを除いたあとに残ったマスクの数です。
+`manual_added_estimated` と `manual_removed_estimated` は、手で直す前と後の粒の数を比べた値です。1 つ消して別の 1 つを足した場合は、変化なしと数えます。

@@ -1,0 +1,75 @@
+---
+title: "How duplicate masks are removed"
+# The address of this page before version 0.2.0.
+aliases:
+  - ../appendix.html
+---
+
+SAM2 automatic segmentation can sometimes return multiple masks for the same particle.
+This can happen when the same object is detected from different prompt points or crop regions.
+If those masks are counted as separate particles, the final particle count becomes too high.
+
+When **Remove duplicate masks** (`deduplicate_masks`) is on, this app compares every pair of SAM2 masks and removes likely duplicates before creating the editable label layer.
+
+Before that, masks covering more than **Largest mask (share of the crop)** (`max_area_fraction`, 0.30 by default) of the cropped image are removed.
+SAM2 usually returns the paper background as one such mask.
+With a high score, it would otherwise be kept in the comparisons below and remove the particles that lie inside it.
+
+## Overlap measures
+
+For two masks A and B, the app first calculates the number of pixels in their intersection, their individual areas, and their union.
+It then uses two overlap measures.
+
+**Containment** measures how much the smaller mask is included in the other mask:
+
+```text
+contain = intersection(A, B) / min(area(A), area(B))
+```
+
+This is useful when one mask is mostly inside another mask.
+For example, if SAM2 outputs both a full particle mask and a smaller mask covering the center of the same particle, containment becomes high even when IoU is not very high.
+
+**IoU (Intersection over Union)** measures how similar the two masks are as whole regions:
+
+```text
+iou = intersection(A, B) / union(A, B)
+```
+
+This is useful when two masks have similar size and shape.
+
+## Duplicate decision
+
+A pair of masks is treated as a duplicate candidate when either of the following is true:
+
+```text
+contain >= contain_thresh
+iou >= iou_thresh
+```
+
+The default settings are:
+
+- **Containment threshold** (`contain_thresh`): **0.90**
+- **Overlap (IoU) threshold** (`iou_thresh`): **0.70**
+
+Using both measures helps cover two common duplicate patterns:
+
+- One mask is almost contained in another mask
+- Two masks cover nearly the same region
+
+## Which mask is kept
+
+When two masks are judged to be duplicates, the app compares their `predicted_iou`, which is SAM2's predicted mask quality score (recorded as `score_key`).
+The mask with the higher score is kept, and the lower-scoring mask is removed.
+
+If the scores are equal, the earlier mask in the sorted mask list is kept.
+Masks are sorted by centroid position before deduplication, so label IDs remain relatively stable from top-left to bottom-right.
+
+## Parameter adjustment guide
+
+If too many masks are removed, increase the containment or overlap (IoU) threshold.
+This makes duplicate removal more conservative.
+
+If obvious duplicate masks remain, decrease the containment or overlap (IoU) threshold.
+This makes duplicate removal more aggressive.
+
+For particle-counting workflows, it is usually better to start with the default values, inspect the overlay, and adjust only when duplicate detections or over-removal are visible.

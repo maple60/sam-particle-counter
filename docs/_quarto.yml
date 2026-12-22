@@ -1,0 +1,62 @@
+# The documentation site, published to GitHub Pages by .github/workflows/docs.yml.
+# English pages are at the top and Japanese ones under ja/, with the same file
+# names; _includes/language-switch.html links each page to its other language.
+# Preview it with: quarto preview docs
+project:
+  type: website
+  output-dir: _site
+
+lang: en
+
+website:
+  title: SAM Particle Counter
+  site-url: https://maple60.github.io/sam-particle-counter/
+  repo-url: https://github.com/maple60/sam-particle-counter
+  page-navigation: true
+  navbar:
+    right:
+      - href: index.qmd
+        text: English
+      - href: ja/index.qmd
+        text: 日本語
+      - icon: github
+        href: https://github.com/maple60/sam-particle-counter
+        aria-label: GitHub
+  # Each page gets the sidebar that lists it.
+  sidebar:
+    - id: en
+      style: docked
+      contents:
+        - href: index.qmd
+          text: Home
+        - getting-started.qmd
+        - workflow.qmd
+        - outputs.qmd
+        - resume.qmd
+        - dataset.qmd
+        - settings.qmd
+        - troubleshooting.qmd
+        - section: Methods
+          contents:
+            - methods/duplicate-masks.qmd
+    - id: ja
+      style: docked
+      contents:
+        - href: ja/index.qmd
+          text: ホーム
+        - ja/getting-started.qmd
+        - ja/workflow.qmd
+        - ja/outputs.qmd
+        - ja/resume.qmd
+        - ja/dataset.qmd
+        - ja/settings.qmd
+        - ja/troubleshooting.qmd
+        - section: 方法
+          contents:
+            - ja/methods/duplicate-masks.qmd
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    include-after-body: _includes/language-switch.html

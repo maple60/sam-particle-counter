@@ -13,7 +13,7 @@
 
 SAM Particle Counter は、[SAM2](https://ai.meta.com/research/sam2/) を用いたセグメンテーションと [napari](https://napari.org/stable/) ベースの可視化により、画像データから粒をカウントするデスクトップアプリケーションです。
 
-[オンラインマニュアルはこちらからご覧ください。](https://maple60.github.io/sam-particle-counter/)
+[オンラインマニュアルはこちらからご覧ください。](https://maple60.github.io/sam-particle-counter/ja/)
 
 ## 前提条件
 
@@ -73,18 +73,20 @@ setup\run_windows.bat --check
 ```
 
 ```text
-SAM Particle Counter 0.1.0
+SAM Particle Counter 0.2.0
 PyTorch: 2.10.0+cu128 (CUDA build: 12.8)
 NVIDIA GPU: NVIDIA GeForce RTX 4060 Ti, driver 610.88
 SAM2 runs on the GPU: NVIDIA GeForce RTX 4060 Ti (CUDA 12.8).
 SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.pt
 ```
 
-### 以前のセットアップから移る場合
+### 0.1.0 から移る場合
 
 `setup_sam2.bat` と `setup_sam2.sh` はなくなり、SAM2 はほかのパッケージと同じように入るようになりました。起動用スクリプトを初めて使うときに、いまある `.venv` を決まった版にそろえるので、PyTorch をもう一度ダウンロードします。
 
 `sam2_repo` フォルダはもう使いません。フォルダが残っているあいだは `sam2_repo/checkpoints/` のチェックポイントをそのまま使い、消したあとは Hugging Face から一度だけダウンロードします。
+
+結果は、画像ごとに 1 つのフォルダに出力するようになり、`run_metadata.json` の代わりに `metadata.yaml` を書きます。0.1.0 で出力したフォルダはそのまま残りますが、元の画像を記録していないため、開き直すことはできません。
 
 ## クイックスタート手順
 
@@ -103,11 +105,11 @@ SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.p
 6. **必要ならあとで開き直す**  
    **`解析を開き直す...`** を押して出力したフォルダを選ぶと、続きから編集できます。もう一度出力すると、同じフォルダが更新されます。
 
-**確認済み** の印を付けて出力した結果は、**`機械学習用データセットを作る`** で物体検出やセグメンテーションのモデルを学習させるためのデータセット（COCO 形式とラベル画像）にまとめられます。詳しくは[マニュアル](https://maple60.github.io/sam-particle-counter/manual/index_ja.html#機械学習用のデータセットを作る)を見てください。
+**確認済み** の印を付けて出力した結果は、**`機械学習用データセットを作る`** で物体検出やセグメンテーションのモデルを学習させるためのデータセット（COCO 形式とラベル画像）にまとめられます。詳しくは[マニュアル](https://maple60.github.io/sam-particle-counter/ja/dataset.html)を見てください。
 
 画像の上の「次の操作」の枠に、その時々で何をするかが出ます。次に押すボタンは、青い線で囲まれます。
 
-パネルを開いたときの値（SAM2 のパラメータ、ブラシの太さ、出力先、案内、言語）は、設定ファイル `sam_particle_counter.yaml` に入っています。「6. 設定」の **`今の値を初期値として保存`** で今の値を保存するか、ファイルを書き換えます。詳しくは[マニュアル](https://maple60.github.io/sam-particle-counter/manual/index_ja.html#settings)を見てください。リポジトリにあるのは `sam_particle_counter.example.yaml` だけで、初めて起動したときに、これを写して自分用のファイルを作ります。
+パネルを開いたときの値（SAM2 のパラメータ、ブラシの太さ、出力先、案内、言語）は、設定ファイル `sam_particle_counter.yaml` に入っています。「6. 設定」の **`今の値を初期値として保存`** で今の値を保存するか、ファイルを書き換えます。詳しくは[マニュアル](https://maple60.github.io/sam-particle-counter/ja/settings.html)を見てください。リポジトリにあるのは `sam_particle_counter.example.yaml` だけで、初めて起動したときに、これを写して自分用のファイルを作ります。
 
 パネルは、パソコンの言語が日本語なら日本語で、それ以外なら英語で表示されます。言語は「6. 設定」で選べます（環境変数 `SAM_PARTICLE_COUNTER_LANGUAGE` を `ja` か `en` にしたときは、そちらが優先されます）。
 
@@ -123,7 +125,19 @@ uv run pytest
 
 テストに GPU や SAM2 のチェックポイントは要りません。GitHub Actions が、プルリクエストのたびに Windows と macOS でテストを実行します。
 
+マニュアルは `docs/` にある [Quarto](https://quarto.org/) のサイトです。英語のページは `docs/` の直下に、日本語のページは同じファイル名で `docs/ja/` に、画面の画像は `docs/images/` にあります。`uv run python docs/_scripts/make_screenshots.py ja`（英語は `en`）を実行すると、例の画像で SAM2 を実際に動かして、画面の画像を撮り直します。`quarto preview docs` で手元に表示できます。マニュアルを変えたプルリクエストでは GitHub Actions がサイトを作れるかを確かめ、`main` が変わると GitHub Pages に公開します。作ったサイトの HTML はコミットしません。
+
 PyTorch の版を上げるときは、`pyproject.toml` の `torch` と `torchvision` を一緒に上げて `uv lock` を実行します。Windows と Linux では、この 2 つを PyTorch の CUDA 12.8 用のインデックスから取ってきます（`[tool.uv.sources]`）。
+
+## 引用
+
+研究に SAM Particle Counter を使った場合は、使った版を引用してください。DOI [10.5281/zenodo.19678862](https://doi.org/10.5281/zenodo.19678862) は Zenodo の最新版のページにつながり、そこに版ごとの DOI が載っています。出力に使った版は、その `metadata.yaml` と `particle_counts.csv` に記録されています。
+
+たとえば 0.1.0 なら、次のように引用します。
+
+Kaede Konrai. (2026). maple60/sam-particle-counter: v0.1.0 (v0.1.0). Zenodo. https://doi.org/10.5281/zenodo.19678863
+
+引用の情報は [`CITATION.cff`](CITATION.cff) にもあります。
 
 ## 謝辞
 
