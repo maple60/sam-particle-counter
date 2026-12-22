@@ -4,6 +4,7 @@ import csv
 import json
 import threading
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import cv2
@@ -89,11 +90,13 @@ def make_flow(napari_app, monkeypatch, tmp_path, viewer):
     warnings, infos, questions = [], [], []
     monkeypatch.setattr(controller_module, "show_warning", warnings.append)
     monkeypatch.setattr(controller_module, "show_info", infos.append)
-    widget = ParticleCounterWidget(viewer)
+    settings_file = tmp_path / "settings.yaml"  # not the user's own
+    widget = ParticleCounterWidget(viewer, settings_path=settings_file)
     flow = SimpleNamespace(
         app=napari_app,
         viewer=viewer,
         widget=widget,
+        settings_file=settings_file,
         controls=widget.controls,
         controller=widget.controller,
         warnings=warnings,
@@ -162,14 +165,14 @@ def test_adding_an_image_creates_the_roi_layer_ready_for_drawing(flow):
     assert flow.controller.stage() == Stage.IMAGE
 
 
-def test_panel_opened_after_the_image_still_uses_it(napari_app):
+def test_panel_opened_after_the_image_still_uses_it(napari_app, tmp_path):
     from napari.components import ViewerModel
 
     from sam_particle_counter._widget import ParticleCounterWidget
 
     viewer = ViewerModel()
     viewer.add_image(np.zeros((10, 10, 3), dtype=np.uint8), name="early")
-    widget = ParticleCounterWidget(viewer)
+    widget = ParticleCounterWidget(viewer, settings_path=tmp_path / "settings.yaml")
     try:
         assert "early_ROI" in viewer.layers
         assert widget.controller.names.image == "early"
@@ -609,14 +612,14 @@ def test_parameters_reach_sam2_and_reset(flow, monkeypatch):
     assert parameters.value() == AutoParams()
 
 
-def test_panel_is_in_japanese_on_a_japanese_computer(napari_app, monkeypatch):
+def test_panel_is_in_japanese_on_a_japanese_computer(napari_app, monkeypatch, tmp_path):
     from napari.components import ViewerModel
 
     from sam_particle_counter import i18n
     from sam_particle_counter._widget import ParticleCounterWidget
 
     monkeypatch.setenv(i18n.LANGUAGE_ENV, "ja")
-    widget = ParticleCounterWidget(ViewerModel())
+    widget = ParticleCounterWidget(ViewerModel(), settings_path=tmp_path / "settings.yaml")
     try:
         assert widget.controls.run_button.text() == "SAM2 を実行"
         assert widget.controls.sections["image"].button.text() == "1. 画像"
@@ -681,6 +684,259 @@ def test_export_before_sam2_explains_what_to_do(flow, tmp_path):
     assert flow.controller.export(tmp_path / "out") is None
     assert flow.warnings == ["Run SAM2 first."]
     assert not (tmp_path / "out").exists()
+
+
+# --- Guide ----------------------------------------------------------------------
+
+
+def guide(flow):
+    """The guide's text and the buttons it marks, once the panel has caught up."""
+    flow.widget.refresh()
+    flow.app.processEvents()
+    return flow.widget.guide.message.text(), flow.controls.recommended()
+
+
+def guide_says(flow, text):
+    wait_until(flow.app, lambda: text in flow.widget.guide.message.text())
+
+
+def test_guide_follows_the_workflow(flow, monkeypatch, tmp_path):
+    text, buttons = guide(flow)
+    assert "rectangle around the area to count" in text and "sample_ROI" in text
+    assert buttons == []
+
+    # Drawing the rectangle is enough for the guide to move on.
+    flow.viewer.layers["sample_ROI"].add(ROI_VERTICES, shape_type="rectangle")
+    guide_says(flow, "press Crop to ROI")
+    assert flow.controls.recommended() == ["crop_button"]
+
+    cropped = flow.controller.crop_to_roi()
+    text, buttons = guide(flow)
+    assert "Press Run SAM2" in text and buttons == ["run_button"]
+
+    generator = use_generator(flow, monkeypatch, GatedGenerator(cropped.data.shape[:2]))
+    flow.widget.run_sam2()
+    text, buttons = guide(flow)
+    assert "SAM2 is finding the particles" in text and buttons == []
+    generator.gate.set()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+
+    text, buttons = guide(flow)
+    assert "4. Fix by hand" in text and buttons == ["export_button"]
+
+    flow.controls.output_dir_input.setText(str(tmp_path / "out"))
+    assert flow.widget.export() is not None
+    text, buttons = guide(flow)
+    assert "Close Image" in text and buttons == ["close_image_button"]
+
+    # Anything that changes the export asks for it again: the mark, an edit, undo.
+    flow.controls.reviewed_checkbox.setChecked(True)
+    assert guide(flow)[1] == ["export_button"]
+    flow.widget.export()
+    assert guide(flow)[1] == ["close_image_button"]
+    labels = labels_of(flow)
+    labels.data = np.where(labels.data == 1, 0, labels.data)
+    assert guide(flow)[1] == ["export_button"]
+
+    flow.controls.sections["settings"].set_expanded(True)
+    text, buttons = guide(flow)
+    assert "settings file" in text and buttons == []
+    flow.controls.sections["settings"].set_expanded(False)
+
+    flow.controller.close_image()
+    text, buttons = guide(flow)
+    assert "Open Image..." in text and buttons == ["open_image_button"]
+
+
+def test_guide_sees_edits_after_the_panel_is_opened_again(fixing, monkeypatch, tmp_path):
+    from qtpy.QtCore import QCoreApplication, QEvent
+
+    fixing.widget.close()
+    fixing.widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    again = make_flow(fixing.app, monkeypatch, tmp_path, fixing.viewer)
+    try:
+        again.controls.output_dir_input.setText(str(tmp_path / "out"))
+        assert again.widget.export() is not None
+        assert guide(again)[1] == ["close_image_button"]
+
+        fixing.labels.paint((2, 2), int(fixing.labels.data.max()) + 1)
+        assert guide(again)[1] == ["export_button"]
+    finally:
+        again.widget.close()
+
+
+def test_guide_box_is_tall_enough_for_long_messages(flow):
+    box = flow.widget.guide
+    box.set_message("A long message that wraps onto many lines. " * 8)
+    assert box.height() >= box.heightForWidth(box.width()) > 0
+
+
+def test_guide_box_shows_with_the_panel_and_can_be_hidden(flow):
+    controls, box = flow.controls, flow.widget.guide
+    flow.widget.show()
+    flow.app.processEvents()
+    assert box.isVisible()
+
+    box.close_button.click()
+    assert not controls.show_guide_checkbox.isChecked()
+    assert not box.isVisible()
+    controls.save_defaults_button.click()
+    saved = yaml.safe_load(flow.settings_file.read_text(encoding="utf-8"))
+    assert saved["display"]["show_guide"] is False
+
+    controls.show_guide_checkbox.setChecked(True)
+    assert box.isVisible()
+    flow.widget.hide()
+    assert not box.isVisible()
+
+
+# --- 6. Settings ------------------------------------------------------------------
+
+
+SETTINGS_TEXT = """\
+sam2:
+  points_per_side: 24
+  crop_n_layers: 0
+fix:
+  brush_size: 3
+export:
+  output_dir: results
+display:
+  show_guide: false
+"""
+
+
+@pytest.fixture
+def notices(monkeypatch):
+    import sam_particle_counter.widgets.settings as settings_module
+
+    shown = SimpleNamespace(infos=[], warnings=[])
+    monkeypatch.setattr(settings_module, "show_info", shown.infos.append)
+    monkeypatch.setattr(settings_module, "show_warning", shown.warnings.append)
+    return shown
+
+
+def test_panel_starts_with_the_settings_file(napari_app, monkeypatch, tmp_path):
+    from napari.components import ViewerModel
+
+    from sam_particle_counter.segmentation import AutoParams
+
+    (tmp_path / "settings.yaml").write_text(SETTINGS_TEXT, encoding="utf-8")
+    flow = make_flow(napari_app, monkeypatch, tmp_path, ViewerModel())
+    controls = flow.controls
+    try:
+        assert controls.parameters.value() == AutoParams(points_per_side=24, crop_n_layers=0)
+        assert controls.brush_spinbox.value() == 3
+        assert Path(controls.output_dir_input.text()) == (tmp_path / "results").resolve()
+        assert not controls.show_guide_checkbox.isChecked()
+        assert str(flow.settings_file) in controls.settings_path_label.text()
+
+        # Reset to Defaults in the SAM2 parameters goes back to the file's values.
+        controls.parameters.inputs["points_per_side"].setValue(40)
+        controls.parameters.reset_button.click()
+        assert controls.parameters.value().points_per_side == 24
+    finally:
+        flow.widget.close()
+
+
+def test_save_reload_and_reset_the_settings(flow, notices, tmp_path):
+    from sam_particle_counter.segmentation import AutoParams
+
+    controls = flow.controls
+    assert "is created when you save" in controls.settings_path_label.text()
+    controls.parameters.inputs["points_per_side"].setValue(32)
+    controls.parameters.inputs["deduplicate_masks"].setChecked(False)
+    controls.brush_spinbox.setValue(7)
+    controls.output_dir_input.setText(str(tmp_path / "chosen"))
+
+    controls.save_defaults_button.click()
+
+    saved = yaml.safe_load(flow.settings_file.read_text(encoding="utf-8"))
+    assert saved["sam2"]["points_per_side"] == 32
+    assert saved["sam2"]["deduplicate_masks"] is False
+    assert saved["fix"]["brush_size"] == 7
+    assert saved["export"]["output_dir"] == str(tmp_path / "chosen")
+    assert notices.infos == [f"Saved the defaults to {flow.settings_file}."]
+    assert str(flow.settings_file) in controls.settings_path_label.text()
+
+    # Edited by hand, then read again.
+    flow.settings_file.write_text(SETTINGS_TEXT, encoding="utf-8")
+    controls.reload_settings_button.click()
+    assert controls.parameters.value() == AutoParams(points_per_side=24, crop_n_layers=0)
+    assert controls.brush_spinbox.value() == 3
+
+    controls.reset_settings_button.click()
+    assert controls.parameters.value() == AutoParams()
+    assert controls.brush_spinbox.value() == 10
+    assert Path(controls.output_dir_input.text()) == (tmp_path / "outputs").resolve()
+    assert controls.show_guide_checkbox.isChecked()
+    backup = flow.settings_file.with_name("settings.yaml.bak")
+    assert backup.read_text(encoding="utf-8") == SETTINGS_TEXT
+    assert notices.infos[-1] == (
+        "Restored the recommended values. The previous file is kept as settings.yaml.bak."
+    )
+    assert notices.warnings == []
+
+
+def test_unchanged_relative_output_folder_stays_relative(flow):
+    flow.settings_file.write_text("export:\n  output_dir: results\n", encoding="utf-8")
+    flow.controls.reload_settings_button.click()
+    flow.controls.save_defaults_button.click()
+    saved = yaml.safe_load(flow.settings_file.read_text(encoding="utf-8"))
+    assert saved["export"]["output_dir"] == "results"
+
+
+def test_brush_size_from_the_settings_reaches_the_labels(fixing):
+    fixing.settings_file.write_text("fix:\n  brush_size: 25\n", encoding="utf-8")
+    fixing.controls.reload_settings_button.click()
+    assert fixing.labels.brush_size == 25
+
+
+def test_problems_in_the_settings_file_are_shown(flow, notices):
+    flow.settings_file.write_text("fix:\n  brush_size: 0\ncolour: red\n", encoding="utf-8")
+    flow.controls.reload_settings_button.click()
+    assert notices.warnings == [
+        "Settings file: 'fix.brush_size': expected a whole number from 1 to 200, got 0; "
+        "using the recommended value",
+        "Settings file: unknown section 'colour' ignored",
+    ]
+    assert flow.controls.brush_spinbox.value() == 10
+
+
+def test_language_is_saved_and_used_when_the_panel_opens_again(
+    napari_app, monkeypatch, tmp_path, notices
+):
+    from napari.components import ViewerModel
+
+    from sam_particle_counter import i18n
+    from sam_particle_counter._widget import ParticleCounterWidget
+
+    monkeypatch.delenv(i18n.LANGUAGE_ENV)
+    monkeypatch.setattr(i18n, "system_language", lambda: "en")
+    settings_file = tmp_path / "settings.yaml"
+    settings_file.write_text("sam2:\n  points_per_side: 24\n", encoding="utf-8")
+    widget = ParticleCounterWidget(ViewerModel(), settings_path=settings_file)
+    try:
+        combo = widget.controls.language_combo
+        assert combo.currentData() == "auto"
+        combo.setCurrentIndex(combo.findData("ja"))
+        # Only the language is written; the panel stays as it is until opened again.
+        saved = yaml.safe_load(settings_file.read_text(encoding="utf-8"))
+        assert saved["display"]["language"] == "ja"
+        assert saved["sam2"]["points_per_side"] == 24
+        assert notices.infos == ["言語を保存しました。パネルを開き直すと切り替わります。"]
+        assert widget.controls.run_button.text() == "Run SAM2"
+    finally:
+        widget.close()
+
+    widget = ParticleCounterWidget(ViewerModel(), settings_path=settings_file)
+    try:
+        assert widget.controls.run_button.text() == "SAM2 を実行"
+        assert widget.controls.language_combo.currentData() == "ja"
+    finally:
+        widget.close()
+        i18n.set_language("en")
 
 
 # --- Images opened from files, exported and reopened ------------------------------

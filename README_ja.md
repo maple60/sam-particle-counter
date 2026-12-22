@@ -105,11 +105,15 @@ SAM2 checkpoint (facebook/sam2.1-hiera-large): C:\Users\...\sam2.1_hiera_large.p
 
 **確認済み** の印を付けて出力した結果は、**`機械学習用データセットを作る`** で物体検出やセグメンテーションのモデルを学習させるためのデータセット（COCO 形式とラベル画像）にまとめられます。詳しくは[マニュアル](https://maple60.github.io/sam-particle-counter/manual/index_ja.html#機械学習用のデータセットを作る)を見てください。
 
-パネルは、パソコンの言語が日本語なら日本語で、それ以外なら英語で表示されます。言語を決めておきたいときは、環境変数 `SAM_PARTICLE_COUNTER_LANGUAGE` を `ja` か `en` にします。
+画像の上の「次の操作」の枠に、その時々で何をするかが出ます。次に押すボタンは、青い線で囲まれます。
+
+パネルを開いたときの値（SAM2 のパラメータ、ブラシの太さ、出力先、案内、言語）は、設定ファイル `sam_particle_counter.yaml` に入っています。「6. 設定」の **`今の値を初期値として保存`** で今の値を保存するか、ファイルを書き換えます。詳しくは[マニュアル](https://maple60.github.io/sam-particle-counter/manual/index_ja.html#settings)を見てください。リポジトリにあるのは `sam_particle_counter.example.yaml` だけで、初めて起動したときに、これを写して自分用のファイルを作ります。
+
+パネルは、パソコンの言語が日本語なら日本語で、それ以外なら英語で表示されます。言語は「6. 設定」で選べます（環境変数 `SAM_PARTICLE_COUNTER_LANGUAGE` を `ja` か `en` にしたときは、そちらが優先されます）。
 
 ## 開発
 
-コードは `src/sam_particle_counter/` にあります。画像とマスクの処理（`masks.py`、`export.py`、`roi.py`）、進み具合の表示と中止ができる SAM2 の実行（`segmentation.py`）、解析の記録と開き直し（`provenance.py`、`resume.py`）、機械学習用のデータセット（`dataset.py`）、SAM2 の読み込み（`sam2_model.py`）、GPU の確認（`environment.py`）、パネルの英語と日本語の文言（`i18n.py`）は napari を読み込みません。napari 側は、`controller.py`（レイヤーと各ボタンの処理）、`_widget.py`（パネルと SAM2 のスレッド）、`widgets/`（Qt の部品。`fix.py` は、ラベルのレイヤーとつながった手で直す道具）です。
+コードは `src/sam_particle_counter/` にあります。画像とマスクの処理（`masks.py`、`export.py`、`roi.py`）、進み具合の表示と中止ができる SAM2 の実行（`segmentation.py`）、解析の記録と開き直し（`provenance.py`、`resume.py`）、機械学習用のデータセット（`dataset.py`）、SAM2 の読み込み（`sam2_model.py`）、GPU の確認（`environment.py`）、設定ファイル（`settings.py`）、パネルの英語と日本語の文言（`i18n.py`）は napari を読み込みません。napari 側は、`controller.py`（レイヤーと各ボタンの処理）、`_widget.py`（パネルと SAM2 のスレッド）、`widgets/`（Qt の部品）です。`widgets/` のうち、`fix.py` はラベルのレイヤーとつながった手で直す道具、`guide.py` と `navigation.py` は案内の枠と次の操作の選び方、`settings.py` はセクション 6 です。
 
 起動用スクリプトを使わずに起動するときは `uv run sam-particle-counter` を実行します。テストは次のコマンドで実行します。
 

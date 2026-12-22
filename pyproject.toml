@@ -19,6 +19,8 @@ dependencies = [
     "huggingface-hub",
     "napari[all]>=0.7.0",
     "opencv-python>=4.13.0.92",
+    # Where the settings file goes when the app is not started from its folder.
+    "platformdirs",
     "pyyaml",
     # SAM2 is not on PyPI (the "sam2" package there is not Meta's), so it is
     # taken from GitHub at a fixed commit. This also keeps the package off PyPI.

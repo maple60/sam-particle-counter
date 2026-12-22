@@ -12,6 +12,7 @@ from qtpy.QtCore import Qt, Signal
 from qtpy.QtWidgets import (
     QButtonGroup,
     QCheckBox,
+    QComboBox,
     QDoubleSpinBox,
     QFormLayout,
     QGridLayout,
@@ -29,8 +30,9 @@ from qtpy.QtWidgets import (
 )
 
 from ..controller import Stage
-from ..i18n import tr
-from ..segmentation import AutoParams
+from ..i18n import LANGUAGES, tr
+from ..segmentation import PARAMETER_NAMES, PARAMETER_RANGES, AutoParams
+from ..settings import BRUSH_SIZE_RANGE, DEFAULT_SETTINGS, LANGUAGE_AUTO
 
 # Sections of the panel, in workflow order.
 SECTION_IMAGE = "image"
@@ -38,6 +40,7 @@ SECTION_ROI = "roi"
 SECTION_SEGMENT = "segment"
 SECTION_FIX = "fix"
 SECTION_EXPORT = "export"
+SECTION_SETTINGS = "settings"
 # The sections to open when the workflow reaches a stage.
 STAGE_SECTIONS = {
     Stage.NO_IMAGE: (SECTION_IMAGE,),
@@ -46,38 +49,27 @@ STAGE_SECTIONS = {
     Stage.SEGMENTED: (SECTION_FIX, SECTION_EXPORT),
 }
 
-# Ranges of the SAM2 parameters: (minimum, maximum, step).
-PARAMETER_RANGES: dict[str, tuple[float, float, float]] = {
-    "points_per_side": (8, 128, 1),
-    "pred_iou_thresh": (0.0, 1.0, 0.01),
-    "stability_score_thresh": (0.0, 1.0, 0.01),
-    "crop_n_layers": (0, 3, 1),
-    "crop_n_points_downscale_factor": (1, 4, 1),
-    "max_area_fraction": (0.01, 1.0, 0.01),
-    "contain_thresh": (0.0, 1.0, 0.01),
-    "iou_thresh": (0.0, 1.0, 0.01),
-}
-# Shown to the user; score_key stays at its default.
-PARAMETER_NAMES = (
-    "points_per_side",
-    "pred_iou_thresh",
-    "stability_score_thresh",
-    "crop_n_layers",
-    "crop_n_points_downscale_factor",
-    "max_area_fraction",
-    "deduplicate_masks",
-    "contain_thresh",
-    "iou_thresh",
-)
-
 # napari's modes of the labels layer, as buttons in "4. Fix by hand" (two rows).
 FIX_TOOLS = ("pan_zoom", "paint", "polygon", "fill", "erase", "pick")
 FIX_TOOL_COLUMNS = 3
-DEFAULT_BRUSH_SIZE = 10  # napari's default
 MAX_LABEL = 2**31 - 1  # the labels are int32
 
 # Narrower than this, the hints wrap into tall columns.
 MIN_DOCK_WIDTH = 340
+
+# Buttons the guide can point at as the next thing to press (see recommend()).
+NAVIGATION_BUTTONS = (
+    "open_image_button",
+    "crop_button",
+    "run_button",
+    "export_button",
+    "close_image_button",
+)
+NEXT_ACTION_STYLE = (
+    'QPushButton[nextAction="true"]:enabled {'
+    " border: 2px solid #4ba3ff; background-color: rgba(75, 163, 255, 40);"
+    " font-weight: 600; }"
+)
 
 
 class CollapsibleSection(QWidget):
@@ -152,10 +144,13 @@ class ParameterControls(QWidget):
             layout.addRow(label, widget)
             self.inputs[name] = widget
         self.inputs["deduplicate_masks"].toggled.connect(self._update_enabled)
+        # What Reset to Defaults goes back to: the settings file's values.
+        self.defaults = AutoParams()
         self.reset_button = QPushButton(tr("param.reset"))
-        self.reset_button.clicked.connect(lambda: self.set_value(AutoParams()))
+        self.reset_button.setToolTip(tr("param.reset.tip"))
+        self.reset_button.clicked.connect(lambda: self.set_value(self.defaults))
         layout.addRow(self.reset_button)
-        self.set_value(AutoParams())
+        self.set_value(self.defaults)
 
     def value(self) -> AutoParams:
         values: dict[str, Any] = {}
@@ -217,9 +212,9 @@ class PanelControls:
         self.new_particle_button = QPushButton(tr("fix.new_particle"))
         self.new_particle_button.setToolTip(tr("fix.new_particle.tip"))
         self.brush_spinbox = QSpinBox()
-        self.brush_spinbox.setRange(1, 200)
+        self.brush_spinbox.setRange(*BRUSH_SIZE_RANGE)
         self.brush_spinbox.setSuffix(" px")
-        self.brush_spinbox.setValue(DEFAULT_BRUSH_SIZE)
+        self.brush_spinbox.setValue(DEFAULT_SETTINGS["fix"]["brush_size"])
         self.undo_button = QPushButton(tr("fix.undo"))
         self.undo_button.setToolTip(tr("fix.undo.tip"))
         self.redo_button = QPushButton(tr("fix.redo"))
@@ -233,6 +228,27 @@ class PanelControls:
         self.export_button = QPushButton(tr("export"))
         self.dataset_button = QPushButton(tr("dataset"))
         self.dataset_button.setToolTip(tr("dataset.tip"))
+        # 6. Settings
+        self.settings_path_label = hint()
+        self.save_defaults_button = QPushButton(tr("settings.save"))
+        self.save_defaults_button.setToolTip(tr("settings.save.tip"))
+        self.open_settings_button = QPushButton(tr("settings.open"))
+        self.open_settings_button.setToolTip(tr("settings.open.tip"))
+        self.reload_settings_button = QPushButton(tr("settings.reload"))
+        self.reload_settings_button.setToolTip(tr("settings.reload.tip"))
+        self.reset_settings_button = QPushButton(tr("settings.reset"))
+        self.reset_settings_button.setToolTip(tr("settings.reset.tip"))
+        self.language_combo = QComboBox()
+        self.language_combo.addItem(tr("settings.language.auto"), LANGUAGE_AUTO)
+        for code, name in LANGUAGES.items():
+            self.language_combo.addItem(name, code)
+        self.language_combo.setToolTip(tr("settings.language.tip"))
+        # Above the sections
+        self.show_guide_checkbox = QCheckBox(tr("show_guide"))
+        self.show_guide_checkbox.setToolTip(tr("show_guide.tip"))
+        self.show_guide_checkbox.setChecked(True)
+        for name in NAVIGATION_BUTTONS:
+            getattr(self, name).setStyleSheet(NEXT_ACTION_STYLE)
         self.sections: dict[str, CollapsibleSection] = {}
         self.show_progress(None)
 
@@ -294,12 +310,28 @@ class PanelControls:
         export_layout.addWidget(self.export_button)
         export_layout.addWidget(self.dataset_button)
 
+        settings = QWidget()
+        settings_layout = QVBoxLayout(settings)
+        settings_layout.addWidget(self.settings_path_label)
+        settings_layout.addWidget(self.save_defaults_button)
+        file_row = QHBoxLayout()
+        file_row.addWidget(self.open_settings_button)
+        file_row.addWidget(self.reload_settings_button)
+        settings_layout.addLayout(file_row)
+        settings_layout.addWidget(self.reset_settings_button)
+        language_form = QFormLayout()
+        language_text = QLabel(tr("settings.language"))
+        language_text.setToolTip(tr("settings.language.tip"))
+        language_form.addRow(language_text, self.language_combo)
+        settings_layout.addLayout(language_form)
+
         self.sections = {
             SECTION_IMAGE: CollapsibleSection(tr("section.image"), image),
             SECTION_ROI: CollapsibleSection(tr("section.roi"), roi),
             SECTION_SEGMENT: CollapsibleSection(tr("section.segment"), segment),
             SECTION_FIX: CollapsibleSection(tr("section.fix"), fix),
             SECTION_EXPORT: CollapsibleSection(tr("section.export"), export),
+            SECTION_SETTINGS: CollapsibleSection(tr("section.settings"), settings),
         }
         body = QWidget()
         body_layout = QVBoxLayout(body)
@@ -324,7 +356,8 @@ class PanelControls:
 
         layout = QVBoxLayout()
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(scroll)
+        layout.addWidget(self.show_guide_checkbox)
+        layout.addWidget(scroll, stretch=1)
         return layout
 
     def open_sections(self, *keys: str) -> None:
@@ -354,6 +387,30 @@ class PanelControls:
             self.redo_button,
         ):
             widget.setEnabled(fixing)
+
+    def recommend(self, *names: str) -> None:
+        """Mark the buttons to press next (a disabled button is not marked)."""
+        for name in NAVIGATION_BUTTONS:
+            button = getattr(self, name)
+            active = name in names
+            if button.property("nextAction") == active:
+                continue
+            button.setProperty("nextAction", active)
+            # Apply the changed property to the style sheet.
+            button.style().unpolish(button)
+            button.style().polish(button)
+            button.update()
+
+    def recommended(self) -> list[str]:
+        return [name for name in NAVIGATION_BUTTONS if getattr(self, name).property("nextAction")]
+
+    def show_language(self, language: str) -> None:
+        """Select ``language`` in the list without saving it."""
+        index = self.language_combo.findData(language)
+        if index >= 0:
+            self.language_combo.blockSignals(True)
+            self.language_combo.setCurrentIndex(index)
+            self.language_combo.blockSignals(False)
 
     def set_tool(self, mode: str) -> None:
         """Show ``mode`` as the chosen tool; no button for a mode without one."""

@@ -9,6 +9,11 @@ SAM2 runs in a new Python thread for each run. Running it from Qt's thread
 pool (superqt's ``create_worker``) crashed the second run on Windows with a
 heap corruption (0xc0000374), even without touching any layer.
 
+The defaults (SAM2 parameters, brush size, output folder, guide, language)
+come from the settings file (:mod:`.settings`, section 6 of the panel), and
+a box over the image says what to do next (:mod:`.widgets.guide`,
+:mod:`.widgets.navigation`).
+
 The standalone launcher (``sam-particle-counter``) uses the same widget.
 """
 
@@ -27,12 +32,14 @@ from qtpy.QtWidgets import QFileDialog, QWidget
 
 from . import segmentation
 from .controller import Stage, WorkflowController, image_filter
-from .i18n import set_language, system_language, tr
+from .i18n import choose_language, set_language, tr
 from .sam2_model import Sam2Models
 from .widgets.controls import STAGE_SECTIONS, PanelControls
 from .widgets.fix import FixTools
+from .widgets.guide import GuideBox
+from .widgets.navigation import WorkflowNavigation
+from .widgets.settings import PanelSettings, settings_language
 
-DEFAULT_OUTPUT_DIR = "outputs"
 # How often the elapsed time is redrawn while SAM2 runs (ms).
 TICK_MS = 500
 # The remaining time is guessed once this share of the work is done.
@@ -74,10 +81,16 @@ def format_seconds(seconds: float) -> str:
 
 
 class ParticleCounterWidget(QWidget):
-    def __init__(self, napari_viewer: Any, parent: QWidget | None = None):
+    def __init__(
+        self,
+        napari_viewer: Any,
+        parent: QWidget | None = None,
+        settings_path: str | Path | None = None,
+    ):
         super().__init__(parent)
-        # Before any text is created.
-        set_language(system_language())
+        # The language is read from the settings file before any text is created.
+        settings_path = PanelSettings.resolve_path(settings_path)
+        set_language(choose_language(settings_language(settings_path)))
         self.viewer = napari_viewer
         self._relay = _Relay(self)
         self._relay.message.connect(show_info)
@@ -96,7 +109,8 @@ class ParticleCounterWidget(QWidget):
 
         self.controls = PanelControls()
         self.setLayout(self.controls.create_layout())
-        self.controls.output_dir_input.setText(str(Path(DEFAULT_OUTPUT_DIR).resolve()))
+        self.settings = PanelSettings(self.controls, settings_path)
+        self.settings.load_and_apply()
         self.controller = WorkflowController(
             napari_viewer,
             Sam2Models(notify=self._relay.message.emit),
@@ -104,6 +118,9 @@ class ParticleCounterWidget(QWidget):
             on_change=self.schedule_refresh,
         )
         self.fix = FixTools(self.controller, self.controls)
+        # Shown over the window when the panel is (see showEvent).
+        self.guide = GuideBox(self)
+        self.navigation = WorkflowNavigation(self)
         self._connect()
         self.refresh()
 
@@ -118,9 +135,18 @@ class ParticleCounterWidget(QWidget):
         c.browse_button.clicked.connect(self.choose_output_dir)
         c.export_button.clicked.connect(self.export)
         c.dataset_button.clicked.connect(self.build_dataset)
-        controller, fix, job = self.controller, self.fix, lambda: self._job
+        c.save_defaults_button.clicked.connect(self.settings.save_current)
+        c.open_settings_button.clicked.connect(self.settings.open_file)
+        c.reload_settings_button.clicked.connect(self.settings.reload)
+        c.reset_settings_button.clicked.connect(self.settings.reset_to_defaults)
+        c.language_combo.currentIndexChanged.connect(
+            lambda *_: self.settings.save_language(c.language_combo.currentData())
+        )
+        c.show_guide_checkbox.toggled.connect(self._show_guide)
+        self.guide.dismissed.connect(lambda: c.show_guide_checkbox.setChecked(False))
+        controller, fix, guide, job = self.controller, self.fix, self.guide, lambda: self._job
         # Python callables, so they still run after Qt has deleted the widget.
-        self.destroyed.connect(lambda *_: _shut_down(controller, fix, job()))
+        self.destroyed.connect(lambda *_: _shut_down(controller, fix, guide, job()))
 
     # --- Panel state ------------------------------------------------------------
 
@@ -162,6 +188,24 @@ class ParticleCounterWidget(QWidget):
         if stage != self._shown_stage:
             self._shown_stage = stage
             c.open_sections(*STAGE_SECTIONS[stage])
+        self.navigation.refresh()
+
+    # --- Guide ------------------------------------------------------------------
+
+    def _show_guide(self, visible: bool) -> None:
+        if visible and self.isVisible():
+            # Over the window the panel is in; a floating panel is a window of its own.
+            self.guide.show_on(self.window(), avoid=self)
+        else:
+            self.guide.hide()
+
+    def showEvent(self, event: Any) -> None:
+        super().showEvent(event)
+        self._show_guide(self.controls.show_guide_checkbox.isChecked())
+
+    def hideEvent(self, event: Any) -> None:
+        super().hideEvent(event)
+        self.guide.hide()
 
     # --- 1. Image -----------------------------------------------------------------
 
@@ -313,20 +357,29 @@ class ParticleCounterWidget(QWidget):
 
     def _output_dir(self) -> Path:
         text = self.controls.output_dir_input.text().strip()
-        return Path(text or DEFAULT_OUTPUT_DIR).expanduser()
+        return Path(text).expanduser() if text else self.settings.output_dir()
 
     def export(self):
-        return self.controller.export(
+        result = self.controller.export(
             self._output_dir(), reviewed=self.controls.reviewed_checkbox.isChecked()
         )
+        if result is not None:
+            self.navigation.mark_exported()
+        return result
 
     def build_dataset(self):
         return self.controller.build_dataset(self._output_dir())
 
 
-def _shut_down(controller: WorkflowController, fix: FixTools, job: _Sam2Job | None) -> None:
+def _shut_down(
+    controller: WorkflowController, fix: FixTools, guide: GuideBox, job: _Sam2Job | None
+) -> None:
     """The panel was closed: stop SAM2 and stop listening to the viewer."""
     fix.detach()  # its buttons are gone
+    try:
+        guide.deleteLater()  # it may sit on napari's window, which stays
+    except RuntimeError:  # deleted with the panel
+        pass
     if job is not None:
         job.cancel.set()
         try:

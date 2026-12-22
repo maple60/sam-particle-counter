@@ -1,0 +1,45 @@
+# SAM Particle Counter settings
+# Only the keys written here override the built-in recommended values.
+# Delete a key (or press "Reset to Recommended Values" in "6. Settings") to go
+# back to the recommended value. After editing, press "Reload" in the panel.
+
+sam2:
+  # The starting values of "SAM2 parameters" in "3. Find particles with SAM2";
+  # hover over a name there for its explanation. Decimals are rounded to two
+  # places, as in the panel.
+  # Points along each side of the grid SAM2 tries (8 to 128).
+  points_per_side: 56
+  # Masks SAM2 rates below this quality are dropped (0 to 1).
+  pred_iou_thresh: 0.84
+  # Masks whose outline changes a lot with the cut-off are dropped (0 to 1).
+  stability_score_thresh: 0.9
+  # Also run on 2 x 2 (and smaller) tiles of the image (0 to 3).
+  # 0 runs on the whole image only and is about 5 times faster.
+  crop_n_layers: 1
+  # Divide the points per side by this on each tile layer (1 to 4).
+  crop_n_points_downscale_factor: 1
+  # Masks covering more than this share of the cropped image are dropped
+  # first, such as the paper background (0.01 to 1; 1 keeps every mask).
+  max_area_fraction: 0.3
+  # Drop a mask that lies inside, or mostly over, a better one (true or false).
+  deduplicate_masks: true
+  # A mask counts as inside another when this share of it is covered (0 to 1).
+  contain_thresh: 0.9
+  # Two masks overlapping at least this much (IoU) are duplicates (0 to 1).
+  iou_thresh: 0.7
+
+fix:
+  # Brush size in "4. Fix by hand", in pixels (1 to 200).
+  brush_size: 10
+
+export:
+  # Folder the analyses are exported to. A relative path is resolved against
+  # the folder the app was started from.
+  output_dir: outputs
+
+display:
+  # Show the box that explains the next step (true or false).
+  show_guide: true
+  # Language of the panel: auto (the computer's language), en (English) or
+  # ja (Japanese). Takes effect when the panel is opened again.
+  language: auto
