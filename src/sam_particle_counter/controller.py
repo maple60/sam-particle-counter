@@ -21,7 +21,7 @@ from napari.utils.notifications import show_info, show_warning
 from qtpy.QtCore import QTimer
 from qtpy.QtWidgets import QFileDialog, QMessageBox
 
-from . import export, masks, resume
+from . import dataset, export, masks, resume
 from .roi import latest_rectangle_bbox, rectangle_to_bbox
 from .sam2_model import Sam2Models, model_record
 
@@ -544,9 +544,17 @@ class RoiController:
         @magicgui(
             call_button="Export segmentation artifacts",
             output_dir={"mode": "d"},
+            reviewed={
+                "label": "reviewed (use for ML dataset)",
+                "tooltip": (
+                    "Tick when the labels have been checked and fixed. "
+                    "Only reviewed exports go into the ML dataset."
+                ),
+            },
         )
         def export_segmentation_artifacts(
             output_dir: Path = Path("./outputs"),
+            reviewed: bool = False,
         ) -> None:
             cropped_layer = self._resolve_target_cropped_image_layer()
             if cropped_layer is None:
@@ -615,6 +623,7 @@ class RoiController:
                     roi_bbox_yx=roi_bbox_yx,
                     sam2_model=model_record(),
                     sam2_run=self._layer_payload(sam2_labels_source),
+                    reviewed=reviewed,
                 )
             except Exception as e:
                 show_warning(f"Export failed: {e}")
@@ -662,6 +671,29 @@ class RoiController:
             self.reopen_export(export_folder)
 
         self.reopen_exported_analysis_widget = reopen_exported_analysis
+
+        @magicgui(
+            call_button="Build ML dataset",
+            exports_dir={
+                "mode": "d",
+                "label": "exports dir",
+                "tooltip": "The output folder that holds the exported images",
+            },
+        )
+        def build_ml_dataset(exports_dir: Path = Path("./outputs")) -> None:
+            try:
+                result = dataset.build_dataset(exports_dir)
+            except (ValueError, OSError) as e:
+                show_warning(f"ML dataset not built: {e}")
+                return
+            for message in [*result.skipped, *result.warnings]:
+                show_warning(message)
+            show_info(
+                f"ML dataset: {result.image_count} images, {result.particle_count} "
+                f"particles in {result.folder}"
+            )
+
+        self.build_ml_dataset_widget = build_ml_dataset
 
     def _add_cropped_layer(self, image_layer: Image, bbox: list[int]) -> Image:
         """Add ``<image>_cropped`` for ``bbox`` ([ymin, ymax, xmin, xmax]) and select it."""
@@ -826,6 +858,7 @@ class RoiController:
         QTimer.singleShot(0, lambda: self.viewer.layers.selection.select_only(labels_layer))
         # Exporting again then overwrites the same folder.
         self.export_segmentation_artifacts_widget.output_dir.value = analysis.folder.parent
+        self.export_segmentation_artifacts_widget.reviewed.value = analysis.reviewed
         show_info(f"Reopened {analysis.image_name} from {analysis.folder}.")
         return True
 

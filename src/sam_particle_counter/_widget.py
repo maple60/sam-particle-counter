@@ -27,6 +27,7 @@ class ParticleCounterWidget(QWidget):
             self.controller.export_segmentation_artifacts_widget,
             self.controller.clear_current_image_layers_widget,
             self.controller.reopen_exported_analysis_widget,
+            self.controller.build_ml_dataset_widget,
         ):
             sections_layout.addWidget(magic_widget.native)
         sections_layout.addStretch(1)
