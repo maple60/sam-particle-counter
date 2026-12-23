@@ -222,6 +222,24 @@ TEXTS: dict[str, dict[str, str]] = {
         "ja": "{model} の実行中は編集できません。結果が出るとラベルは置き換わり、"
         "中止すると今のまま残ります。",
     },
+    "filter.min_size": {"en": "Smallest size", "ja": "大きさの下限"},
+    "filter.min_size.suffix": {"en": " % of the median", "ja": " %（中央値に対して）"},
+    "filter.min_size.tip": {
+        "en": "Particles whose area is below this percentage of the median area count as "
+        "small. Lower it if real particles would be removed.",
+        "ja": "面積の中央値に対して、この割合に満たない粒を小さいとみなします。"
+        "本物の粒まで対象になるときは下げます。",
+    },
+    "filter.remove": {
+        "en": "Remove {count} Under {area} px",
+        "ja": "面積 {area} px 未満の {count} 個を除く",
+    },
+    "filter.none": {"en": "None Under {area} px", "ja": "面積 {area} px 未満の粒はありません"},
+    "filter.remove.idle": {"en": "Remove Small Particles", "ja": "小さい粒を除く"},
+    "filter.remove.tip": {
+        "en": "Remove specks of dust and other small finds together. Undo brings them back.",
+        "ja": "紙の上のゴミなど、小さいものをまとめて除きます。「元に戻す」で戻せます。",
+    },
     "fix.hint": {
         "en": "Choose a tool, then fix the {layer} layer on the image. Each particle has "
         "its own label number; New Particle picks one that is not used yet.",
@@ -310,9 +328,9 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "settings.save": {"en": "Save Current Values as Defaults", "ja": "今の値を初期値として保存"},
     "settings.save.tip": {
-        "en": "Write the model choice and parameters, the brush size, the output folder and Show guide "
+        "en": "Write the model choice and parameters, the smallest size, the brush size, the output folder and Show guide "
         "to the settings file. The panel starts with them from then on.",
-        "ja": "モデルとパラメータ、ブラシの太さ、出力先、「案内を表示」を設定ファイルに書きます。"
+        "ja": "モデルとパラメータ、大きさの下限、ブラシの太さ、出力先、「案内を表示」を設定ファイルに書きます。"
         "次からパネルはこの値で始まります。",
     },
     "settings.open": {"en": "Open Settings File", "ja": "設定ファイルを開く"},
@@ -390,10 +408,11 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "guide.fix": {
         "en": "Compare the colored particles with the image and fix the mistakes in "
-        "4. Fix by hand. Fill with label 0 removes a particle; New Particle, then Paint, "
+        "4. Fix by hand. The button at its top removes specks of dust together. Fill with label 0 removes a particle; New Particle, then Paint, "
         "adds one.\n"
         "When it looks right, press Export. Tick Reviewed first to use it for the ML dataset.",
         "ja": "色の付いた粒を画像と見比べて、違う所を「4. 手で直す」で直します。"
+        "紙の上のゴミは、いちばん上のボタンでまとめて除けます。"
         "番号 0 で「塗りつぶし」を使うと粒が消え、「新しい粒」を押してから「塗る」と粒を足せます。\n"
         "よければ「出力する」を押します。機械学習用データセットに使うときは、"
         "先に「確認済み」にチェックします。",
@@ -407,10 +426,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "何枚か終えたら、「機械学習用データセットを作る」で確認済みの画像をまとめられます。",
     },
     "guide.settings": {
-        "en": "Save the current model and parameters, brush size and output folder as the defaults, "
+        "en": "Save the current model and parameters, smallest size, brush size and output folder as the defaults, "
         "or open the settings file to change them by hand. Reset to Recommended Values "
         "goes back to the built-in values.",
-        "ja": "今のモデルとパラメータ、ブラシの太さ、出力先を初期値として保存したり、"
+        "ja": "今のモデルとパラメータ、大きさの下限、ブラシの太さ、出力先を初期値として保存したり、"
         "設定ファイルを開いて書き換えたりします。「推奨値に戻す」を押すと、組み込みの値に戻ります。",
     },
     # --- Messages ----------------------------------------------------------
@@ -449,6 +468,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "ja": "実行中に画像を閉じたか切り抜き直したので、結果は使いませんでした。",
     },
     "msg.no_masks": {"en": "SAM2 found no particles.", "ja": "SAM2 は粒を見つけられませんでした。"},
+    "msg.small_removed": {
+        "en": "Removed {count} under {area} px. Undo brings them back.",
+        "ja": "面積 {area} px 未満の {count} 個を除きました。「元に戻す」で戻せます。",
+    },
     "msg.segment_first": {
         "en": "Run a model in 3. Find particles first.",
         "ja": "先に「3. 粒を見つける」でモデルを実行してください。",

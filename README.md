@@ -103,7 +103,7 @@ Every step is in the SAM Particle Counter panel on the right, in numbered sectio
 3. **Run SAM2**  
    Click **`Run SAM2`**. Masks larger than 30% of the crop (usually the paper background) are left out. A progress bar shows how far SAM2 has got and about how long is left; **`Cancel`** stops it. The parameters are under *SAM2 parameters*.
 4. **Fix by hand**  
-   Use the tools in the panel (Paint, Fill, Erase, Pick and more) to correct the `<image_name>_cropped_sam2_auto_labels` layer. **`New Particle`** picks an unused label number, and the particle count follows your edits.
+   The button at the top removes dust and other small finds together. Then use the tools in the panel (Paint, Fill, Erase, Pick and more) to correct the `<image_name>_cropped_sam2_auto_labels` layer. **`New Particle`** picks an unused label number, and the particle count follows your edits.
 5. **Export**  
    Click **`Export`**. The results go to `outputs/<image name>/`, and `outputs/particle_counts.csv` lists the counts of all images.
 6. **Reopen later if needed**  
@@ -113,7 +113,7 @@ Exports marked **Reviewed** can also be gathered into a dataset for training det
 
 A **Next step** box over the image says what to do at each step, and the button to press next is outlined in blue.
 
-The values the panel starts with (the model and its parameters, the brush size, the output folder, the guide and the language) are kept in a settings file, `sam_particle_counter.yaml`. Save the current values with **`Save Current Values as Defaults`** in *6. Settings*, or edit the file; see the [manual](https://maple60.github.io/sam-particle-counter/settings.html). The repository has only `sam_particle_counter.example.yaml`, which is copied to your own file on the first start.
+The values the panel starts with (the model and its parameters, the smallest size, the brush size, the output folder, the guide and the language) are kept in a settings file, `sam_particle_counter.yaml`. Save the current values with **`Save Current Values as Defaults`** in *6. Settings*, or edit the file; see the [manual](https://maple60.github.io/sam-particle-counter/settings.html). The repository has only `sam_particle_counter.example.yaml`, which is copied to your own file on the first start.
 
 The panel is in Japanese on a computer set to Japanese and in English otherwise. To choose, pick the language in *6. Settings* (the environment variable `SAM_PARTICLE_COUNTER_LANGUAGE`, set to `en` or `ja`, takes precedence).
 

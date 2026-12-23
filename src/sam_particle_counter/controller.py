@@ -115,6 +115,27 @@ def _metadata(role: str, **values: Any) -> dict:
     return {METADATA_KEY: {"role": role, **values}}
 
 
+def _note_undone_filters(labels: Labels) -> None:
+    """Mark the size filters that undo has taken back.
+
+    The labels cannot tell: painting and filling change the same pixels. napari
+    moves an undone step to its redo history, which the next edit clears, so this
+    has to run after every undo and before that edit.
+    """
+    for entry in layer_payload(labels).get("size_filters", []):
+        if "step" not in entry:  # read back from an export, past undoing
+            continue
+        if any(item[0] is entry["step"] for item in labels._redo_history):
+            entry["undone"] = True
+        elif any(item[0] is entry["step"] for item in labels._undo_history):
+            entry["undone"] = False
+        # In neither: cleared or too old to undo, so it stays as it was.
+
+
+def _on_labels_event(event: Any) -> None:
+    _note_undone_filters(event.source)
+
+
 class WorkflowController:
     """The layers of the current image and the steps that change them.
 
@@ -570,6 +591,7 @@ class WorkflowController:
         """
         events = layer.events
         for event in (events.paint, events.data, events.set_data):
+            event.connect(_on_labels_event)
             event.connect(self._on_labels_edited)
 
     def _on_labels_edited(self, _event: Any = None) -> None:
@@ -627,6 +649,51 @@ class WorkflowController:
             self.viewer.camera.events.zoom.disconnect(self._zoom_handler)
             self._zoom_handler = None
 
+    # --- 4. Fix: the size filter ------------------------------------------------------
+
+    def small_particles(self, min_percent: float) -> tuple[int, float] | None:
+        """(how many the size filter would remove, its limit in pixels), or None before a run."""
+        labels = self.labels_layer()
+        if labels is None:
+            return None
+        ids, min_area = masks.small_labels(labels.data, min_percent)
+        return len(ids), min_area
+
+    def remove_small_particles(self, min_percent: float) -> int:
+        """Remove particles below ``min_percent`` % of the median area, as one undo step."""
+        labels = self.labels_layer()
+        if labels is None or not labels.editable:
+            return 0
+        ids, min_area = masks.small_labels(labels.data, min_percent)
+        if not len(ids):
+            return 0
+        _note_undone_filters(labels)
+        labels.data_setitem(np.nonzero(np.isin(labels.data, ids)), 0)
+        payload = layer_payload(labels)
+        # The filters undone before this edit cannot come back.
+        payload["size_filters"] = [
+            *(entry for entry in payload.get("size_filters", []) if not entry.get("undone")),
+            {
+                "min_percent_of_median": min_percent,
+                "min_area_px": round(min_area, 1),
+                "removed_count": len(ids),
+                "step": labels._undo_history[-1][0],  # the edit, to notice its undo
+            },
+        ]
+        show_info(tr("msg.small_removed", count=len(ids), area=f"{min_area:,.0f}"))
+        return len(ids)
+
+    def size_filters(self) -> list[dict[str, Any]]:
+        """The size filters still in effect (not undone), as metadata.yaml records them."""
+        labels = self.labels_layer()
+        _note_undone_filters(labels)
+        keys = ("min_percent_of_median", "min_area_px", "removed_count")
+        return [
+            {key: entry[key] for key in keys}
+            for entry in layer_payload(labels).get("size_filters", [])
+            if not entry.get("undone")
+        ]
+
     # --- 5. Export ----------------------------------------------------------------
 
     def export(self, output_dir: str | Path, reviewed: bool = False) -> export.ExportResult | None:
@@ -658,7 +725,7 @@ class WorkflowController:
                 roi_bbox_yx=self.crop_bbox(),
                 # Layers from older panels only used SAM2 and lacked model_info.
                 model_info=run.get("model_info") or model_record(),
-                run=run,
+                run={**run, "size_filters": self.size_filters()},
                 reviewed=reviewed,
             )
         except Exception as error:  # noqa: BLE001 - shown to the user

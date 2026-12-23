@@ -156,6 +156,19 @@ def drop_large_masks(sam_masks: list[dict], max_area: float) -> tuple[list[dict]
     return kept, dropped
 
 
+def small_labels(labels: np.ndarray, min_percent: float) -> tuple[np.ndarray, float]:
+    """IDs whose area is below ``min_percent`` % of the median area, and that limit in pixels.
+
+    Relative to the median, so one value suits photos taken at different scales.
+    """
+    values = np.asarray(labels).ravel()
+    areas = np.bincount(values[values > 0].astype(np.int64, copy=False))
+    if not areas.size:
+        return np.empty(0, dtype=np.int64), 0.0
+    min_area = float(np.median(areas[areas > 0])) * min_percent / 100
+    return np.flatnonzero((areas > 0) & (areas < min_area)), min_area
+
+
 def deduplicate_masks(
     masks: list[dict],
     contain_thresh: float = 0.9,

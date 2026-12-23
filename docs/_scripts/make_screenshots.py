@@ -125,6 +125,8 @@ pump(until=lambda: not widget.is_running())
 print("SAM2:", controls.progress_label.text(), flush=True)
 shot("sam2_segmentation", [controls.count_label])
 
+shot("size_filter", [controls.min_size_spinbox, controls.remove_small_button])
+
 controls.new_particle_button.click()
 shot(
     "fix_tools",

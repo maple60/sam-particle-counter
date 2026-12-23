@@ -68,6 +68,7 @@ class SavedAnalysis:
             "large_removed_count": int(counts.get("large_removed_count") or 0),
             "device": model.get("device"),
             "run_at": model.get("run_at"),
+            "size_filters": [dict(entry) for entry in self.record.get("size_filters") or []],
         }
 
 

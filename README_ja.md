@@ -101,7 +101,7 @@ SAM 3 checkpoint (facebook/sam3): not downloaded or incomplete (optional)
 3. **SAM2 を実行する**  
    **`SAM2 を実行`** を押します。範囲の 30% より大きいマスク（たいていは背景の紙）は除かれます。進み具合と残り時間の目安がバーの下に出て、**`中止`** で止められます。パラメータは「SAM2 のパラメータ」にあります。
 4. **手で直す**  
-   パネルの道具（塗る・塗りつぶし・消す・スポイトなど）で `<image_name>_cropped_sam2_auto_labels` レイヤーを直します。**`新しい粒`** を押すと、まだ使っていないラベル番号になります。直すたびに、粒の数が更新されます。
+   紙の上のゴミなど小さいものは、いちばん上のボタンでまとめて除けます。残りはパネルの道具（塗る・塗りつぶし・消す・スポイトなど）で `<image_name>_cropped_sam2_auto_labels` レイヤーを直します。**`新しい粒`** を押すと、まだ使っていないラベル番号になります。直すたびに、粒の数が更新されます。
 5. **出力する**  
    **`出力する`** を押します。結果は `outputs/<画像の名前>/` に入り、全画像の粒子数は `outputs/particle_counts.csv` にまとまります。
 6. **必要ならあとで開き直す**  
@@ -111,7 +111,7 @@ SAM 3 checkpoint (facebook/sam3): not downloaded or incomplete (optional)
 
 画像の上の「次の操作」の枠に、その時々で何をするかが出ます。次に押すボタンは、青い線で囲まれます。
 
-パネルを開いたときの値（モデルとパラメータ、ブラシの太さ、出力先、案内、言語）は、設定ファイル `sam_particle_counter.yaml` に入っています。「6. 設定」の **`今の値を初期値として保存`** で今の値を保存するか、ファイルを書き換えます。詳しくは[マニュアル](https://maple60.github.io/sam-particle-counter/ja/settings.html)を見てください。リポジトリにあるのは `sam_particle_counter.example.yaml` だけで、初めて起動したときに、これを写して自分用のファイルを作ります。
+パネルを開いたときの値（モデルとパラメータ、大きさの下限、ブラシの太さ、出力先、案内、言語）は、設定ファイル `sam_particle_counter.yaml` に入っています。「6. 設定」の **`今の値を初期値として保存`** で今の値を保存するか、ファイルを書き換えます。詳しくは[マニュアル](https://maple60.github.io/sam-particle-counter/ja/settings.html)を見てください。リポジトリにあるのは `sam_particle_counter.example.yaml` だけで、初めて起動したときに、これを写して自分用のファイルを作ります。
 
 パネルは、パソコンの言語が日本語なら日本語で、それ以外なら英語で表示されます。言語は「6. 設定」で選べます（環境変数 `SAM_PARTICLE_COUNTER_LANGUAGE` を `ja` か `en` にしたときは、そちらが優先されます）。
 

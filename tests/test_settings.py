@@ -72,7 +72,7 @@ def test_unusable_values_keep_the_recommended_ones_with_a_warning():
                 "deduplicate_masks": "yes",  # not true/false
                 "score_key": "stability_score",  # not in the file
             },
-            "fix": {"brush_size": 0},
+            "fix": {"brush_size": 0, "min_size_percent": 0},
             "export": {"output_dir": "  "},
             "display": {"show_guide": 1, "language": "fr"},
             "colours": {},
@@ -80,7 +80,7 @@ def test_unusable_values_keep_the_recommended_ones_with_a_warning():
     )
 
     assert values == DEFAULT_SETTINGS
-    assert len(warnings) == 9
+    assert len(warnings) == 10
     assert any("'sam2.pred_iou_thresh'" in warning for warning in warnings)
     assert any("unknown section 'colours'" in warning for warning in warnings)
 
