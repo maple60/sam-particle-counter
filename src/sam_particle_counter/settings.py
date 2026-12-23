@@ -37,6 +37,8 @@ EXAMPLE_SETTINGS_NAME = "sam_particle_counter.example.yaml"
 USER_SETTINGS_NAME = "config.yaml"
 # Brush size in "4. Fix by hand", in pixels (minimum, maximum).
 BRUSH_SIZE_RANGE = (1, 200)
+# Size filter in "4. Fix by hand", in % of the median area (minimum, maximum).
+MIN_SIZE_PERCENT_RANGE = (1, 100)
 # The SAM2 parameters are shown with two decimals in the panel.
 DECIMALS = 2
 
@@ -45,7 +47,8 @@ DEFAULT_SETTINGS: dict[str, dict[str, Any]] = {
     "segmentation": {"model": "sam2"},
     "sam2": {name: getattr(_PARAMS, name) for name in PARAMETER_NAMES},
     "sam3": asdict(Sam3Params()),
-    "fix": {"brush_size": 10},  # napari's default
+    # 25 %: on the two example photos, 20 to 35 % removed every speck and no cone.
+    "fix": {"min_size_percent": 25, "brush_size": 10},  # brush: napari's default
     "export": {"output_dir": "outputs"},
     "display": {"show_guide": True, "language": LANGUAGE_AUTO},
 }
@@ -92,6 +95,9 @@ sam3:
   mask_threshold: {mask_threshold}
 
 fix:
+  # Starting value of the size filter in "4. Fix by hand": particles smaller than
+  # this percentage of the median area can be removed together (1 to 100).
+  min_size_percent: {min_size_percent}
   # Brush size in "4. Fix by hand", in pixels (1 to 200).
   brush_size: {brush_size}
 
@@ -199,6 +205,8 @@ def _validated(section: str, key: str, value: Any) -> Any:
         return round(float(value), DECIMALS)
     if section == "sam2":
         return _validated_parameter(key, value)
+    if (section, key) == ("fix", "min_size_percent"):
+        return _whole_number(value, *MIN_SIZE_PERCENT_RANGE)
     if (section, key) == ("fix", "brush_size"):
         return _whole_number(value, *BRUSH_SIZE_RANGE)
     if (section, key) == ("export", "output_dir"):
@@ -282,6 +290,7 @@ def render_settings(values: dict[str, dict[str, Any]]) -> str:
         prompt=scalar(values["sam3"]["prompt"]),
         threshold=number(values["sam3"]["threshold"]),
         mask_threshold=number(values["sam3"]["mask_threshold"]),
+        min_size_percent=int(values["fix"]["min_size_percent"]),
         brush_size=int(values["fix"]["brush_size"]),
         output_dir=scalar(values["export"]["output_dir"]),
         show_guide="true" if display["show_guide"] else "false",

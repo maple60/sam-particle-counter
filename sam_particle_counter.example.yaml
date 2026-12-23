@@ -38,6 +38,9 @@ sam3:
   mask_threshold: 0.5
 
 fix:
+  # Starting value of the size filter in "4. Fix by hand": particles smaller than
+  # this percentage of the median area can be removed together (1 to 100).
+  min_size_percent: 25
   # Brush size in "4. Fix by hand", in pixels (1 to 200).
   brush_size: 10
 

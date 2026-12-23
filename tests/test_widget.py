@@ -529,6 +529,58 @@ def test_new_particle_takes_an_unused_number_and_paints(fixing):
     assert fixing.viewer.layers.selection.active is labels  # and the clicks reach the labels
 
 
+def test_size_filter_says_what_it_removes_and_can_be_undone(fixing):
+    controls, labels, button = fixing.controls, fixing.labels, fixing.controls.remove_small_button
+    # The particles have 16, 40 and 32 pixels.
+    assert button.text() == "None Under 8 px" and not button.isEnabled()
+    controls.min_size_spinbox.setValue(60)
+    assert button.text() == "Remove 1 Under 19 px" and button.isEnabled()
+
+    before = labels.data.copy()
+    button.click()
+    assert np.array_equal(labels.data, np.where(before == 1, 0, before))
+    wait_until(fixing.app, lambda: controls.count_label.text() == "Particles: 2 (SAM2 found 3)")
+    assert ids_shown(fixing) == ["2", "3"]
+    record = {"min_percent_of_median": 60, "min_area_px": 19.2, "removed_count": 1}
+    assert fixing.controller.size_filters() == [record]
+
+    labels.paint((15, 5), 1)  # a new particle may take the number again
+    assert fixing.controller.size_filters() == [record]
+    controls.undo_button.click()
+    controls.undo_button.click()
+    assert np.array_equal(labels.data, before)
+    assert fixing.controller.size_filters() == []
+    controls.redo_button.click()
+    assert fixing.controller.size_filters() == [record]
+
+    controls.undo_button.click()
+    controls.min_size_spinbox.setValue(70)
+    button.click()  # the undone filter is not counted a second time
+    assert [f["min_percent_of_median"] for f in fixing.controller.size_filters()] == [70]
+
+
+def test_size_filter_waits_while_a_model_runs(flow, monkeypatch):
+    button = flow.controls.remove_small_button
+    flow.widget.refresh()
+    assert button.text() == "Remove Small Particles" and not button.isEnabled()
+
+    cropped = crop(flow)
+    run_auto(flow, monkeypatch, cropped)
+    flow.controls.min_size_spinbox.setValue(60)
+    flow.widget.refresh()
+    assert button.isEnabled()
+    generator = GatedGenerator(cropped.data.shape[:2])
+    use_generator(flow, monkeypatch, generator)
+    assert flow.widget.run_sam2()
+    assert not button.isEnabled() and not flow.controls.min_size_spinbox.isEnabled()
+    flow.controls.min_size_spinbox.setValue(65)  # must not enable the button again
+    assert not button.isEnabled()
+    assert flow.widget.remove_small_particles() == 0
+    generator.gate.set()
+    wait_until(flow.app, lambda: not flow.widget.is_running())
+    assert button.isEnabled()
+
+
 def test_edits_update_the_count_and_the_numbers_and_can_be_undone(fixing):
     controls, labels = fixing.controls, fixing.labels
     assert ids_shown(fixing) == ["1", "2", "3"]
@@ -1215,6 +1267,33 @@ def test_reopened_analysis_can_be_edited_and_exported_again(from_file):
     with (from_file.out / "particle_counts.csv").open(encoding="utf-8-sig") as f:
         (row,) = list(csv.DictReader(f))
     assert row["final_count"] == "1"
+
+
+def test_size_filter_is_recorded_apart_from_hand_edits(from_file):
+    def exported():
+        text = (from_file.export_dir / "metadata.yaml").read_text(encoding="utf-8")
+        with (from_file.out / "particle_counts.csv").open(encoding="utf-8-sig") as f:
+            (row,) = list(csv.DictReader(f))
+        return yaml.safe_load(text), row
+
+    # Particle 2 was removed by hand; 1 and 3 have 16 and 32 pixels.
+    metadata, row = exported()
+    assert metadata["size_filters"] == [] and row["size_filter_removed_count"] == "0"
+    from_file.controls.min_size_spinbox.setValue(70)
+    from_file.controls.remove_small_button.click()
+    from_file.controller.export(from_file.out)
+    metadata, row = exported()
+    record = {"min_percent_of_median": 70, "min_area_px": 16.8, "removed_count": 1}
+    assert metadata["size_filters"] == [record]
+    counts = metadata["counts"]
+    assert (counts["size_filter_removed_count"], counts["final_count"]) == (1, 1)
+    assert counts["manual_delta_count_net"] == -1  # the one removed by hand
+    assert row["size_filter_removed_count"] == "1"
+
+    # The record survives reopening and exporting again.
+    assert from_file.widget.reopen(from_file.export_dir)
+    from_file.controller.export(from_file.out)
+    assert exported()[0]["size_filters"] == [record]
 
 
 def test_reviewed_mark_is_kept_and_feeds_the_ml_dataset(from_file):

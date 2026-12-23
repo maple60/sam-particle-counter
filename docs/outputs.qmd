@@ -58,7 +58,7 @@ The table shows a SAM2 export. For SAM 3, the `sam2_` file prefix becomes `sam3_
 
 ## Particle counts of all images
 
-`particle_counts.csv` in the output folder has one row per image and model (`backend`). Each row records the folder name (`output_name`), the image name, path and SHA-256, the export time, whether it was marked reviewed (`reviewed`), the counts (`final_count`, `sam2_count`, `sam2_raw_count`, `dedup_removed_count`, `large_removed_count`), the ROI, the parameters, the model, the device and the app version (`software_version`).
+`particle_counts.csv` in the output folder has one row per image and model (`backend`). Each row records the folder name (`output_name`), the image name, path and SHA-256, the export time, whether it was marked reviewed (`reviewed`), the counts (`final_count`, `sam2_count`, `sam2_raw_count`, `dedup_removed_count`, `large_removed_count`, `size_filter_removed_count`), the ROI, the parameters, the model, the device and the app version (`software_version`).
 SAM 3 rows include the number of detections (`sam3_raw_count`), visible particles after resolving overlaps (`sam3_count`), model (`sam3_model`), phrase (`sam3_prompt`), and detection and mask thresholds (`sam3_threshold`, `sam3_mask_threshold`).
 Both models use `final_count` for the count after manual corrections.
 Exporting an image again with the same model replaces its row. Columns you add yourself are kept.
@@ -141,7 +141,8 @@ Unless the column name contains `global`, coordinates are pixels of the cropped 
 - `roi`, `cropped`: where the image was cropped
 - `sam2` or `sam3` records the model, device, run time and parameters, including the revision and prompt for SAM 3
 - `counts`: the particles found by the model, removed as duplicates or as too large, and the final count
-- `hand_edits`: how many pixels were changed by hand
+- `size_filters`: the limit (in % of the median and in pixels) and the number removed when [small finds were removed together](workflow.qmd#size-filter); empty if that was not used
+- `hand_edits`: how many pixels differ from the model's result, including those removed together
 - `software`: the versions of Python, the app and the packages that shape the result
 
 This is the record of the example image exported with the default parameters (the path is shortened):
@@ -190,10 +191,12 @@ counts:
   sam2_after_dedup_count: 82
   dedup_removed_count: 13
   large_removed_count: 1
+  size_filter_removed_count: 0
   final_count: 82
   manual_delta_count_net: 0
   manual_added_estimated: 0
   manual_removed_estimated: 0
+size_filters: []
 hand_edits:
   changed_pixels: 0
   changed_fraction: 0.0
@@ -227,3 +230,4 @@ software:
 
 `sam2_raw_count_before_dedup` counts the masks left after the ones that were too large were removed.
 `manual_added_estimated` and `manual_removed_estimated` compare the counts before and after fixing by hand, so a particle removed and another added count as no change.
+Small finds removed together are counted in `size_filter_removed_count`, not in these two.

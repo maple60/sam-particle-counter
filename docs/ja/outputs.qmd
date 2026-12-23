@@ -61,7 +61,7 @@ SAM 3 では `sam2_` で始まるファイル名が `sam3_` に変わります�
 ## 全画像の粒の数
 
 出力先のフォルダにある `particle_counts.csv` には、画像とモデル（`backend`）の組み合わせごとに 1 行で次の内容が入ります。
-フォルダ名（`output_name`）、画像の名前・パス・SHA-256、出力した日時、確認済みの印（`reviewed`）、粒の数（`final_count`、`sam2_count`、`sam2_raw_count`、`dedup_removed_count`、`large_removed_count`）、ROI、パラメータ、モデル、実行した装置、アプリの版（`software_version`）です。
+フォルダ名（`output_name`）、画像の名前・パス・SHA-256、出力した日時、確認済みの印（`reviewed`）、粒の数（`final_count`、`sam2_count`、`sam2_raw_count`、`dedup_removed_count`、`large_removed_count`、`size_filter_removed_count`）、ROI、パラメータ、モデル、実行した装置、アプリの版（`software_version`）です。
 SAM 3 の行には、検出した候補数（`sam3_raw_count`）、重なりを処理したあとの粒数（`sam3_count`）、モデル名（`sam3_model`）、語句（`sam3_prompt`）、検出とマスクのしきい値（`sam3_threshold`、`sam3_mask_threshold`）が入ります。
 `final_count` は両モデル共通で、手で直したあとの粒数です。
 同じ画像とモデルで出力し直すと、その行が置き換わります。自分で足した列は消えずに残ります。
@@ -144,7 +144,8 @@ ID は、`sam2_labels` なら `sam2_blobs.csv`、`final_labels` なら `final_bl
 - `roi`、`cropped`: 画像のどこを切り抜いたか
 - `sam2` または `sam3` にモデル、実行した装置、実行日時、パラメータを記録します。SAM 3 ではモデルのリビジョンと語句も残ります。
 - `counts`: モデルが見つけた粒、重なりや大きすぎるとして除いたマスク、最終的な粒の数
-- `hand_edits`: 手で変えた画素の数
+- `size_filters`: [小さいものをまとめて除いた](workflow.qmd#size-filter)ときの下限（中央値に対する % と画素数）と、除いた数。使わなければ空です
+- `hand_edits`: モデルの結果から変わった画素の数（まとめて除いた分も含む）
 - `software`: Python、このアプリ、結果に関わるパッケージの版
 
 例の画像を初期設定のパラメータで出力したときの記録です（パスは短くしてあります）。
@@ -193,10 +194,12 @@ counts:
   sam2_after_dedup_count: 82
   dedup_removed_count: 13
   large_removed_count: 1
+  size_filter_removed_count: 0
   final_count: 82
   manual_delta_count_net: 0
   manual_added_estimated: 0
   manual_removed_estimated: 0
+size_filters: []
 hand_edits:
   changed_pixels: 0
   changed_fraction: 0.0
@@ -230,3 +233,4 @@ software:
 
 `sam2_raw_count_before_dedup` は、大きすぎるマスクを除いたあとに残ったマスクの数です。
 `manual_added_estimated` と `manual_removed_estimated` は、手で直す前と後の粒の数を比べた値です。1 つ消して別の 1 つを足した場合は、変化なしと数えます。
+小さいものをまとめて除いた数は `size_filter_removed_count` に分け、この 2 つには入れません。

@@ -70,6 +70,7 @@ class PanelSettings:
         c.parameters.set_value(params)
         c.set_model(values["segmentation"]["model"])
         c.sam3_parameters.set_value(Sam3Params(**values["sam3"]))
+        c.min_size_spinbox.setValue(int(values["fix"]["min_size_percent"]))
         c.brush_spinbox.setValue(int(values["fix"]["brush_size"]))
         c.output_dir_input.setText(str(self.output_dir(values)))
         c.show_guide_checkbox.setChecked(bool(values["display"]["show_guide"]))
@@ -101,6 +102,7 @@ class PanelSettings:
         sam3 = c.sam3_parameters.value()
         if sam3.prompt:
             values["sam3"] = asdict(sam3)
+        values["fix"]["min_size_percent"] = int(c.min_size_spinbox.value())
         values["fix"]["brush_size"] = int(c.brush_spinbox.value())
         output_dir = c.output_dir_input.text().strip()
         previous = values["export"]["output_dir"]

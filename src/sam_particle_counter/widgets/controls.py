@@ -33,7 +33,12 @@ from ..controller import Stage
 from ..i18n import LANGUAGES, MODEL_NAMES, tr
 from ..sam3_model import Sam3Params
 from ..segmentation import PARAMETER_NAMES, PARAMETER_RANGES, AutoParams
-from ..settings import BRUSH_SIZE_RANGE, DEFAULT_SETTINGS, LANGUAGE_AUTO
+from ..settings import (
+    BRUSH_SIZE_RANGE,
+    DEFAULT_SETTINGS,
+    LANGUAGE_AUTO,
+    MIN_SIZE_PERCENT_RANGE,
+)
 
 # Sections of the panel, in workflow order.
 SECTION_IMAGE = "image"
@@ -235,6 +240,14 @@ class PanelControls:
         self.sam3_parameters = Sam3Controls()
         self.model_combo.currentIndexChanged.connect(self._update_model)
         # 4. Fix
+        self.min_size_spinbox = QSpinBox()
+        self.min_size_spinbox.setRange(*MIN_SIZE_PERCENT_RANGE)
+        self.min_size_spinbox.setSuffix(tr("filter.min_size.suffix"))
+        self.min_size_spinbox.setValue(DEFAULT_SETTINGS["fix"]["min_size_percent"])
+        self.min_size_spinbox.setToolTip(tr("filter.min_size.tip"))
+        self.remove_small_button = QPushButton()
+        self.remove_small_button.setToolTip(tr("filter.remove.tip"))
+        self.set_small_particles(None)
         self.fix_hint = hint()
         self.tool_buttons = {mode: QPushButton(tr(f"tool.{mode}")) for mode in FIX_TOOLS}
         # Exclusive: one tool at a time, like napari's mode buttons.
@@ -321,6 +334,12 @@ class PanelControls:
 
         fix = QWidget()
         fix_layout = QVBoxLayout(fix)
+        filter_form = QFormLayout()
+        min_size_text = QLabel(tr("filter.min_size"))
+        min_size_text.setToolTip(tr("filter.min_size.tip"))
+        filter_form.addRow(min_size_text, self.min_size_spinbox)
+        fix_layout.addLayout(filter_form)
+        fix_layout.addWidget(self.remove_small_button)
         fix_layout.addWidget(self.fix_hint)
         tools = QGridLayout()
         for index, button in enumerate(self.tool_buttons.values()):
@@ -434,6 +453,7 @@ class PanelControls:
         self.dataset_button.setEnabled(idle)
         fixing = idle and stage >= Stage.SEGMENTED
         for widget in (
+            self.min_size_spinbox,
             *self.tool_buttons.values(),
             self.label_spinbox,
             self.new_particle_button,
@@ -499,6 +519,13 @@ class PanelControls:
             self.count_label.setText(
                 tr("fix.count", count=counts[0], model=MODEL_NAMES[backend], automatic=counts[1])
             )
+
+    def set_small_particles(self, small: tuple[int, float] | None, enabled: bool = False) -> None:
+        """Say on the button how many particles the size filter would remove, and below what area."""
+        count, min_area = small or (0, 0.0)
+        key = "filter.remove" if count else "filter.none" if small else "filter.remove.idle"
+        self.remove_small_button.setText(tr(key, count=count, area=f"{min_area:,.0f}"))
+        self.remove_small_button.setEnabled(enabled and count > 0)
 
     def show_progress(self, done: int | None, total: int = 0, text: str = "") -> None:
         """``done`` None hides the bar; ``total`` 0 shows a busy bar of unknown length."""

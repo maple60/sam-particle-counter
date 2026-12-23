@@ -136,6 +136,8 @@ class ParticleCounterWidget(QWidget):
         c.crop_button.clicked.connect(self.controller.crop_to_roi)
         c.run_button.clicked.connect(self.run_segmentation)
         c.cancel_button.clicked.connect(self.cancel_segmentation)
+        c.min_size_spinbox.valueChanged.connect(lambda *_: self._show_small_particles())
+        c.remove_small_button.clicked.connect(self.remove_small_particles)
         c.browse_button.clicked.connect(self.choose_output_dir)
         c.export_button.clicked.connect(self.export)
         c.dataset_button.clicked.connect(self.build_dataset)
@@ -189,6 +191,7 @@ class ParticleCounterWidget(QWidget):
         self.fix.attach()
         controller.refresh_ids()
         c.set_counts(controller.particle_counts(), names.backend if names else "sam2")
+        self._show_small_particles()
         if stage != self._shown_stage:
             self._shown_stage = stage
             c.open_sections(*STAGE_SECTIONS[stage])
@@ -377,6 +380,15 @@ class ParticleCounterWidget(QWidget):
         # The old labels if inference was cancelled, failed or its result was not used.
         self.controller.lock_labels(False)
         self.refresh()
+
+    # --- 4. Fix: the size filter ----------------------------------------------------
+
+    def _show_small_particles(self) -> None:
+        small = self.controller.small_particles(self.controls.min_size_spinbox.value())
+        self.controls.set_small_particles(small, enabled=self._job is None)
+
+    def remove_small_particles(self) -> int:
+        return self.controller.remove_small_particles(self.controls.min_size_spinbox.value())
 
     # --- 5. Export ----------------------------------------------------------------
 

@@ -115,6 +115,13 @@ def _metadata(role: str, **values: Any) -> dict:
     return {METADATA_KEY: {"role": role, **values}}
 
 
+def _removed_count(size_filter: dict, labels: Labels) -> int:
+    """How many particles a size filter removed that have not come back by undo."""
+    if "removed_pixels" not in size_filter:  # read back from an export, past undoing
+        return int(size_filter["removed_count"])
+    return sum(int(labels.data[y, x]) != label for y, x, label in size_filter["removed_pixels"])
+
+
 class WorkflowController:
     """The layers of the current image and the steps that change them.
 
@@ -627,6 +634,59 @@ class WorkflowController:
             self.viewer.camera.events.zoom.disconnect(self._zoom_handler)
             self._zoom_handler = None
 
+    # --- 4. Fix: the size filter ------------------------------------------------------
+
+    def small_particles(self, min_percent: float) -> tuple[int, float] | None:
+        """(how many the size filter would remove, its limit in pixels), or None before a run."""
+        labels = self.labels_layer()
+        if labels is None:
+            return None
+        ids, min_area = masks.small_labels(labels.data, min_percent)
+        return len(ids), min_area
+
+    def remove_small_particles(self, min_percent: float) -> int:
+        """Remove particles below ``min_percent`` % of the median area, as one undo step."""
+        labels = self.labels_layer()
+        if labels is None or not labels.editable:
+            return 0
+        ids, min_area = masks.small_labels(labels.data, min_percent)
+        if not len(ids):
+            return 0
+        payload = layer_payload(labels)
+        # Without the filters that were undone: this edit clears napari's redo history.
+        filters = [entry for entry in payload.get("size_filters", []) if _removed_count(entry, labels)]
+        ys, xs = np.nonzero(np.isin(labels.data, ids))
+        # One pixel of each particle tells later whether the removal was undone.
+        first = np.unique(labels.data[ys, xs], return_index=True)[1]
+        pixels = [(int(ys[i]), int(xs[i]), int(labels.data[ys[i], xs[i]])) for i in first]
+        filters.append(
+            {
+                "min_percent_of_median": min_percent,
+                "min_area_px": round(min_area, 1),
+                "removed_pixels": pixels,
+            }
+        )
+        payload["size_filters"] = filters
+        labels.data_setitem((ys, xs), 0)
+        show_info(tr("msg.small_removed", count=len(ids), area=f"{min_area:,.0f}"))
+        return len(ids)
+
+    def size_filters(self) -> list[dict[str, Any]]:
+        """The size filters still in effect (not undone), as metadata.yaml records them."""
+        labels = self.labels_layer()
+        records = []
+        for entry in layer_payload(labels).get("size_filters", []):
+            count = _removed_count(entry, labels)
+            if count:
+                records.append(
+                    {
+                        "min_percent_of_median": entry["min_percent_of_median"],
+                        "min_area_px": entry["min_area_px"],
+                        "removed_count": count,
+                    }
+                )
+        return records
+
     # --- 5. Export ----------------------------------------------------------------
 
     def export(self, output_dir: str | Path, reviewed: bool = False) -> export.ExportResult | None:
@@ -658,7 +718,7 @@ class WorkflowController:
                 roi_bbox_yx=self.crop_bbox(),
                 # Layers from older panels only used SAM2 and lacked model_info.
                 model_info=run.get("model_info") or model_record(),
-                run=run,
+                run={**run, "size_filters": self.size_filters()},
                 reviewed=reviewed,
             )
         except Exception as error:  # noqa: BLE001 - shown to the user

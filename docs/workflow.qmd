@@ -177,7 +177,25 @@ The values used are recorded in `metadata.yaml` and `particle_counts.csv` under 
 ## Step 4. Fix by hand (optional)
 
 Fix the labels as needed to make the count accurate.
-The tools are in **4. Fix by hand**, and they edit the `_auto_labels` layer for the model that found the particles.
+**4. Fix by hand** edits the `_auto_labels` layer for the model that found the particles.
+
+### Remove small finds together {#size-filter}
+
+When dust on the paper is counted as particles, removing it all at once first leaves less to fix by hand.
+This works on the result of either model, without running it again.
+
+![Smallest size, and the button that removes what is below it](images/en/size_filter.webp)
+
+1. Set **Smallest size**, a percentage of the median particle area (25% by default).
+   On the two example photos, any value from 20 to 35% picked out the dust and nothing else.
+2. The button below it shows the area limit and how many particles are under it.
+   Compare that number with the image, and lower the limit if real particles seem to be included.
+3. Click the button to remove them together. One **Undo** brings them all back.
+
+Real particles can fall under the limit when their sizes vary widely or when the edge of the ROI cuts them.
+The limit and the number removed are recorded under `size_filters` in [`metadata.yaml`](outputs.qmd#metadata.yaml).
+
+### Fix with the tools
 
 ![The fix tools, with a new particle number ready to paint](images/en/fix_tools.webp)
 
@@ -211,7 +229,7 @@ Then click **New Particle**, choose **Fill** and click one of the parts: it gets
 
 ### Remove dust and other false particles
 
-Set **Label number** to 0 and click the particle with **Fill**, or brush over it with **Erase**.
+[Remove small ones together](#size-filter). For the rest, set **Label number** to 0 and click the particle with **Fill**, or brush over it with **Erase**.
 
 ### Join two masks of one particle
 

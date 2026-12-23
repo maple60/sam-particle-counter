@@ -119,6 +119,7 @@ SUMMARY_COLUMNS = [
     "sam3_prompt",
     "sam3_threshold",
     "sam3_mask_threshold",
+    "size_filter_removed_count",
 ]
 
 # Output of glasbey.create_palette(palette_size=12, colorblind_safe=True)
@@ -427,6 +428,7 @@ def count_summary(
     final_labels: np.ndarray,
     dedup_removed_count: int,
     large_removed_count: int = 0,
+    size_filter_removed_count: int = 0,
     *,
     backend: str = "sam2",
     raw_count: int | None = None,
@@ -434,12 +436,14 @@ def count_summary(
     """Particle counts before and after deduplication and manual fixes.
 
     ``sam2_raw_count_before_dedup`` counts the masks left after the too
-    large ones (``large_removed_count``) were dropped.
+    large ones (``large_removed_count``) were dropped. The ``manual_`` counts
+    leave out the particles the size filter removed.
     """
     dedup_removed = int(dedup_removed_count)
     automatic = count_positive_labels(auto_labels)
     final_count = count_positive_labels(final_labels)
-    manual_net = final_count - automatic
+    size_filter_removed = int(size_filter_removed_count)
+    manual_net = final_count - (automatic - size_filter_removed)
     if backend == "sam3":
         # A prediction completely hidden by a higher scoring one is not a visible label.
         counts = {
@@ -455,6 +459,7 @@ def count_summary(
         **counts,
         "dedup_removed_count": dedup_removed,
         "large_removed_count": int(large_removed_count),
+        "size_filter_removed_count": size_filter_removed,
         "final_count": final_count,
         "manual_delta_count_net": manual_net,
         "manual_added_estimated": max(0, manual_net),
@@ -486,6 +491,7 @@ def build_metadata(
     the machine-learning dataset (dataset.py).
     """
     backend = run.get("backend", "sam2")
+    size_filters = [dict(entry) for entry in run.get("size_filters") or []]
     changed = int(np.count_nonzero(np.asarray(auto_labels) != np.asarray(final_labels)))
     return {
         "metadata_version": METADATA_VERSION,
@@ -522,11 +528,15 @@ def build_metadata(
             final_labels,
             int(run.get("dedup_removed_count", 0)),
             int(run.get("large_removed_count", 0)),
+            sum(entry["removed_count"] for entry in size_filters),
             backend=backend,
             raw_count=run.get("raw_count"),
         ),
+        # "Remove small particles" in section 4, in the order applied.
+        "size_filters": size_filters,
         "hand_edits": {
-            # Pixels whose label differs between the automatic result and the final one.
+            # Pixels whose label differs between the automatic result and the final
+            # one, including those the size filter cleared.
             "changed_pixels": changed,
             "changed_fraction": round(changed / max(1, np.asarray(final_labels).size), 6),
         },
@@ -664,6 +674,7 @@ def summary_row(metadata: Mapping[str, Any], output_name: str) -> dict[str, Any]
         "dedup_removed_count": counts["dedup_removed_count"],
         # Not in exports made before 4b.
         "large_removed_count": counts.get("large_removed_count", ""),
+        "size_filter_removed_count": counts.get("size_filter_removed_count", ""),
         "roi_y_min": roi[0],
         "roi_y_max": roi[1],
         "roi_x_min": roi[2],

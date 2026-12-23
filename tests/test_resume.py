@@ -74,6 +74,7 @@ def test_reads_back_what_was_exported(exported):
             "large_removed_count": 2,
             "device": "cpu",
             "run_at": "2026-12-06T20:00:00+09:00",
+            "size_filters": [],
         }
         assert resume.locate_source(analysis) == image.resolve()
 

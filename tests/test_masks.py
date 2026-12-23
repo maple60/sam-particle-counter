@@ -164,3 +164,15 @@ def test_deduplication_matches_comparing_whole_masks(contain, iou):
         assert sorted([stats["area_a"], stats["area_b"]]) == sorted(
             [expected["area_a"], expected["area_b"]]
         )
+
+
+def test_small_labels_are_judged_against_the_median_area():
+    labels = np.zeros((30, 40), dtype=np.int32)
+    for number, (y, x, side) in {2: (0, 0, 10), 5: (0, 12, 10), 6: (0, 24, 12), 9: (20, 0, 5)}.items():
+        labels[y : y + side, x : x + side] = number  # areas 100, 100, 144 and 25
+    ids, min_area = masks.small_labels(labels, 25)
+    assert (ids.tolist(), min_area) == ([], 25.0)  # 25 px is not below 25 % of 100 px
+    ids, min_area = masks.small_labels(labels, 26)
+    assert (ids.tolist(), min_area) == ([9], 26.0)
+    ids, min_area = masks.small_labels(np.zeros((5, 5), dtype=np.int32), 25)
+    assert (ids.tolist(), min_area) == ([], 0.0)
