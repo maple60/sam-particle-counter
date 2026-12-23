@@ -10,7 +10,7 @@ repository-code: "https://github.com/maple60/sam-particle-counter"
 url: "https://maple60.github.io/sam-particle-counter/"
 license: "BSD-3-Clause"
 version: "0.2.0"
-date-released: 2026-12-08
+date-released: 2026-12-23
 # The concept DOI: it leads to the latest version on Zenodo, which lists the
 # DOI of each version.
 doi: 10.5281/zenodo.19678862
