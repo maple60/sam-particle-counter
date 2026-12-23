@@ -559,6 +559,43 @@ def test_size_filter_says_what_it_removes_and_can_be_undone(fixing):
     assert [f["min_percent_of_median"] for f in fixing.controller.size_filters()] == [70]
 
 
+@pytest.mark.parametrize("hidden", [False, True])
+def test_undone_size_filter_stays_undone_after_hand_edits(fixing, hidden):
+    controls, labels = fixing.controls, fixing.labels
+    controls.min_size_spinbox.setValue(60)
+    controls.remove_small_button.click()  # removes particle 1
+    labels.visible = not hidden  # napari does not announce an undo of hidden labels
+    labels.undo()
+    labels.visible = True
+    assert fixing.controller.size_filters() == []
+
+    y, x = np.argwhere(labels.data == 1)[0]
+    labels.fill((int(y), int(x)), 0)  # the same particle, by hand this time
+    assert not (labels.data == 1).any()
+    assert fixing.controller.size_filters() == []
+    labels.undo()
+    labels.redo()
+    assert fixing.controller.size_filters() == []
+
+
+def test_size_filter_stays_recorded_when_its_particle_is_painted_again(fixing):
+    controls, labels = fixing.controls, fixing.labels
+    before = labels.data.copy()
+    controls.min_size_spinbox.setValue(60)
+    controls.remove_small_button.click()  # removes particle 1
+    (record,) = fixing.controller.size_filters()
+    labels.data_setitem(np.nonzero(before == 1), 1)  # a hand edit, not an undo
+    assert np.array_equal(labels.data, before)
+    assert fixing.controller.size_filters() == [record]
+
+    # Also once napari has forgotten the step (it keeps the last 100).
+    for step in range(120):
+        labels.data_setitem((np.array([15]), np.array([5])), 5 + step % 2)
+    assert fixing.controller.size_filters() == [record]
+    labels.undo()
+    assert fixing.controller.size_filters() == [record]
+
+
 def test_size_filter_waits_while_a_model_runs(flow, monkeypatch):
     button = flow.controls.remove_small_button
     flow.widget.refresh()

@@ -115,11 +115,25 @@ def _metadata(role: str, **values: Any) -> dict:
     return {METADATA_KEY: {"role": role, **values}}
 
 
-def _removed_count(size_filter: dict, labels: Labels) -> int:
-    """How many particles a size filter removed that have not come back by undo."""
-    if "removed_pixels" not in size_filter:  # read back from an export, past undoing
-        return int(size_filter["removed_count"])
-    return sum(int(labels.data[y, x]) != label for y, x, label in size_filter["removed_pixels"])
+def _note_undone_filters(labels: Labels) -> None:
+    """Mark the size filters that undo has taken back.
+
+    The labels cannot tell: painting and filling change the same pixels. napari
+    moves an undone step to its redo history, which the next edit clears, so this
+    has to run after every undo and before that edit.
+    """
+    for entry in layer_payload(labels).get("size_filters", []):
+        if "step" not in entry:  # read back from an export, past undoing
+            continue
+        if any(item[0] is entry["step"] for item in labels._redo_history):
+            entry["undone"] = True
+        elif any(item[0] is entry["step"] for item in labels._undo_history):
+            entry["undone"] = False
+        # In neither: cleared or too old to undo, so it stays as it was.
+
+
+def _on_labels_event(event: Any) -> None:
+    _note_undone_filters(event.source)
 
 
 class WorkflowController:
@@ -577,6 +591,7 @@ class WorkflowController:
         """
         events = layer.events
         for event in (events.paint, events.data, events.set_data):
+            event.connect(_on_labels_event)
             event.connect(self._on_labels_edited)
 
     def _on_labels_edited(self, _event: Any = None) -> None:
@@ -652,40 +667,32 @@ class WorkflowController:
         ids, min_area = masks.small_labels(labels.data, min_percent)
         if not len(ids):
             return 0
+        _note_undone_filters(labels)
+        labels.data_setitem(np.nonzero(np.isin(labels.data, ids)), 0)
         payload = layer_payload(labels)
-        # Without the filters that were undone: this edit clears napari's redo history.
-        filters = [entry for entry in payload.get("size_filters", []) if _removed_count(entry, labels)]
-        ys, xs = np.nonzero(np.isin(labels.data, ids))
-        # One pixel of each particle tells later whether the removal was undone.
-        first = np.unique(labels.data[ys, xs], return_index=True)[1]
-        pixels = [(int(ys[i]), int(xs[i]), int(labels.data[ys[i], xs[i]])) for i in first]
-        filters.append(
+        # The filters undone before this edit cannot come back.
+        payload["size_filters"] = [
+            *(entry for entry in payload.get("size_filters", []) if not entry.get("undone")),
             {
                 "min_percent_of_median": min_percent,
                 "min_area_px": round(min_area, 1),
-                "removed_pixels": pixels,
-            }
-        )
-        payload["size_filters"] = filters
-        labels.data_setitem((ys, xs), 0)
+                "removed_count": len(ids),
+                "step": labels._undo_history[-1][0],  # the edit, to notice its undo
+            },
+        ]
         show_info(tr("msg.small_removed", count=len(ids), area=f"{min_area:,.0f}"))
         return len(ids)
 
     def size_filters(self) -> list[dict[str, Any]]:
         """The size filters still in effect (not undone), as metadata.yaml records them."""
         labels = self.labels_layer()
-        records = []
-        for entry in layer_payload(labels).get("size_filters", []):
-            count = _removed_count(entry, labels)
-            if count:
-                records.append(
-                    {
-                        "min_percent_of_median": entry["min_percent_of_median"],
-                        "min_area_px": entry["min_area_px"],
-                        "removed_count": count,
-                    }
-                )
-        return records
+        _note_undone_filters(labels)
+        keys = ("min_percent_of_median", "min_area_px", "removed_count")
+        return [
+            {key: entry[key] for key in keys}
+            for entry in layer_payload(labels).get("size_filters", [])
+            if not entry.get("undone")
+        ]
 
     # --- 5. Export ----------------------------------------------------------------
 
